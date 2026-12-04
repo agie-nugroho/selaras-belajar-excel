@@ -277,7 +277,11 @@
     name: 'supabase',
     client: null,
 
-    base() { return location.origin + location.pathname; },
+    /** Tujuan tautan email: siteUrl dari config (https), atau alamat yang sedang dibuka. */
+    base() {
+      const site = String(CFG.siteUrl || '');
+      return /^https:\/\/[^\s]+$/.test(site) ? site : location.origin + location.pathname;
+    },
 
     async init() {
       const { createClient } = await loadSupabase();
@@ -294,9 +298,24 @@
           }
         }, 0);
       });
+      const fromEmail = /[?&](code|error_description)=/.test(location.search);
+      const linkError = /[?&]error_description=/.test(location.search);
       const { data, error } = await this.client.auth.getSession();
-      // Bersihkan ?code= dari alamat setelah ditukar menjadi sesi.
-      if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+      if (fromEmail) {
+        // Bersihkan ?code= / ?error= dari alamat setelah diproses.
+        history.replaceState(null, '', location.pathname + location.hash);
+        // Kode gagal ditukar (tautan kedaluwarsa, atau dibuka di peramban lain dari
+        // tempat mendaftar). Konfirmasi email tetap tercatat di Supabase; minta masuk biasa.
+        if (error || !data.session) {
+          try { sessionStorage.setItem('selaras:pesan', linkError
+            ? 'Tautan email sudah kedaluwarsa atau sudah pernah dipakai. Coba masuk; bila emailmu belum terkonfirmasi, daftar lagi untuk menerima tautan baru.'
+            : 'Tautan email tidak bisa dipakai untuk masuk otomatis di peramban ini. Kalau itu tautan konfirmasi, emailmu sudah terverifikasi: silakan masuk.'); } catch (e) { /* sessionStorage diblokir */ }
+          // Selama aplikasi masih memuat (main aria-busy), ganti alamat tanpa event
+          // supaya halaman Masuk dirender sekali dan pesannya tidak terpakai duluan.
+          if (document.querySelector('main[aria-busy="true"]')) history.replaceState(null, '', location.pathname + '#/masuk');
+          else location.hash = '#/masuk';
+        }
+      }
       if (error || !data.session) return null;
       return this.sessionResult(data.session);
     },

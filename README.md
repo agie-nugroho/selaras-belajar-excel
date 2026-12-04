@@ -56,6 +56,7 @@ npm run preview   # mencoba hasil build di http://localhost:4173
 1. Buat proyek Supabase.
 2. Jalankan seluruh isi `supabase/schema.sql` di SQL Editor.
 3. Isi `supabaseUrl` dan `supabaseAnonKey` di `js/config.js` (Project Settings → API).
+4. Di Authentication → URL Configuration, isi **Site URL** dengan alamat situs (mis. `https://agie-nugroho.github.io/selaras-belajar-excel/`) dan tambahkan alamat yang sama ke **Redirect URLs**. Samakan dengan `siteUrl` di `js/config.js`. Tanpa ini, tautan konfirmasi email dan reset kata sandi mengarah ke Site URL bawaan (localhost).
 
 Anon key memang boleh ada di kode klien; yang melindungi data adalah Row Level Security. **Jangan pernah** menaruh `service_role` key di repo ini.
 
