@@ -764,7 +764,6 @@
             <header class="acct-head">
               <span class="avatar avatar-lg" aria-hidden="true">${esc(initial(user.name, user.email))}</span>
               <div class="acct-id">
-                <p class="eyebrow">Akun</p>
                 <h1 class="acct-name" tabindex="-1">${esc(user.name || 'Tanpa nama')}</h1>
                 <p class="acct-email">${esc(user.email)}</p>
               </div>
@@ -772,69 +771,84 @@
             </header>
             ${notice ? `<p class="form-alert is-success" role="status">${esc(notice)}</p>` : ''}
             ${Auth.isLocalMode() ? localModeNote() : ''}
-            ${gm ? `<div class="gm-top gm-top--acct">${gm.levelCard()}${gm.streakCard(false)}</div>
-            <p class="acct-gm-link"><a href="#/peringkat">Lihat peringkat, tangga level, dan ${gm.achievementCount()} pencapaian →</a></p>` : ''}
-            <div class="acct-grid">
-              <section class="acct-card acct-plan" aria-labelledby="ac-plan">
-                <h2 id="ac-plan" class="acct-h">Paket</h2>
-                ${planId === 'free'
-                  ? `<p class="acct-big">Gratis</p><p class="acct-muted">Level Pemula terbuka. Menengah dan Mahir butuh paket 30 Hari atau Akses Penuh.</p><a class="btn btn-primary" href="#/harga">Lihat paket</a>`
-                  : Auth.isLifetime()
-                    ? `<p class="acct-big">${esc(plan.name)}</p><p class="acct-muted">Aktif <strong>selamanya</strong>. Semua level terbuka, termasuk pelajaran baru nanti.</p>
-                       ${CFG.testPayments ? '<div class="acct-actions"><button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button></div>' : ''}`
-                    : `<p class="acct-big">${esc(plan.name)}</p><p class="acct-muted">Aktif sampai <strong>${fmtDate(until)}</strong>. Semua level terbuka.</p>
-                     <div class="acct-actions"><a class="btn btn-primary btn-sm" href="#/langganan/selamanya">Pindah ke Akses Penuh</a>
-                     ${CFG.testPayments ? '<button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button>' : '<a class="btn btn-ghost btn-sm" href="#/langganan/bulanan">Tambah 30 hari</a>'}</div>`}
-                ${CFG.testPayments || Auth.isLocalMode() ? '' : '<div class="acct-orders" data-orders hidden></div>'}
-              </section>
-              <section class="acct-card" aria-labelledby="ac-prog">
-                <h2 id="ac-prog" class="acct-h">Progres</h2>
-                <p class="acct-big">${done}<span>/${lessons.length} pelajaran</span></p>
-                <div class="acct-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progres keseluruhan"><i style="width:${pct}%"></i></div>
-                <ul class="acct-levels">${levelRows}</ul>
-                <a class="btn btn-ghost btn-sm" href="#/kurikulum">Buka kurikulum</a>
-              </section>
-              <section class="acct-card" aria-labelledby="ac-prof">
-                <h2 id="ac-prof" class="acct-h">Profil</h2>
-                <form class="acct-form" data-form="name" novalidate>
-                  <div class="form-alert" role="alert" hidden></div>
-                  ${textField('a-name', 'Nama', 'text', 'name', user.name)}
-                  <div class="fld"><label for="a-email">Email</label><input id="a-email" type="email" value="${esc(user.email)}" readonly aria-readonly="true"></div>
-                  <button class="btn btn-ghost btn-sm" type="submit">Simpan nama</button>
-                </form>
-              </section>
-              <section class="acct-card" aria-labelledby="ac-sec">
-                <h2 id="ac-sec" class="acct-h">Keamanan</h2>
-                <form class="acct-form" data-form="pw" novalidate>
-                  <div class="form-alert" role="alert" hidden></div>
-                  <input type="email" autocomplete="username" value="${esc(user.email)}" hidden>
-                  ${pwField('a-cur', 'Kata sandi saat ini', 'current-password')}
-                  ${pwField('a-new', 'Kata sandi baru', 'new-password')}
-                  ${strengthMeter('a-new')}
-                  <button class="btn btn-ghost btn-sm" type="submit">Ganti kata sandi</button>
-                </form>
-                <div class="acct-out">
-                  <p class="acct-muted">Keluar dari akun di perangkat ini. Progres tetap tersimpan di akun.</p>
-                  <button class="btn btn-quiet btn-sm" type="button" data-act="signout">Keluar</button>
-                </div>
-              </section>
-              <section class="acct-card acct-data" aria-labelledby="ac-data">
-                <h2 id="ac-data" class="acct-h">Data & privasi</h2>
-                <p class="acct-muted">Unduh salinan semua data akunmu (profil, progres, XP, hari belajar, dan riwayat paket) dalam format JSON. Baca juga <a href="#/privasi">kebijakan privasi</a>.</p>
-                <div class="form-alert" role="status" data-export-alert hidden></div>
-                <button class="btn btn-ghost btn-sm" type="button" data-act="export">Unduh data saya</button>
-                <details class="acct-danger">
-                  <summary>Hapus akun</summary>
-                  <form class="acct-form" data-form="delete" novalidate>
-                    <p class="acct-muted">Akun, progres, XP, pencapaian, dan riwayat paket akan <strong>dihapus permanen</strong> dan tidak bisa dipulihkan. Unduh datamu dulu bila masih diperlukan.</p>
-                    <div class="form-alert" role="alert" hidden></div>
-                    <input type="email" autocomplete="username" value="${esc(user.email)}" hidden>
-                    ${pwField('a-del', 'Kata sandi untuk konfirmasi', 'current-password')}
-                    <label class="chk"><input type="checkbox" id="a-del-ok"> Saya paham akun ini akan dihapus permanen.</label>
-                    <button class="btn btn-danger btn-sm" type="submit">Hapus akun permanen</button>
-                  </form>
-                </details>
-              </section>
+            <div class="acct-layout">
+              <div class="acct-main">
+                ${gm ? gm.levelCard(`<a class="gm-lv-link" href="#/peringkat">Peringkat, tangga level, dan ${gm.achievementCount()} pencapaian →</a>`) : ''}
+                <section class="acct-card acct-prog" aria-labelledby="ac-prog">
+                  <div class="acct-card-head">
+                    <h2 id="ac-prog" class="acct-h">Progres</h2>
+                    <a class="acct-head-link" href="#/kurikulum">Buka kurikulum →</a>
+                  </div>
+                  <p class="acct-big">${done}<span>/${lessons.length} pelajaran</span></p>
+                  <div class="acct-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progres keseluruhan"><i style="width:${pct}%"></i></div>
+                  <ul class="acct-levels">${levelRows}</ul>
+                </section>
+                <section class="acct-card acct-settings" aria-labelledby="ac-set">
+                  <h2 id="ac-set" class="acct-h">Pengaturan akun</h2>
+                  <div class="set-row">
+                    <div class="set-meta"><h3>Profil</h3><p>Di papan peringkat hanya nama depan dan inisial nama belakang yang tampil.</p></div>
+                    <form class="acct-form" data-form="name" novalidate>
+                      <div class="form-alert" role="alert" hidden></div>
+                      ${textField('a-name', 'Nama', 'text', 'name', user.name)}
+                      <div class="fld"><label for="a-email">Email</label><input id="a-email" type="email" value="${esc(user.email)}" readonly aria-readonly="true"></div>
+                      <button class="btn btn-ghost btn-sm" type="submit">Simpan nama</button>
+                    </form>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-meta"><h3>Kata sandi</h3><p>Dipakai untuk masuk di semua perangkat. Jangan pakai ulang kata sandi dari layanan lain.</p></div>
+                    <form class="acct-form" data-form="pw" novalidate>
+                      <div class="form-alert" role="alert" hidden></div>
+                      <input type="email" autocomplete="username" value="${esc(user.email)}" hidden>
+                      ${pwField('a-cur', 'Kata sandi saat ini', 'current-password')}
+                      ${pwField('a-new', 'Kata sandi baru', 'new-password')}
+                      ${strengthMeter('a-new')}
+                      <button class="btn btn-ghost btn-sm" type="submit">Ganti kata sandi</button>
+                    </form>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-meta"><h3>Data & privasi</h3><p>Unduh profil, progres, XP, hari belajar, dan riwayat paket dalam format JSON. Baca juga <a href="#/privasi">kebijakan privasi</a>.</p></div>
+                    <div class="set-body">
+                      <div class="form-alert" role="status" data-export-alert hidden></div>
+                      <button class="btn btn-ghost btn-sm" type="button" data-act="export">Unduh data saya</button>
+                    </div>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-meta"><h3>Sesi</h3><p>Keluar dari akun di perangkat ini. Progres tetap tersimpan di akun.</p></div>
+                    <div class="set-body">
+                      <button class="btn btn-ghost btn-sm" type="button" data-act="signout">Keluar</button>
+                    </div>
+                  </div>
+                  <div class="set-row set-row--danger">
+                    <div class="set-meta"><h3>Hapus akun</h3><p>Menghapus akun beserta seluruh progres, XP, dan riwayat paket.</p></div>
+                    <details class="acct-danger">
+                      <summary>Hapus akun saya</summary>
+                      <form class="acct-form" data-form="delete" novalidate>
+                        <p class="acct-muted">Akun, progres, XP, pencapaian, dan riwayat paket akan <strong>dihapus permanen</strong> dan tidak bisa dipulihkan. Unduh datamu dulu bila masih diperlukan.</p>
+                        <div class="form-alert" role="alert" hidden></div>
+                        <input type="email" autocomplete="username" value="${esc(user.email)}" hidden>
+                        ${pwField('a-del', 'Kata sandi untuk konfirmasi', 'current-password')}
+                        <label class="chk"><input type="checkbox" id="a-del-ok"> Saya paham akun ini akan dihapus permanen.</label>
+                        <button class="btn btn-danger btn-sm" type="submit">Hapus akun permanen</button>
+                      </form>
+                    </details>
+                  </div>
+                </section>
+              </div>
+              <aside class="acct-side" aria-label="Paket dan kebiasaan belajar">
+                <section class="acct-card acct-plan" aria-labelledby="ac-plan">
+                  <h2 id="ac-plan" class="acct-h">Paket</h2>
+                  ${planId === 'free'
+                    ? `<p class="acct-big">Gratis</p><p class="acct-muted">Level Pemula terbuka. Menengah dan Mahir butuh paket 30 Hari atau Akses Penuh.</p><a class="btn btn-primary btn-sm" href="#/harga">Lihat paket</a>`
+                    : Auth.isLifetime()
+                      ? `<p class="acct-big">${esc(plan.name)}</p><p class="acct-muted">Aktif <strong>selamanya</strong>. Semua level terbuka, termasuk pelajaran baru nanti.</p>
+                         ${CFG.testPayments ? '<div class="acct-actions"><button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button></div>' : ''}`
+                      : `<p class="acct-big">${esc(plan.name)}</p><p class="acct-muted">Aktif sampai <strong>${fmtDate(until)}</strong>. Semua level terbuka.</p>
+                       <div class="acct-actions"><a class="btn btn-primary btn-sm" href="#/langganan/selamanya">Pindah ke Akses Penuh</a>
+                       ${CFG.testPayments ? '<button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button>' : '<a class="btn btn-ghost btn-sm" href="#/langganan/bulanan">Tambah 30 hari</a>'}</div>`}
+                  ${CFG.testPayments || Auth.isLocalMode() ? '' : '<div class="acct-orders" data-orders hidden></div>'}
+                </section>
+                ${gm ? gm.streakCard(false) : ''}
+              </aside>
             </div>
           </div>
         </section>`;

@@ -338,7 +338,8 @@
     </section>`;
   }
 
-  function levelCardHTML() {
+  /** footer: HTML tambahan di bawah teks XP (mis. tautan di halaman Akun). */
+  function levelCardHTML(footer = '') {
     const lv = myLevel();
     return `<section class="gm-card gm-level" aria-labelledby="gm-level-h">
       <div class="gm-lv-badge" aria-hidden="true"><span>${lv.n}</span></div>
@@ -347,6 +348,7 @@
         <h2 id="gm-level-h">${esc(lv.name)}</h2>
         <div class="gm-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${lv.pct}" aria-label="Kemajuan ke level berikutnya"><i style="width:${lv.pct}%"></i></div>
         <p class="gm-sub">${lv.isMax ? `Level maksimal tercapai dengan ${lv.xp.toLocaleString('id-ID')} XP.` : `${lv.xp.toLocaleString('id-ID')} XP total · ${lv.toNext.toLocaleString('id-ID')} XP lagi ke <strong>${esc(lv.next.name)}</strong>`}</p>
+        ${footer}
       </div>
     </section>`;
   }

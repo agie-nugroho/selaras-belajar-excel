@@ -1866,9 +1866,6 @@ html[data-theme="dark"] .sheet-grid td.is-changed { animation-name: cellFlashDar
 /* ==========================================================================
    Akun: data & privasi
    ========================================================================== */
-.gm-top--acct { margin-bottom: var(--s3); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.acct-gm-link { margin: 0 0 var(--s6); font-size: var(--fs-sm); font-weight: 600; }
-.acct-data .btn { margin-top: var(--s3); }
 .acct-danger { margin-top: var(--s5); border-top: 1px solid var(--line); padding-top: var(--s4); }
 .acct-danger summary { cursor: pointer; font-weight: 700; font-size: var(--fs-sm); color: var(--red); list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
 .acct-danger summary::-webkit-details-marker { display: none; }
@@ -1883,7 +1880,6 @@ html[data-theme="dark"] .sheet-grid td.is-changed { animation-name: cellFlashDar
 .btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }
 html[data-theme="dark"] .btn-danger { color: #1A0D0A; }
 html[data-theme="dark"] .btn-danger:hover { background: #F5A497; color: #1A0D0A; }
-@media (max-width: 960px) { .gm-top--acct { grid-template-columns: minmax(0, 1fr); } }
 
 /* Animasi dikurangi: matikan juga efek baru */
 html[data-motion="reduce"] .gm-flame.is-on .badge-ico { animation: none; }

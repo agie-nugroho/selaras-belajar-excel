@@ -23,7 +23,7 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
   font-weight: 800; font-size: 1rem; letter-spacing: 0;
 }
 .avatar-sm { width: 28px; height: 28px; font-size: 0.8rem; }
-.avatar-lg { width: 64px; height: 64px; font-size: 1.6rem; }
+.avatar-lg { width: 56px; height: 56px; font-size: 1.4rem; }
 
 .plan-chip {
   display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px;
@@ -48,6 +48,11 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
 .fld input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--focus-ring); }
 .fld input[aria-invalid="true"] { border-color: var(--red); box-shadow: 0 0 0 4px rgba(163, 57, 43, 0.1); }
 .fld input[readonly] { background: var(--paper); color: var(--ink-3); }
+/* Isian otomatis peramban: pertahankan warna kolom alih-alih biru bawaan. */
+.fld input:-webkit-autofill,
+.fld input:-webkit-autofill:hover,
+.fld input:-webkit-autofill:focus { -webkit-text-fill-color: var(--ink); caret-color: var(--ink); -webkit-box-shadow: 0 0 0 100px var(--surface) inset; transition: background-color 9999s; }
+.fld input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 100px var(--surface) inset, 0 0 0 4px var(--focus-ring); }
 .fld-msg { min-height: 0; margin: 0; font-size: var(--fs-xs); color: var(--red); font-weight: 600; }
 .fld-msg:empty { display: none; }
 
@@ -264,13 +269,18 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
 .co-done-actions { display: flex; flex-wrap: wrap; gap: var(--s3); justify-content: center; margin-top: var(--s3); }
 
 /* ---------- Akun ---------- */
-.account { padding: var(--s7) 0 var(--s9); }
+.account { padding: var(--s6) 0 var(--s8); }
 .acct-head { display: flex; align-items: center; gap: var(--s4); margin-bottom: var(--s5); flex-wrap: wrap; }
 .acct-id { flex: 1 1 220px; min-width: 0; }
-.acct-name { font-size: var(--fs-2xl); letter-spacing: -0.035em; font-weight: 800; overflow-wrap: anywhere; }
+.acct-name { font-size: var(--fs-xl); line-height: 1.15; letter-spacing: -0.03em; font-weight: 800; overflow-wrap: anywhere; }
 .acct-email { margin: 2px 0 0; color: var(--ink-3); overflow-wrap: anywhere; }
 .account .form-alert, .account .mode-note { margin-bottom: var(--s4); }
-.acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
+/* Kolom utama (level, progres, pengaturan) dan sidebar (paket, belajar harian). */
+.acct-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 30vw, 380px); gap: var(--s4); align-items: start; }
+.acct-main, .acct-side { display: grid; gap: var(--s4); min-width: 0; }
+.acct-layout .gm-card { padding: var(--s5); }
+.gm-lv-link { display: inline-block; margin-top: var(--s3); color: var(--lime); font-size: var(--fs-sm); font-weight: 600; text-underline-offset: 3px; }
+.gm-lv-link:hover { color: #fff; }
 .acct-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s5); display: grid; gap: var(--s3); justify-items: start; }
 .acct-card > * { max-width: 100%; }
 .acct-h { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
@@ -298,8 +308,22 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
 .acct-form { display: grid; gap: var(--s3); width: 100%; }
 .acct-form .btn { justify-self: start; }
 .acct-form .fld input { height: 44px; }
-.acct-out { width: 100%; margin-top: var(--s3); padding-top: var(--s4); border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
-.acct-out .acct-muted { flex: 1 1 200px; }
+.acct-card-head { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
+.acct-head-link { font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+
+/* Pengaturan: satu kartu, setiap baris = keterangan di kiri, isian di kanan. */
+.acct-settings { container-type: inline-size; gap: 0; justify-items: stretch; padding-bottom: var(--s2); }
+.acct-settings > .acct-h { margin-bottom: var(--s4); }
+.set-row { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: var(--s3) var(--s6); padding: var(--s5) 0; border-top: 1px solid var(--line); }
+.set-meta h3 { margin: 0 0 var(--s1); font-size: var(--fs-base); font-weight: 700; letter-spacing: -0.01em; }
+.set-meta p { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); line-height: 1.55; }
+.set-row .acct-form { max-width: 440px; }
+.set-body { display: grid; gap: var(--s3); justify-items: start; align-content: start; }
+.set-row .acct-danger { margin: 0; padding: 0; border: 0; min-width: 0; }
+.set-row .acct-danger form { max-width: 440px; }
+@container (max-width: 520px) {
+  .set-row { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* ---------- Pelajaran terkunci ---------- */
 .locked { padding: var(--s6) 0 var(--s9); }
@@ -339,7 +363,14 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
   .checkout-grid { grid-template-columns: minmax(0, 1fr); }
   .co-summary { position: static; order: -1; }
   .qr-pay ~ .co-summary { order: 0; }
-  .acct-grid { grid-template-columns: minmax(0, 1fr); }
+  /* Satu kolom: urutan level, paket, belajar harian, progres, pengaturan. */
+  .acct-layout { grid-template-columns: minmax(0, 1fr); }
+  .acct-main, .acct-side { display: contents; }
+  .acct-layout .gm-level { order: 1; }
+  .acct-layout .acct-plan { order: 2; }
+  .acct-layout .gm-streak { order: 3; }
+  .acct-layout .acct-prog { order: 4; }
+  .acct-layout .acct-settings { order: 5; }
 }
 
 @media (max-width: 760px) {
@@ -359,7 +390,9 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
 }
 
 @media (max-width: 520px) {
-  .pricing, .account { padding-top: var(--s6); }
+  .pricing { padding-top: var(--s6); }
+  .account { padding-top: var(--s5); }
+  .acct-layout .gm-card, .acct-card { padding: var(--s4); }
   .plan { padding: var(--s5); }
   .plan-flag { top: var(--s4); right: var(--s4); }
   .acct-levels li { grid-template-columns: minmax(0, 1fr) 70px 36px; }
