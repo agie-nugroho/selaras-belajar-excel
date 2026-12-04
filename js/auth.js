@@ -251,7 +251,12 @@
     if (/invalid login credentials/i.test(msg)) return new AuthError('Email atau kata sandi salah.', 'invalid');
     if (/email not confirmed/i.test(msg)) return new AuthError('Email belum dikonfirmasi. Buka tautan yang kami kirim ke email kamu.', 'unconfirmed');
     if (/already registered|already been registered/i.test(msg)) return new AuthError('Email ini sudah terdaftar. Silakan masuk.', 'exists');
+    const wait = msg.match(/after (\d+) seconds?/i);
+    if (wait) return new AuthError(`Tunggu ${wait[1]} detik sebelum meminta email lagi.`, 'rate_limit');
+    if (/email rate limit/i.test(msg) || (err && err.code === 'over_email_send_rate_limit')) return new AuthError('Batas pengiriman email dari server sedang tercapai. Coba lagi sekitar 1 jam lagi.', 'email_limit');
     if (/rate limit|too many/i.test(msg)) return new AuthError('Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.', 'rate_limit');
+    if (/not authorized/i.test(msg) && /email/i.test(msg)) return new AuthError('Server belum bisa mengirim email ke alamat ini. Coba lagi nanti atau hubungi kami.', 'email_blocked');
+    if (/error sending|sending.*email/i.test(msg)) return new AuthError('Server gagal mengirim email. Coba lagi nanti.', 'email_failed');
     if (/password/i.test(msg) && /(weak|short|least|characters)/i.test(msg)) return new AuthError('Kata sandi terlalu lemah. Pakai minimal 8 karakter dengan huruf dan angka.', 'weak');
     if (/same.*password|different from the old/i.test(msg)) return new AuthError('Kata sandi baru harus berbeda dari yang lama.', 'same');
     if (/failed to fetch|network/i.test(msg)) return new AuthError('Tidak bisa terhubung ke server. Periksa koneksi internet.', 'network');
@@ -339,7 +344,11 @@
         email, password, options: { data: { full_name: name }, emailRedirectTo: this.base() },
       });
       if (error) throw mapSupabaseError(error);
-      // Supabase mengembalikan user tanpa identitas bila email sudah terdaftar (anti-enumerasi).
+      // Email yang sudah terdaftar dan terkonfirmasi: Supabase membalas user tanpa
+      // identitas dan TIDAK mengirim email apa pun. Beri tahu daripada menunggu email.
+      if (!data.session && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        throw new AuthError('Email ini sudah terdaftar. Silakan masuk, atau pakai Lupa kata sandi.', 'exists');
+      }
       if (!data.session) return { needsConfirm: true };
       const r = await this.sessionResult(data.session);
       return Object.assign(r, { needsConfirm: false });
@@ -353,6 +362,11 @@
 
     async signOut() {
       const { error } = await this.client.auth.signOut();
+      if (error) throw mapSupabaseError(error);
+    },
+
+    async resendConfirmation(email) {
+      const { error } = await this.client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: this.base() } });
       if (error) throw mapSupabaseError(error);
     },
 
@@ -551,6 +565,14 @@
       email = normEmail(email);
       if (!validEmail(email)) throw new AuthError('Format email belum benar.', 'email');
       await adapter.resetPassword(email);
+    },
+
+    /** Kirim ulang email konfirmasi pendaftaran (hanya mode Supabase). */
+    async resendConfirmation(email) {
+      email = normEmail(email);
+      if (!validEmail(email)) throw new AuthError('Format email belum benar.', 'email');
+      if (!adapter.resendConfirmation) throw new AuthError('Tidak tersedia di mode pratinjau lokal.', 'local');
+      await adapter.resendConfirmation(email);
     },
 
     async setNewPassword(password) {

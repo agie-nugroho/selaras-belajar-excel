@@ -274,11 +274,29 @@
         try {
           const r = await busy(form.querySelector('.auth-submit'), () => Auth.signUp({ name, email, password }));
           if (r.needsConfirm) {
+            const addr = email.trim().toLowerCase();
             authShell({
               eyebrow: 'Cek email',
               title: 'Satu langkah lagi',
-              sub: `Kami mengirim tautan konfirmasi ke <strong>${esc(email.trim().toLowerCase())}</strong>. Buka tautan itu, lalu kembali ke sini untuk masuk.`,
-              body: '<p class="auth-hint">Tidak ada di kotak masuk? Cek folder Spam atau Promosi. Tautan berlaku sekitar 24 jam.</p><a class="btn btn-ghost btn-lg auth-submit" href="#/masuk">Ke halaman masuk</a>',
+              sub: `Kami mengirim tautan konfirmasi ke <strong>${esc(addr)}</strong>. Buka tautan itu, lalu kembali ke sini untuk masuk.`,
+              body: `<div class="form-alert" role="status" data-resend-alert hidden></div>
+                <p class="auth-hint">Tidak ada di kotak masuk? Cek folder Spam atau Promosi. Tautan berlaku sekitar 24 jam.</p>
+                <div class="auth-actions">
+                  <a class="btn btn-primary btn-lg auth-submit" href="#/masuk">Ke halaman masuk</a>
+                  <button class="btn btn-ghost btn-lg" type="button" data-resend>Kirim ulang email</button>
+                </div>`,
+            });
+            const resendBtn = main.querySelector('[data-resend]');
+            const resendBox = main.querySelector('[data-resend-alert]');
+            const show = (msg, kind) => { resendBox.textContent = msg; resendBox.className = 'form-alert is-' + kind; resendBox.hidden = false; };
+            resendBtn.addEventListener('click', async () => {
+              try {
+                await busy(resendBtn, () => Auth.resendConfirmation(addr));
+                show('Email konfirmasi dikirim ulang. Tunggu 1–2 menit dan cek folder Spam.', 'success');
+                // Supabase menolak permintaan ulang dalam 60 detik; kunci tombolnya selama itu.
+                resendBtn.disabled = true;
+                setTimeout(() => { resendBtn.disabled = false; }, 60000);
+              } catch (e) { show(e.message, 'error'); }
             });
             return;
           }

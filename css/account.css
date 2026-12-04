@@ -113,6 +113,8 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
 .auth-sub { margin: calc(var(--s2) * -1) 0 0; color: var(--ink-2); }
 .auth-form { display: grid; gap: var(--s4); margin-top: var(--s2); }
 .auth-submit { width: 100%; margin-top: var(--s2); }
+.auth-actions { display: grid; gap: var(--s2); margin-top: var(--s2); }
+.auth-actions .auth-submit { margin-top: 0; }
 .auth-switch { margin: var(--s2) 0 0; font-size: var(--fs-sm); color: var(--ink-2); text-align: center; }
 .auth-switch a { font-weight: 700; }
 .auth-hint { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); }
