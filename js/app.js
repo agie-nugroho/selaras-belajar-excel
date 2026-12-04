@@ -1941,7 +1941,7 @@
         <li><strong>Akun:</strong> nama dan alamat email yang kamu isi saat mendaftar. Kata sandi dikelola layanan autentikasi Supabase dalam bentuk hash, tidak pernah kami simpan atau lihat dalam bentuk asli.</li>
         <li><strong>Progres belajar:</strong> pelajaran yang selesai, jawaban latihan yang benar, jawaban kuis, dan tanggal hari belajar (untuk check-in harian).</li>
         <li><strong>XP:</strong> catatan XP yang didapat, petunjuk dan kunci jawaban yang dibuka.</li>
-        <li><strong>Paket:</strong> paket aktif dan riwayat pesanan (nomor pesanan, paket, nominal, status, dan metode pembayaran). Kami tidak pernah menerima atau menyimpan data kartu atau rekening.</li>
+        <li><strong>Paket:</strong> paket aktif dan riwayat pesanan (nomor pesanan, paket, nominal tagihan, dan status). Pembayaran QRIS terjadi di aplikasi bank atau e-wallet kamu; kami tidak pernah menerima data kartu, rekening, atau PIN.</li>
       </ul>
       <h2>Yang disimpan di perangkatmu</h2>
       <p>Tanpa akun, progres, XP, isi Lab, ukuran kolom, tema, dan pengaturan animasi disimpan di <em>localStorage</em> peramban ini saja. Kami tidak memakai cookie iklan, pelacak pihak ketiga, atau analitik.</p>
@@ -1955,15 +1955,15 @@
       <h2>Hak kamu</h2>
       <p>Dari halaman <a href="#/akun">Akun</a> kamu bisa mengubah nama, mengunduh seluruh datamu dalam format JSON, dan menghapus akun beserta semua datanya secara permanen.</p>
       <h2>Layanan pihak ketiga</h2>
-      <p>Selaras memakai Supabase untuk akun dan database${CFG.payments === 'midtrans' ? ', serta Midtrans untuk memproses pembayaran. Saat kamu membayar, Midtrans menerima nama, email, nomor pesanan, dan nominal tagihan; data kartu, rekening, atau e-wallet kamu masukkan langsung di halaman Midtrans dan tidak pernah melewati server Selaras' : ''}. Huruf dan pustaka situs di-host sendiri, jadi tidak ada permintaan ke Google Fonts atau CDN lain.</p>`;
+      <p>Selaras memakai Supabase untuk akun dan database. Pembayaran memakai QRIS yang diproses oleh bank atau e-wallet yang kamu pakai untuk memindai; admin Selaras hanya melihat email akun, nomor pesanan, dan nominal untuk mencocokkan pembayaran. Huruf dan pustaka situs di-host sendiri, jadi tidak ada permintaan ke Google Fonts atau CDN lain.</p>`;
     const terms = `
       <h2>Penggunaan</h2>
       <p>Materi Selaras untuk belajar pribadi. Jangan menyalin materi untuk dijual kembali, mencoba membobol akun lain, atau mengganggu layanan (misalnya mengirim permintaan otomatis dalam jumlah besar).</p>
       <h2>Akun</h2>
       <p>Kamu bertanggung jawab menjaga kata sandi. Akun yang dipakai untuk menyalahgunakan layanan dapat dinonaktifkan.</p>
       <h2>Paket berbayar</h2>
-      ${CFG.payments === 'midtrans'
-        ? `<p>Pembayaran diproses oleh Midtrans (QRIS, virtual account, e-wallet, kartu). Paket aktif setelah Midtrans mengonfirmasi pembayaran lunas, biasanya dalam hitungan detik. Paket 30 Hari berlaku 30 hari sejak lunas; membelinya lagi saat masih aktif menambah 30 hari setelah tanggal berakhir yang berjalan. Akses Penuh dibayar sekali dan berlaku tanpa batas waktu selama layanan Selaras beroperasi. Tidak ada tagihan otomatis.</p>${CFG.midtransProduction ? '' : '<p>Saat ini Midtrans masih berjalan di mode Sandbox: tidak ada uang sungguhan yang ditarik.</p>'}`
+      ${CFG.payments === 'qris'
+        ? '<p>Pembayaran memakai QRIS dengan nominal unik per tagihan. Paket aktif setelah admin mencocokkan pembayaranmu, biasanya dalam 1×24 jam. Tagihan yang belum dibayar kedaluwarsa setelah 24 jam. Paket 30 Hari berlaku 30 hari sejak dikonfirmasi; membelinya lagi saat masih aktif menambah 30 hari setelah tanggal berakhir yang berjalan. Akses Penuh dibayar sekali dan berlaku tanpa batas waktu selama layanan Selaras beroperasi. Tidak ada tagihan otomatis. Pembayaran yang tidak bisa dicocokkan atau salah nominal dapat dikembalikan setelah kamu menghubungi kami.</p>'
         : '<p>Pembayaran saat ini masih mode uji: tidak ada uang yang ditarik. Ketentuan pembayaran sungguhan akan diumumkan sebelum diberlakukan.</p>'}
       <h2>XP dan peringkat</h2>
       <p>XP dan level adalah fitur motivasi, tidak bernilai uang, dan bisa disesuaikan bila ditemukan kecurangan.</p>
@@ -2202,20 +2202,7 @@
     global.scrollTo(0, Math.min(y, document.documentElement.scrollHeight));
   }
 
-  /**
-   * Kembali dari halaman Midtrans: alamatnya berisi ?pesanan=<id> (dan parameter
-   * tambahan dari Midtrans). Ubah menjadi rute #/pembayaran/<id> lalu bersihkan query.
-   */
-  function takePaymentReturn() {
-    const q = new URLSearchParams(location.search);
-    const id = q.get('pesanan') || q.get('order_id');
-    if (!id) return;
-    const clean = /^[A-Za-z0-9-]{8,50}$/.test(id) ? '#/pembayaran/' + id : '#/akun';
-    history.replaceState(null, '', location.pathname + clean);
-  }
-
   async function boot() {
-    takePaymentReturn();
     store.load();
     main.setAttribute('aria-busy', 'true');
     // Tunggu sesi dipulihkan (maks. 4 detik) agar halaman berbayar tidak sempat tampil terkunci.

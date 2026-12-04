@@ -15,8 +15,8 @@
   'use strict';
 
   const CFG = global.SELARAS_CONFIG || { plans: [], freeLevels: ['pemula'], payments: 'test' };
-  // Mode uji hanya bila tidak memakai Midtrans; dipakai account.js untuk label "(uji)".
-  CFG.testPayments = CFG.payments !== 'midtrans';
+  // Mode uji hanya bila tidak memakai QRIS; dipakai account.js untuk label "(uji)".
+  CFG.testPayments = CFG.payments !== 'qris';
   const enc = new TextEncoder();
 
   /* ---------- Utilitas ---------- */
@@ -260,6 +260,19 @@
     return new AuthError('Terjadi kendala. Coba lagi sebentar lagi.', 'unknown');
   }
 
+  const ORDER_COLS = 'id, plan, price, unique_code, amount, status, note, created_at, claimed_at, paid_at';
+
+  function mapOrderError(err) {
+    const msg = String((err && err.message) || '');
+    if (/already lifetime/i.test(msg)) return new AuthError('Akunmu sudah punya Akses Penuh, jadi tidak perlu membayar lagi.', 'lifetime');
+    if (/too many orders/i.test(msg)) return new AuthError('Terlalu banyak tagihan dibuat. Tunggu 1 jam lalu coba lagi.', 'rate_limit');
+    if (/not authenticated|jwt/i.test(msg)) return new AuthError('Sesi kamu berakhir. Masuk lagi lalu ulangi pembayaran.', 'auth');
+    if (/unknown order/i.test(msg)) return new AuthError('Tagihan tidak ditemukan.', 'order');
+    // Fungsi belum dibuat di database (schema.sql belum dijalankan ulang).
+    if ((err && err.code === 'PGRST202') || /could not find the function/i.test(msg)) return new AuthError('Pembayaran belum aktif. Coba lagi nanti.', 'disabled');
+    return mapSupabaseError(err);
+  }
+
   const SupabaseAdapter = {
     name: 'supabase',
     client: null,
@@ -354,26 +367,21 @@
       return { plan: p.plan || 'free', plan_until: p.plan_until || null };
     },
 
-    async createPayment(planId) {
-      const { data, error } = await this.client.functions.invoke('midtrans-create', {
-        body: { plan: planId, returnUrl: location.origin + location.pathname },
-      });
-      if (error) {
-        let code = '';
-        try { code = (await error.context.json()).error || ''; } catch (e) { /* bukan JSON */ }
-        const status = error.context && error.context.status;
-        if (status === 429) throw new AuthError('Terlalu banyak percobaan pembayaran. Tunggu 10 menit lalu coba lagi.', 'rate_limit');
-        if (status === 401) throw new AuthError('Sesi kamu berakhir. Masuk lagi lalu ulangi pembayaran.', 'auth');
-        if (code === 'already_lifetime') throw new AuthError('Akunmu sudah punya Akses Penuh, jadi tidak perlu membayar lagi.', 'lifetime');
-        if (code === 'payment_not_configured' || status === 404) throw new AuthError('Pembayaran belum aktif. Coba lagi nanti.', 'disabled');
-        throw new AuthError('Gagal membuat tagihan. Periksa koneksi lalu coba lagi.', 'network');
-      }
+    async createOrder(planId) {
+      const { data, error } = await this.client.rpc('create_order', { p_plan: planId });
+      if (error) throw mapOrderError(error);
+      return data;
+    },
+
+    async claimOrder(orderId) {
+      const { data, error } = await this.client.rpc('claim_order', { p_order_id: orderId });
+      if (error) throw mapOrderError(error);
       return data;
     },
 
     async orders(limit) {
       const { data, error } = await this.client.from('orders')
-        .select('id, plan, amount, status, redirect_url, payment_type, created_at, paid_at')
+        .select(ORDER_COLS)
         .order('created_at', { ascending: false }).limit(limit);
       if (error) throw mapSupabaseError(error);
       return data || [];
@@ -381,7 +389,7 @@
 
     async order(orderId) {
       const { data, error } = await this.client.from('orders')
-        .select('id, plan, amount, status, redirect_url, payment_type, created_at, paid_at')
+        .select(ORDER_COLS)
         .eq('id', orderId).maybeSingle();
       if (error) throw mapSupabaseError(error);
       return data;
@@ -446,14 +454,6 @@
     emit();
     return state;
   })();
-
-  /** Hanya halaman pembayaran resmi Midtrans yang boleh dituju. */
-  function isMidtransUrl(url) {
-    try {
-      const u = new URL(url);
-      return u.protocol === 'https:' && /^app\.(sandbox\.)?midtrans\.com$/.test(u.hostname);
-    } catch (e) { return false; }
-  }
 
   function requireUser() {
     if (!state.user) throw new AuthError('Kamu perlu masuk dulu.', 'auth');
@@ -569,16 +569,23 @@
     },
 
     /**
-     * Membuat tagihan Midtrans. Harga ditentukan server; hasilnya alamat halaman
-     * pembayaran Midtrans (QRIS, virtual account, e-wallet, kartu).
+     * Membuat tagihan QRIS (atau mengambil tagihan terbuka yang sama). Harga dan
+     * kode unik ditentukan server; pengguna membayar tepat sebesar order.amount.
      */
-    async createPayment(planId) {
+    async createOrder(planId) {
       requireUser();
       if (adapter.name !== 'supabase') throw new AuthError('Pembayaran butuh akun server, bukan mode pratinjau lokal.', 'local');
       if (planId === 'free' || !CFG.plans.some((p) => p.id === planId)) throw new AuthError('Paket tidak dikenal.', 'plan');
-      const data = await adapter.createPayment(planId);
-      if (!data || !isMidtransUrl(data.redirectUrl)) throw new AuthError('Gagal membuat tagihan. Coba lagi.', 'gateway');
-      return data;
+      const order = await adapter.createOrder(planId);
+      if (!order || !order.id) throw new AuthError('Gagal membuat tagihan. Coba lagi.', 'order');
+      return order;
+    },
+
+    /** Pengguna menyatakan sudah membayar; admin lalu mencocokkan mutasi QRIS. */
+    async claimOrder(orderId) {
+      requireUser();
+      if (adapter.name !== 'supabase' || !/^[A-Za-z0-9-]{8,50}$/.test(orderId)) throw new AuthError('Tagihan tidak ditemukan.', 'order');
+      return adapter.claimOrder(orderId);
     },
 
     /** Satu order milik pengguna (RLS memastikan order orang lain tidak terbaca). */
@@ -594,8 +601,6 @@
       if (adapter.name !== 'supabase') return [];
       return adapter.orders(Math.min(Math.max(limit || 5, 1), 20));
     },
-
-    isMidtransUrl,
 
     /** Mengambil ulang paket dari server (mis. setelah pembayaran lunas). */
     async refreshProfile() {

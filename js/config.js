@@ -18,13 +18,19 @@
     supabaseUrl: 'https://gvvotdudovfgcuxkqusp.supabase.co',
     supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd2dm90ZHVkb3ZmZ2N1eGtxdXNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNjM2NjgsImV4cCI6MjExMTkzOTY2OH0.oPWxFVcW-Y3agVMfuPjmlucQEnNQOaDHHqDAoUwfDSM',
 
-    // Pembayaran lewat Midtrans Snap (Edge Function supabase/functions/midtrans-*).
-    // 'midtrans' = pembayaran sungguhan; 'test' = mode uji tanpa uang (hanya
+    // Pembayaran lewat QRIS statis, dikonfirmasi manual oleh admin
+    // (lihat bagian 3b di supabase/schema.sql).
+    // 'qris' = pembayaran sungguhan; 'test' = mode uji tanpa uang (hanya
     // berfungsi bila app_settings.test_payments di database bernilai true).
-    payments: 'midtrans',
-    // false = Midtrans Sandbox (uang tidak sungguhan). Samakan dengan secret
-    // MIDTRANS_IS_PRODUCTION di Supabase.
-    midtransProduction: false,
+    payments: 'qris',
+    qris: {
+      // Gambar QRIS statis, taruh di public/qris.png (atau ubah path ini).
+      image: 'qris.png',
+      // Nama merchant persis seperti yang muncul saat QR di-scan.
+      merchant: '',
+      // Kontak bila paket belum aktif (mis. 'https://wa.me/62812xxxx' atau 'mailto:...').
+      contact: '',
+    },
 
     // Level yang terbuka untuk paket Gratis (juga tanpa akun).
     freeLevels: ['pemula'],

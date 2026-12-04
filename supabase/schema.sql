@@ -151,13 +151,20 @@ revoke all on function public.activate_test_plan(text) from public, anon;
 grant execute on function public.activate_test_plan(text) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 3b. Pembayaran sungguhan lewat Midtrans
+-- 3b. Pembayaran QRIS statis dengan konfirmasi manual
 -- ---------------------------------------------------------------------------
--- Alur: Edge Function "midtrans-create" membuat baris order (harga ditentukan
--- server, bukan peramban) lalu meminta Snap redirect URL ke Midtrans. Setelah
--- pengguna membayar, Midtrans memanggil Edge Function "midtrans-webhook" yang
--- memeriksa tanda tangan dan status ke API Midtrans, lalu memanggil
--- apply_midtrans_status(). Hanya service_role yang bisa menjalankan fungsi itu.
+-- Alur:
+--   1. Pengguna memilih paket → create_order() membuat tagihan. Harga ditentukan
+--      di sini (bukan di peramban) dan ditambah kode unik 1–999 rupiah supaya
+--      setiap tagihan terbuka punya nominal berbeda.
+--   2. Pengguna scan QRIS statis, membayar TEPAT sebesar nominal itu, lalu
+--      menekan "Saya sudah bayar" → claim_order() mengubah status ke 'awaiting'.
+--   3. Admin mencocokkan nominal dengan mutasi QRIS, lalu di SQL Editor:
+--        select * from public.admin_orders;            -- daftar tagihan
+--        select public.confirm_order('SLR-...');       -- paket langsung aktif
+--        select public.reject_order('SLR-...', 'alasan');
+--        select public.refund_order('SLR-...');        -- setelah uang dikembalikan
+--      Fungsi admin tidak bisa dipanggil dari peramban (tidak ada grant).
 
 -- Mode uji dimatikan: tanpa ini pengguna yang masuk bisa memanggil
 -- activate_test_plan() sendiri dan mendapat paket berbayar gratis.
@@ -170,22 +177,45 @@ alter table public.profiles add constraint profiles_plan_check
   check (plan in ('free', 'bulanan', 'tahunan', 'selamanya'));
 
 create table if not exists public.orders (
-  id              text primary key check (char_length(id) between 8 and 50),
-  user_id         uuid not null references auth.users (id) on delete cascade,
-  plan            text not null check (plan in ('bulanan', 'selamanya')),
-  amount          integer not null check (amount > 0),
-  status          text not null default 'pending'
-                  check (status in ('pending', 'paid', 'failed', 'expired', 'refunded')),
-  redirect_url    text,
-  payment_type    text,
-  transaction_id  text,
-  created_at      timestamptz not null default now(),
-  updated_at      timestamptz not null default now(),
-  paid_at         timestamptz
+  id           text primary key check (char_length(id) between 8 and 50),
+  user_id      uuid not null references auth.users (id) on delete cascade,
+  plan         text not null,
+  price        integer not null check (price > 0),
+  unique_code  integer not null default 0 check (unique_code between 0 and 999),
+  amount       integer not null check (amount > 0),  -- yang harus dibayar: price + unique_code
+  status       text not null default 'pending',
+  note         text check (char_length(note) <= 200),
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  claimed_at   timestamptz,
+  paid_at      timestamptz
 );
+
+-- Migrasi dari versi Midtrans bila tabel itu sudah pernah dibuat.
+alter table public.orders add column if not exists price integer;
+alter table public.orders add column if not exists unique_code integer not null default 0;
+alter table public.orders add column if not exists note text;
+alter table public.orders add column if not exists claimed_at timestamptz;
+update public.orders set price = amount where price is null;
+alter table public.orders alter column price set not null;
+alter table public.orders drop column if exists redirect_url;
+alter table public.orders drop column if exists payment_type;
+alter table public.orders drop column if exists transaction_id;
+drop function if exists public.apply_midtrans_status(text, text, integer, text, text);
+update public.orders set status = 'rejected' where status = 'failed';
+-- Tagihan lama tanpa kode unik tidak bisa dicocokkan dengan mutasi QRIS.
+update public.orders set status = 'expired' where status = 'pending' and unique_code = 0;
+
 alter table public.orders drop constraint if exists orders_plan_check;
 alter table public.orders add constraint orders_plan_check check (plan in ('bulanan', 'selamanya'));
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check
+  check (status in ('pending', 'awaiting', 'paid', 'rejected', 'expired', 'refunded'));
+
 create index if not exists orders_user_created_idx on public.orders (user_id, created_at desc);
+-- Dua tagihan terbuka tidak boleh punya nominal sama, supaya mutasi bisa dicocokkan.
+create unique index if not exists orders_open_amount_uq on public.orders (amount)
+  where status in ('pending', 'awaiting');
 
 alter table public.orders enable row level security;
 
@@ -193,81 +223,193 @@ drop policy if exists "order: baca milik sendiri" on public.orders;
 create policy "order: baca milik sendiri" on public.orders
   for select to authenticated using ((select auth.uid()) = user_id);
 
--- Peramban hanya boleh membaca; membuat dan mengubah order hanya lewat server.
+-- Peramban hanya boleh membaca; membuat dan mengubah order hanya lewat fungsi.
 revoke all on public.orders from anon, authenticated;
-grant select (id, plan, amount, status, redirect_url, payment_type, created_at, paid_at) on public.orders to authenticated;
+grant select (id, plan, price, unique_code, amount, status, note, created_at, claimed_at, paid_at)
+  on public.orders to authenticated;
 
-create or replace function public.apply_midtrans_status(
-  p_order_id text, p_status text, p_amount integer, p_payment_type text, p_transaction_id text
-)
+-- Membuat tagihan (atau mengembalikan tagihan terbuka yang sama).
+create or replace function public.create_order(p_plan text)
+returns public.orders
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_price integer;
+  v_id    text;
+  v_code  integer;
+  v_try   integer := 0;
+  o       public.orders;
+begin
+  if v_uid is null then raise exception 'not authenticated'; end if;
+
+  if p_plan = 'bulanan' then v_price := 29000;
+  elsif p_plan = 'selamanya' then v_price := 129000;
+  else raise exception 'unknown plan';
+  end if;
+
+  if exists (select 1 from public.profiles where id = v_uid and plan = 'selamanya') then
+    raise exception 'already lifetime';
+  end if;
+
+  -- Tagihan yang tidak dibayar dalam 24 jam kedaluwarsa (kode uniknya bebas lagi).
+  update public.orders set status = 'expired', updated_at = now()
+   where status = 'pending' and created_at < now() - interval '24 hours';
+
+  select * into o from public.orders
+   where user_id = v_uid and plan = p_plan and status in ('pending', 'awaiting')
+   order by created_at desc limit 1;
+  if found then return o; end if;
+
+  if (select count(*) from public.orders where user_id = v_uid and created_at > now() - interval '1 hour') >= 5 then
+    raise exception 'too many orders';
+  end if;
+
+  v_id := 'SLR-' || upper(to_hex((extract(epoch from clock_timestamp()) * 1000)::bigint))
+          || '-' || upper(substr(md5(gen_random_uuid()::text), 1, 6));
+  loop
+    v_code := 1 + floor(random() * 999)::integer;
+    begin
+      insert into public.orders (id, user_id, plan, price, unique_code, amount)
+      values (v_id, v_uid, p_plan, v_price, v_code, v_price + v_code)
+      returning * into o;
+      return o;
+    exception when unique_violation then
+      v_try := v_try + 1;
+      if v_try >= 30 then raise exception 'busy'; end if;
+    end;
+  end loop;
+end;
+$$;
+
+revoke all on function public.create_order(text) from public, anon;
+grant execute on function public.create_order(text) to authenticated;
+
+-- Pengguna menandai tagihannya sudah dibayar.
+create or replace function public.claim_order(p_order_id text)
 returns text
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  o       public.orders;
-  v_days  integer;
-  v_prof  public.profiles;
-  v_base  timestamptz;
+  o public.orders;
 begin
-  if p_status not in ('pending', 'paid', 'failed', 'expired', 'refunded') then
-    raise exception 'bad status';
-  end if;
-
-  select * into o from public.orders where id = p_order_id for update;
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  select * into o from public.orders where id = p_order_id and user_id = auth.uid() for update;
   if not found then raise exception 'unknown order'; end if;
-  if p_amount is distinct from o.amount then raise exception 'amount mismatch'; end if;
-
-  -- Notifikasi bisa datang berulang atau tidak berurutan: order yang sudah lunas
-  -- hanya boleh berubah menjadi refund, dan refund bersifat final.
-  if o.status = 'refunded' or (o.status = 'paid' and p_status <> 'refunded') or o.status = p_status then
-    return o.status;
+  if o.status <> 'pending' then return o.status; end if;
+  if o.created_at < now() - interval '24 hours' then
+    update public.orders set status = 'expired', updated_at = now() where id = o.id;
+    return 'expired';
   end if;
-
-  update public.orders
-     set status = p_status,
-         payment_type = coalesce(p_payment_type, payment_type),
-         transaction_id = coalesce(p_transaction_id, transaction_id),
-         paid_at = case when p_status = 'paid' then now() else paid_at end,
-         updated_at = now()
-   where id = o.id;
-
-  v_days := 30;
-  select * into v_prof from public.profiles where id = o.user_id for update;
-
-  if p_status = 'paid' then
-    if o.plan = 'selamanya' then
-      update public.profiles set plan = 'selamanya', plan_until = null where id = o.user_id;
-    elsif v_prof.plan <> 'selamanya' then
-      -- Akses 30 hari ditambahkan setelah masa aktif yang masih berjalan.
-      -- (Pemilik paket selamanya tidak berubah apa-apa.)
-      v_base := case when v_prof.plan <> 'free' and v_prof.plan_until > now() then v_prof.plan_until else now() end;
-      update public.profiles
-         set plan = case when v_prof.plan = 'tahunan' and v_prof.plan_until > now() then 'tahunan' else o.plan end,
-             plan_until = v_base + make_interval(days => v_days)
-       where id = o.user_id;
-    end if;
-    insert into public.payments (user_id, plan, amount, status) values (o.user_id, o.plan, o.amount, 'paid');
-  elsif p_status = 'refunded' and o.status = 'paid' then
-    if o.plan = 'selamanya' then
-      update public.profiles set plan = 'free', plan_until = null
-       where id = o.user_id and plan = 'selamanya';
-    elsif v_prof.plan <> 'selamanya' then
-      update public.profiles
-         set plan_until = plan_until - make_interval(days => v_days),
-             plan = case when plan_until - make_interval(days => v_days) > now() then plan else 'free' end
-       where id = o.user_id;
-    end if;
-    insert into public.payments (user_id, plan, amount, status) values (o.user_id, o.plan, -o.amount, 'refunded');
-  end if;
-
-  return p_status;
+  update public.orders set status = 'awaiting', claimed_at = now(), updated_at = now() where id = o.id;
+  return 'awaiting';
 end;
 $$;
 
-revoke all on function public.apply_midtrans_status(text, text, integer, text, text) from public, anon, authenticated;
-grant execute on function public.apply_midtrans_status(text, text, integer, text, text) to service_role;
+revoke all on function public.claim_order(text) from public, anon;
+grant execute on function public.claim_order(text) to authenticated;
+
+-- ADMIN: konfirmasi pembayaran dan aktifkan paket.
+create or replace function public.confirm_order(p_order_id text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  o      public.orders;
+  v_prof public.profiles;
+  v_base timestamptz;
+begin
+  select * into o from public.orders where id = p_order_id for update;
+  if not found then raise exception 'unknown order'; end if;
+  if o.status = 'paid' then return 'paid'; end if;
+  if o.status not in ('pending', 'awaiting', 'expired', 'rejected') then
+    raise exception 'order % berstatus %, tidak bisa dikonfirmasi', o.id, o.status;
+  end if;
+
+  update public.orders set status = 'paid', paid_at = now(), updated_at = now() where id = o.id;
+  select * into v_prof from public.profiles where id = o.user_id for update;
+
+  if o.plan = 'selamanya' then
+    update public.profiles set plan = 'selamanya', plan_until = null where id = o.user_id;
+  elsif v_prof.plan <> 'selamanya' then
+    -- 30 hari ditambahkan setelah masa aktif yang masih berjalan.
+    v_base := case when v_prof.plan <> 'free' and v_prof.plan_until > now() then v_prof.plan_until else now() end;
+    update public.profiles
+       set plan = case when v_prof.plan = 'tahunan' and v_prof.plan_until > now() then 'tahunan' else o.plan end,
+           plan_until = v_base + interval '30 days'
+     where id = o.user_id;
+  end if;
+  insert into public.payments (user_id, plan, amount, status) values (o.user_id, o.plan, o.amount, 'paid');
+  return 'paid';
+end;
+$$;
+
+-- ADMIN: tolak tagihan (mis. nominal tidak masuk).
+create or replace function public.reject_order(p_order_id text, p_note text default null)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  o public.orders;
+begin
+  select * into o from public.orders where id = p_order_id for update;
+  if not found then raise exception 'unknown order'; end if;
+  if o.status not in ('pending', 'awaiting') then
+    raise exception 'order % berstatus %, tidak bisa ditolak', o.id, o.status;
+  end if;
+  update public.orders set status = 'rejected', note = left(p_note, 200), updated_at = now() where id = o.id;
+  return 'rejected';
+end;
+$$;
+
+-- ADMIN: tandai dikembalikan (setelah uang dikirim balik) dan cabut aksesnya.
+create or replace function public.refund_order(p_order_id text, p_note text default null)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  o public.orders;
+begin
+  select * into o from public.orders where id = p_order_id for update;
+  if not found then raise exception 'unknown order'; end if;
+  if o.status <> 'paid' then raise exception 'order % belum lunas', o.id; end if;
+
+  update public.orders set status = 'refunded', note = left(p_note, 200), updated_at = now() where id = o.id;
+  if o.plan = 'selamanya' then
+    update public.profiles set plan = 'free', plan_until = null where id = o.user_id and plan = 'selamanya';
+  else
+    update public.profiles
+       set plan_until = plan_until - interval '30 days',
+           plan = case when plan_until - interval '30 days' > now() then plan else 'free' end
+     where id = o.user_id and plan in ('bulanan', 'tahunan');
+  end if;
+  insert into public.payments (user_id, plan, amount, status) values (o.user_id, o.plan, -o.amount, 'refunded');
+  return 'refunded';
+end;
+$$;
+
+revoke all on function public.confirm_order(text) from public, anon, authenticated;
+revoke all on function public.reject_order(text, text) from public, anon, authenticated;
+revoke all on function public.refund_order(text, text) from public, anon, authenticated;
+
+-- ADMIN: daftar tagihan, yang menunggu konfirmasi paling atas.
+create or replace view public.admin_orders with (security_invoker = true) as
+select o.id, u.email, o.plan, o.amount, o.unique_code, o.status,
+       o.created_at, o.claimed_at, o.paid_at, o.note
+  from public.orders o
+  join auth.users u on u.id = o.user_id
+ order by (o.status = 'awaiting') desc, (o.status = 'pending') desc, o.created_at desc;
+revoke all on public.admin_orders from anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 4. XP: poin latihan, petunjuk & kunci jawaban berbayar XP, leaderboard
@@ -569,7 +711,7 @@ begin
     'xp',       coalesce((select jsonb_agg(jsonb_build_object('key', key, 'amount', amount, 'at', created_at) order by created_at) from public.xp_events where user_id = v_uid), '[]'::jsonb),
     'unlocks',  coalesce((select jsonb_agg(jsonb_build_object('key', key, 'kind', kind, 'cost', cost, 'at', created_at) order by created_at) from public.unlocks where user_id = v_uid), '[]'::jsonb),
     'payments', coalesce((select jsonb_agg(jsonb_build_object('plan', plan, 'amount', amount, 'status', status, 'at', created_at) order by created_at) from public.payments where user_id = v_uid), '[]'::jsonb),
-    'orders',   coalesce((select jsonb_agg(jsonb_build_object('id', id, 'plan', plan, 'amount', amount, 'status', status, 'payment_type', payment_type, 'at', created_at, 'paid_at', paid_at) order by created_at) from public.orders where user_id = v_uid), '[]'::jsonb)
+    'orders',   coalesce((select jsonb_agg(jsonb_build_object('id', id, 'plan', plan, 'amount', amount, 'status', status, 'at', created_at, 'claimed_at', claimed_at, 'paid_at', paid_at) order by created_at) from public.orders where user_id = v_uid), '[]'::jsonb)
   );
 end;
 $$;

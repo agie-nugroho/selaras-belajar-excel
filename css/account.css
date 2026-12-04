@@ -338,6 +338,7 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
   .plans { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
   .checkout-grid { grid-template-columns: minmax(0, 1fr); }
   .co-summary { position: static; order: -1; }
+  .qr-pay ~ .co-summary { order: 0; }
   .acct-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -379,7 +380,7 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
   .nav-user-name { display: inline; max-width: none; }
 }
 
-/* ---------- Pembayaran Midtrans ---------- */
+/* ---------- Pembayaran QRIS ---------- */
 .co-methods--list { list-style: none; }
 .co-methods--list .co-method { cursor: default; }
 .co-methods--list .co-method:hover { border-color: var(--line-2); }
@@ -418,4 +419,33 @@ html[data-motion="reduce"] .co-done-ico.is-wait::after { animation: none; }
 .order-main small { color: var(--on-dark-2); font-size: var(--fs-xs); }
 .order-chip { flex: none; font-size: var(--fs-xs); font-weight: 700; padding: 3px 10px; border-radius: 99px; background: rgba(234, 242, 236, 0.12); color: var(--on-dark); }
 .order-chip.is-paid { background: var(--lime); color: var(--deeper); }
-.order-chip.is-failed, .order-chip.is-expired, .order-chip.is-refunded { background: rgba(234, 242, 236, 0.06); color: var(--on-dark-2); }
+.order-chip.is-rejected, .order-chip.is-expired, .order-chip.is-refunded { background: rgba(234, 242, 236, 0.06); color: var(--on-dark-2); }
+
+.order-chip.is-awaiting { background: rgba(200, 241, 105, 0.16); color: var(--lime); }
+
+.co-sum-note { margin: 0; font-size: var(--fs-xs); color: var(--ink-3); line-height: 1.5; }
+.co-done-meta { font-size: var(--fs-sm); color: var(--ink-3) !important; overflow-wrap: anywhere; }
+
+.qr-pay { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s5); }
+.qr-amount { display: grid; gap: var(--s1); padding-bottom: var(--s4); border-bottom: 1px solid var(--line); }
+.qr-total { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin: 0; }
+.qr-total strong { font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.qr-hint { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.55; }
+.qr-figure { margin: 0; display: grid; justify-items: center; gap: var(--s2); }
+.qr-img {
+  display: block; width: min(260px, 100%); height: auto; aspect-ratio: 1;
+  object-fit: contain; background: #fff; border-radius: var(--r); padding: var(--s2);
+  border: 1px solid var(--line);
+}
+.qr-missing {
+  display: grid; place-items: center; gap: var(--s2); width: min(260px, 100%); aspect-ratio: 1;
+  border: 1px dashed var(--line-2); border-radius: var(--r); color: var(--ink-3); font-size: var(--fs-sm); text-align: center; padding: var(--s4);
+}
+.qr-missing[hidden] { display: none; }
+.qr-missing svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.qr-figure figcaption { font-size: var(--fs-sm); color: var(--ink-2); }
+.qr-save { margin: 0; display: grid; justify-items: center; gap: var(--s1); text-align: center; }
+.qr-save small { color: var(--ink-3); font-size: var(--fs-xs); max-width: 40ch; line-height: 1.5; }
+.qr-steps { margin: 0; padding-left: 1.3em; display: grid; gap: var(--s2); font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.55; }
+.qr-deadline { margin: 0; font-size: var(--fs-xs); color: var(--ink-3); text-align: center; }
+.qr-id { font-family: var(--font-mono, monospace); font-size: var(--fs-xs); overflow-wrap: anywhere; }

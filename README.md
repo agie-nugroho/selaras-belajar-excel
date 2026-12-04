@@ -8,7 +8,7 @@ Platform belajar Microsoft Excel berbahasa Indonesia: 23 pelajaran dari Pemula s
 - **Lab**: lembar bebas untuk mencoba rumus, dengan impor dan ekspor CSV.
 - **Gamifikasi**: XP, 10 level, 15 pencapaian, check-in harian dengan kalender, dan papan peringkat.
 - **Akun** (Supabase): progres dan XP tersinkron, unduh data (JSON), hapus akun.
-- **Pembayaran Midtrans** (Snap, mode redirect): QRIS, e-wallet, virtual account, dan kartu; paket aktif otomatis setelah notifikasi pembayaran diverifikasi server.
+- **Pembayaran QRIS statis**: satu gambar QR untuk semua tagihan, nominal dibuat unik (harga + kode 1–999) supaya mudah dicocokkan; paket aktif setelah admin mengonfirmasi.
 - **Mode gelap**, pengaturan animasi, dan tampilan responsif (ponsel, tablet, desktop).
 - **Bisa dipasang sebagai aplikasi** (manifest + service worker).
 
@@ -30,7 +30,7 @@ js/gamify.js          Level, check-in harian, pencapaian
 js/auth.js            Login (Supabase, atau mode pratinjau lokal)
 js/data/              Isi pelajaran, slide, dan referensi fungsi
 supabase/schema.sql   Tabel, RLS, dan fungsi server
-supabase/functions/   Edge Function Midtrans (membuat transaksi, menerima notifikasi)
+public/qris.png       Gambar QRIS toko (dipasang sendiri, lihat di bawah)
 tests/                Tes mesin rumus
 ```
 
@@ -61,30 +61,35 @@ Anon key memang boleh ada di kode klien; yang melindungi data adalah Row Level S
 
 Tanpa kedua nilai itu, aplikasi berjalan dalam mode pratinjau lokal (akun hanya tersimpan di peramban).
 
-## Menyiapkan pembayaran Midtrans
+## Menyiapkan pembayaran QRIS
 
-Harga ditentukan di server (`supabase/functions/_shared/midtrans.ts`), bukan di peramban. Paket baru aktif setelah notifikasi Midtrans lolos dua pemeriksaan: tanda tangan SHA-512 dan konfirmasi status langsung ke API Midtrans.
+Harga dan kode unik ditentukan di server (fungsi `create_order`), bukan di peramban. Setiap tagihan terbuka punya nominal yang berbeda, jadi mutasi rekening bisa dicocokkan ke satu pesanan.
 
-1. Buat akun di [Midtrans](https://dashboard.midtrans.com), mulai dari mode **Sandbox**. Ambil **Server Key** di Settings → Access Keys.
-2. Pasang [Supabase CLI](https://supabase.com/docs/guides/cli), lalu `supabase login` dan `supabase link --project-ref <ref-proyek>`.
-3. Simpan rahasia (Server Key tidak pernah masuk repo):
+1. Simpan gambar QRIS toko sebagai `public/qris.png` (PNG, sebaiknya persegi). Sebelum file ini ada, halaman bayar menampilkan "Kode QR belum dipasang".
+2. Di `js/config.js`, isi `qris.merchant` (nama yang tampil saat QR dipindai) dan `qris.contact` (link `https://wa.me/...` atau `mailto:...`).
+3. Jalankan ulang `supabase/schema.sql` di SQL Editor (tabel `orders` dan fungsi pembayaran).
 
-   ```bash
-   supabase secrets set MIDTRANS_SERVER_KEY=<server-key> MIDTRANS_IS_PRODUCTION=false ALLOWED_ORIGINS=https://<domain-situs>,http://localhost:5173,http://localhost:4173
-   ```
+Alur pesanan: `pending` (tagihan dibuat) → `awaiting` (pengguna menekan "Saya sudah bayar") → `paid`. Tagihan yang tidak dibayar menjadi `expired` setelah 24 jam.
 
-4. Deploy fungsinya. Webhook harus tanpa verifikasi JWT karena Midtrans tidak mengirim token Supabase:
+### Mengonfirmasi pembayaran (admin)
 
-   ```bash
-   supabase functions deploy midtrans-create
-   supabase functions deploy midtrans-webhook --no-verify-jwt
-   ```
+Fungsi admin hanya bisa dijalankan dari SQL Editor Supabase, tidak dari peramban:
 
-5. Di dasbor Midtrans → Settings → Payment → Notification URL, isi
-   `https://<ref-proyek>.supabase.co/functions/v1/midtrans-webhook`.
-6. Jalankan ulang `supabase/schema.sql` (tabel `orders` dan fungsi `apply_midtrans_status`).
+```sql
+-- Pesanan yang perlu dicek (status awaiting di atas)
+select * from public.admin_orders limit 50;
 
-Untuk produksi: ganti ke Server Key produksi, set `MIDTRANS_IS_PRODUCTION=true`, dan ubah `midtransProduction: true` di `js/config.js`.
+-- Nominal cocok dengan mutasi: aktifkan paket
+select public.confirm_order('SLR-...');
+
+-- Tidak ada dana masuk / nominal salah
+select public.reject_order('SLR-...', 'Dana tidak ditemukan, hubungi kami.');
+
+-- Dana dikembalikan: paket dicabut
+select public.refund_order('SLR-...', 'Refund diproses.');
+```
+
+Cocokkan **nominal persis** (termasuk kode unik) dan waktu transaksi di aplikasi bank/e-wallet sebelum menekan konfirmasi.
 
 ## Keamanan
 
@@ -92,11 +97,11 @@ Untuk produksi: ganti ke Server Key produksi, set `MIDTRANS_IS_PRODUCTION=true`,
 - Header keamanan untuk deploy di `public/_headers` (Netlify/Cloudflare Pages) dan `vercel.json`.
 - `npm audit` dijalankan di setiap deploy; build gagal bila ada celah tingkat tinggi.
 - Row Level Security di semua tabel; XP, paket, ekspor, dan hapus akun hanya lewat fungsi server.
-- Aktivasi paket uji (`activate_test_plan`) dimatikan di database; paket hanya bisa aktif lewat pembayaran Midtrans yang terverifikasi.
+- Aktivasi paket uji (`activate_test_plan`) dimatikan di database; paket berbayar hanya bisa aktif lewat `confirm_order`, yang tidak bisa dipanggil dari peramban.
 
 ## Batasan
 
-- Pembayaran baru berfungsi setelah Edge Function di-deploy dan secret Midtrans diisi (langkah di atas). Sebelum itu tombol bayar menampilkan pesan bahwa pembayaran belum aktif.
+- Konfirmasi pembayaran masih manual, jadi paket tidak aktif seketika. Sebelum `schema.sql` versi terbaru dijalankan, tombol bayar menampilkan pesan bahwa pembayaran belum aktif.
 - Pembatasan materi premium dan perhitungan pencapaian masih di sisi klien.
 
 ## Penulis

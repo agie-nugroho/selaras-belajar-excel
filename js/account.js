@@ -1,6 +1,6 @@
 /*
  * Halaman akun Selaras: masuk, daftar, lupa/atur ulang kata sandi,
- * harga, checkout (Midtrans atau mode uji), status pembayaran, dan halaman akun. Dipanggil dari router app.js.
+ * harga, checkout (QRIS statis atau mode uji), halaman bayar, dan halaman akun. Dipanggil dari router app.js.
  */
 (function (global) {
   'use strict';
@@ -21,6 +21,7 @@
 
   const rupiah = (n) => 'Rp' + new Intl.NumberFormat('id-ID').format(n);
   const fmtDate = (d) => new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const fmtDateTime = (d) => new Date(d).toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const initial = (name, email) => ((name || email || '?').trim()[0] || '?').toUpperCase();
 
   function create(ctx) {
@@ -391,7 +392,7 @@
     function pricing() {
       const testNote = CFG.testPayments
         ? `<p class="test-banner">${ICON.lock}<span><strong>Pembayaran masih mode uji.</strong> Checkout bisa dicoba dari awal sampai akhir, tetapi tidak ada uang yang ditarik.</span></p>`
-        : sandboxNote('');
+        : '';
       const rows = [
         ['Level Pemula', '7 pelajaran: antarmuka, input data, rumus, referensi sel, fungsi dasar, format, urut & filter', true, true],
         ['Level Menengah', '8 pelajaran: IF, SUMIFS/COUNTIFS, teks, tanggal, VLOOKUP, Excel Table, format bersyarat, grafik', false, true],
@@ -437,13 +438,14 @@
             <section class="faq" aria-labelledby="faq-h">
               <h2 id="faq-h" class="compare-title">Pertanyaan yang sering muncul</h2>
               <details><summary>Perlu akun untuk belajar yang gratis?</summary><p>Tidak wajib. Tanpa akun, progres tersimpan di peramban yang kamu pakai. Dengan akun, progres ikut tersimpan di akunmu sehingga aman bila kamu ganti perangkat.</p></details>
-              <details><summary>Apa bedanya 30 Hari dan Akses Penuh?</summary><p>Isinya sama: semua 23 pelajaran. Paket 30 Hari berlaku 30 hari sejak pembayaran lunas. Akses Penuh dibayar sekali dan tidak punya tanggal berakhir.</p></details>
+              <details><summary>Apa bedanya 30 Hari dan Akses Penuh?</summary><p>Isinya sama: semua 23 pelajaran. Paket 30 Hari berlaku 30 hari sejak pembayaran dikonfirmasi. Akses Penuh dibayar sekali dan tidak punya tanggal berakhir.</p></details>
               <details><summary>Apakah ada tagihan otomatis?</summary><p>Tidak. Kedua paket dibayar sekali. Paket 30 Hari tidak diperpanjang otomatis; bila ingin lanjut, kamu bisa menambah 30 hari lagi atau pindah ke Akses Penuh.</p></details>
               <details><summary>Apa yang terjadi saat paket 30 Hari habis?</summary><p>Akunmu kembali ke paket Gratis. Progres tidak hilang. Pelajaran Menengah dan Mahir terkunci lagi sampai kamu membeli paket lagi.</p></details>
               <details><summary>Bisa bayar pakai apa?</summary><p>${CFG.testPayments
                 ? 'Saat ini pembayaran masih mode uji, jadi belum ada tagihan sungguhan.'
-                : 'QRIS, transfer bank (virtual account), e-wallet seperti GoPay dan ShopeePay, serta kartu kredit/debit. Pembayaran diproses oleh Midtrans; Selaras tidak pernah melihat atau menyimpan data kartu dan rekeningmu.'}</p></details>
-              ${CFG.testPayments ? '' : '<details><summary>Kalau sudah bayar tapi paket belum aktif?</summary><p>Biasanya paket aktif dalam hitungan detik setelah pembayaran lunas. Buka halaman Akun untuk melihat status tagihan. Bila lebih dari 1 jam belum aktif, hubungi kami dengan menyertakan nomor pesanan.</p></details>'}
+                : 'QRIS, jadi bisa dari aplikasi bank atau e-wallet apa pun yang mendukung QRIS (GoPay, OVO, DANA, ShopeePay, m-banking). Selaras tidak pernah meminta data kartu atau rekeningmu.'}</p></details>
+              ${CFG.testPayments ? '' : `<details><summary>Kenapa nominalnya ada tambahan beberapa rupiah?</summary><p>Itu kode unik (1–999 rupiah) supaya pembayaranmu bisa dikenali di antara pembayaran lain. Bayar persis sebesar nominal yang tertera.</p></details>
+              <details><summary>Kapan paket aktif?</summary><p>Setelah pembayaran dicek dan dikonfirmasi secara manual. Kamu bisa melihat statusnya di halaman Akun.${contactText(' Bila lama belum aktif, ', ' dengan menyertakan nomor pesanan.')}</p></details>`}
             </section>
           </div>
         </section>`;
@@ -452,10 +454,10 @@
 
     /* ---------- Checkout ---------- */
 
-    function sandboxNote(extraCls) {
-      if (CFG.testPayments || CFG.midtransProduction) return '';
-      return `<p class="test-banner${extraCls}">${ICON.lock}<span><strong>Midtrans Sandbox.</strong> Pembayaran memakai data uji Midtrans, jadi tidak ada uang sungguhan yang ditarik.</span></p>`;
-    }
+    const QR = CFG.qris || {};
+    /** Hanya tautan https, mailto, atau wa.me yang dipakai sebagai kontak. */
+    const contactUrl = () => (/^(https:\/\/|mailto:)/.test(QR.contact || '') ? QR.contact : '');
+    const contactText = (before, after) => (contactUrl() ? `${before}<a href="${esc(contactUrl())}" rel="noopener" target="_blank">hubungi kami</a>${after}` : '');
 
     function checkout(planId) {
       const plan = paidPlans.find((p) => p.id === planId);
@@ -467,7 +469,7 @@
       }
       // Pemilik Akses Penuh sudah punya semua; tidak ada yang perlu dibeli.
       if (Auth.isLifetime()) { checkoutDone(Auth.planInfo(), false); return 'Pembayaran'; }
-      // Mode uji tidak punya perpanjangan; Midtrans menambah masa aktif yang masih berjalan.
+      // Mode uji tidak punya perpanjangan; pembayaran QRIS menambah masa aktif yang masih berjalan.
       if (CFG.testPayments && Auth.plan() === plan.id) { checkoutDone(plan, false); return 'Pembayaran'; }
       const user = Auth.user();
       const until = Auth.planUntil();
@@ -493,10 +495,9 @@
            </fieldset>
            <p class="test-banner is-compact">${ICON.lock}<span><strong>Mode uji.</strong> Tombol di bawah langsung mengaktifkan paket tanpa menarik uang. Tidak ada data kartu atau rekening yang diminta.</span></p>`
         : `<ul class="co-methods co-methods--list">
-             ${methods.map((m) => `<li class="co-method"><span class="co-ico">${m.icon}</span><span class="co-mt"><strong>${m.name}</strong><small>${m.desc}</small></span></li>`).join('')}
+             <li class="co-method"><span class="co-ico">${ICON.qris}</span><span class="co-mt"><strong>QRIS</strong><small>Scan dari m-banking atau e-wallet apa pun: GoPay, OVO, DANA, ShopeePay</small></span></li>
            </ul>
-           <p class="co-secure">${ICON.shield}<span>Metode dipilih di halaman pembayaran Midtrans. Data kartu dan rekening dimasukkan langsung di Midtrans, tidak pernah melewati server Selaras.</span></p>
-           ${sandboxNote(' is-compact')}`;
+           <p class="co-secure">${ICON.shield}<span>Setelah tagihan dibuat, kamu akan melihat kode QR dan nominal yang harus dibayar. Paket aktif setelah pembayaran dikonfirmasi.</span></p>`;
       main.innerHTML = `
         <section class="checkout">
           <div class="container">
@@ -513,18 +514,19 @@
                   <h2 class="co-h"><span class="co-n">2</span>Metode pembayaran</h2>
                   ${payStep}
                 </section>
-                <button class="btn btn-primary btn-lg co-pay" type="submit">${CFG.testPayments ? `Bayar ${rupiah(plan.price)} (uji)` : `Lanjut bayar ${rupiah(plan.price)}`}</button>
+                <button class="btn btn-primary btn-lg co-pay" type="submit">${CFG.testPayments ? `Bayar ${rupiah(plan.price)} (uji)` : 'Buat tagihan QRIS'}</button>
               </form>
               <aside class="co-summary" aria-label="Ringkasan pesanan">
                 <p class="co-sum-k">Ringkasan</p>
                 <p class="co-sum-plan">Selaras ${esc(plan.name)}</p>
                 <dl class="co-dl">
-                  <div><dt>Mulai</dt><dd>${plan.lifetime ? 'Setelah pembayaran lunas' : fmtDate(start)}</dd></div>
+                  <div><dt>Mulai</dt><dd>${plan.lifetime ? 'Setelah pembayaran dikonfirmasi' : fmtDate(start)}</dd></div>
                   <div><dt>Berlaku sampai</dt><dd>${end ? fmtDate(end) : 'Selamanya'}</dd></div>
                   <div><dt>Tagihan otomatis</dt><dd>Tidak ada</dd></div>
                   <div><dt>Akses</dt><dd>${lessons.length} pelajaran, semua level</dd></div>
                 </dl>
                 <p class="co-total"><span>Total</span><strong>${rupiah(plan.price)}</strong></p>
+                ${CFG.testPayments ? '' : '<p class="co-sum-note">Ditambah kode unik 1–999 rupiah agar pembayaranmu mudah dikenali.</p>'}
                 ${savingsNote(plan)}
               </aside>
             </div>
@@ -543,13 +545,12 @@
             checkoutDone(plan, true);
             return;
           }
-          let pay;
+          let order;
           await busy(form.querySelector('.co-pay'), async () => {
             await Auth.flushProgress();
-            pay = await Auth.createPayment(plan.id);
+            order = await Auth.createOrder(plan.id);
           });
-          sessionStorage.setItem('selaras:pesanan', pay.orderId);
-          location.assign(pay.redirectUrl);
+          location.hash = '#/pembayaran/' + encodeURIComponent(order.id);
         } catch (err) {
           alertBox(form, err.message, 'error');
         }
@@ -557,74 +558,162 @@
       return 'Pembayaran';
     }
 
-    /* ---------- Status pembayaran (kembali dari Midtrans) ---------- */
+    /* ---------- Halaman bayar QRIS dan status tagihan ---------- */
 
     const ORDER_TEXT = {
-      pending: ['Menunggu pembayaran', 'Selesaikan pembayaran di halaman Midtrans. Halaman ini akan memperbarui status secara otomatis.'],
-      paid: ['Pembayaran berhasil', ''],
-      failed: ['Pembayaran gagal', 'Pembayaran ditolak atau dibatalkan. Tidak ada uang yang ditarik. Kamu bisa mencoba lagi.'],
-      expired: ['Tagihan kedaluwarsa', 'Batas waktu pembayaran sudah lewat. Buat tagihan baru untuk melanjutkan.'],
+      awaiting: ['Menunggu konfirmasi', 'Terima kasih. Pembayaranmu sedang dicocokkan dengan mutasi QRIS. Paket aktif begitu dikonfirmasi, dan halaman ini akan memperbarui sendiri.'],
+      rejected: ['Pembayaran tidak ditemukan', 'Kami belum menemukan pembayaran dengan nominal ini, jadi tagihan ditutup.'],
+      expired: ['Tagihan kedaluwarsa', 'Tagihan tidak dibayar dalam 24 jam. Buat tagihan baru untuk melanjutkan.'],
       refunded: ['Pembayaran dikembalikan', 'Dana sudah dikembalikan dan akses dari pesanan ini dibatalkan.'],
     };
+    const PAY_WINDOW_MS = 24 * 3600e3;
 
     function payment(orderId) {
       if (!Auth.user()) {
-        rememberReturn('#/pembayaran/' + orderId, 'Masuk dulu untuk melihat status pembayaranmu.');
+        rememberReturn('#/pembayaran/' + orderId, 'Masuk dulu untuk melihat tagihanmu.');
         location.replace('#/masuk');
-        return 'Status pembayaran';
+        return 'Pembayaran';
       }
       const route = location.hash;
       main.innerHTML = `
         <section class="checkout">
-          <div class="container">
+          <div class="container" data-pay>
             <div class="co-done" aria-live="polite">
               <span class="co-done-ico is-wait" aria-hidden="true"></span>
-              <p class="eyebrow">Pesanan ${esc(orderId)}</p>
-              <h1 class="checkout-title" tabindex="-1">Memeriksa pembayaran…</h1>
-              <p class="co-done-msg"></p>
-              <div class="co-done-actions"></div>
+              <h1 class="checkout-title" tabindex="-1">Memuat tagihan…</h1>
             </div>
           </div>
         </section>`;
-      const box = main.querySelector('.co-done');
+      const root = main.querySelector('[data-pay]');
       let tries = 0;
+      let shown = '';
 
       async function check() {
         if (location.hash !== route) return; // pengguna sudah pindah halaman
         let order = null;
-        try { order = await Auth.order(orderId); } catch (e) { /* coba lagi di putaran berikutnya */ }
+        let failed = false;
+        try { order = await Auth.order(orderId); } catch (e) { failed = true; }
         if (location.hash !== route) return;
-        if (!order && tries > 2) { render(null); return; }
         if (order && order.status === 'paid') {
           await Auth.refreshProfile().catch(() => {});
-          sessionStorage.removeItem('selaras:pesanan');
           checkoutDone(paidPlans.find((p) => p.id === order.plan) || paidPlans[0], true);
           return;
         }
         if (order) render(order);
-        // Notifikasi Midtrans biasanya tiba dalam beberapa detik; berhenti memeriksa setelah ±3 menit.
-        if ((!order || order.status === 'pending') && tries++ < 60) setTimeout(check, tries < 10 ? 2000 : 4000);
+        else if (!failed || tries > 2) renderStatus(null);
+        // Konfirmasi manual bisa makan waktu: periksa tiap 15 detik selama ±30 menit.
+        const open = !order || order.status === 'pending' || order.status === 'awaiting';
+        if (open && tries++ < 120) setTimeout(check, failed ? 5000 : 15000);
       }
 
       function render(order) {
-        const status = order ? order.status : 'unknown';
-        const [title, msg] = ORDER_TEXT[status] || ['Pesanan tidak ditemukan', 'Pesanan ini tidak ada atau bukan milik akunmu.'];
-        box.querySelector('.co-done-ico').className = 'co-done-ico ' + (status === 'pending' ? 'is-wait' : 'is-bad');
-        box.querySelector('.co-done-ico').innerHTML = status === 'pending' ? '' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
-        const h1 = box.querySelector('h1');
-        if (h1.textContent !== title) h1.textContent = title;
-        box.querySelector('.co-done-msg').textContent = order ? `${msg} Total ${rupiah(order.amount)}.` : msg;
-        const acts = [];
-        if (status === 'pending' && order.redirect_url && Auth.isMidtransUrl(order.redirect_url)) {
-          acts.push(`<a class="btn btn-primary btn-lg" href="${esc(order.redirect_url)}" rel="noopener">Lanjutkan pembayaran</a>`);
+        // Gambar ulang hanya bila status berubah, supaya QR dan fokus tidak berkedip.
+        if (shown === order.status) return;
+        const first = !shown;
+        shown = order.status;
+        if (order.status === 'pending') renderPending(order);
+        else renderStatus(order);
+        if (first) root.querySelector('h1').focus();
+      }
+
+      function renderPending(order) {
+        const plan = paidPlans.find((p) => p.id === order.plan) || paidPlans[0];
+        const deadline = new Date(new Date(order.created_at).getTime() + PAY_WINDOW_MS);
+        const img = /^[\w./-]+$/.test(QR.image || '') ? QR.image : '';
+        root.innerHTML = `
+          <nav class="crumbs" aria-label="Jejak halaman"><a href="#/harga">Harga</a><span aria-hidden="true">/</span><span aria-current="page">Bayar</span></nav>
+          <h1 class="checkout-title" tabindex="-1">Bayar dengan QRIS</h1>
+          <div class="checkout-grid">
+            <div class="checkout-main qr-pay">
+              <div class="form-alert" role="alert" hidden></div>
+              <div class="qr-amount">
+                <p class="co-sum-k">Bayar tepat</p>
+                <p class="qr-total"><strong>${rupiah(order.amount)}</strong><button class="btn btn-ghost btn-sm" type="button" data-copy="${order.amount}">Salin nominal</button></p>
+                <p class="qr-hint">Termasuk kode unik <strong>${rupiah(order.unique_code)}</strong>. Nominal yang berbeda membuat pembayaranmu tidak bisa dikenali.</p>
+              </div>
+              <figure class="qr-figure">
+                ${img ? `<img class="qr-img" src="${esc(img)}" alt="Kode QRIS${QR.merchant ? ' ' + esc(QR.merchant) : ''}" width="260" height="260">` : ''}
+                <div class="qr-missing" ${img ? 'hidden' : ''}>${ICON.qris}<span>Kode QR belum dipasang.</span></div>
+                ${QR.merchant ? `<figcaption>Atas nama <strong>${esc(QR.merchant)}</strong></figcaption>` : ''}
+              </figure>
+              ${img ? `<p class="qr-save"><a class="btn btn-ghost btn-sm" href="${esc(img)}" download="QRIS-Selaras.png">Simpan gambar QR</a><small>Bayar dari ponsel yang sama? Simpan gambar ini lalu unggah di menu scan QRIS aplikasimu.</small></p>` : ''}
+              <ol class="qr-steps">
+                <li>Buka m-banking atau e-wallet, pilih <strong>Scan QRIS</strong>, lalu scan kode di atas.</li>
+                <li>Masukkan nominal <strong>${rupiah(order.amount)}</strong> persis, lalu bayar.</li>
+                <li>Setelah berhasil, tekan <strong>Saya sudah bayar</strong>.</li>
+              </ol>
+              <button class="btn btn-primary btn-lg co-pay" type="button" data-claim>Saya sudah bayar</button>
+              <p class="qr-deadline">Bayar sebelum <strong>${fmtDateTime(deadline)}</strong>. Setelah itu tagihan kedaluwarsa.</p>
+            </div>
+            <aside class="co-summary" aria-label="Ringkasan tagihan">
+              <p class="co-sum-k">Tagihan</p>
+              <p class="co-sum-plan">Selaras ${esc(plan.name)}</p>
+              <dl class="co-dl">
+                <div><dt>Nomor</dt><dd class="qr-id">${esc(order.id)}</dd></div>
+                <div><dt>Harga paket</dt><dd>${rupiah(order.price)}</dd></div>
+                <div><dt>Kode unik</dt><dd>${rupiah(order.unique_code)}</dd></div>
+              </dl>
+              <p class="co-total"><span>Total</span><strong>${rupiah(order.amount)}</strong></p>
+            </aside>
+          </div>`;
+        const qrImg = root.querySelector('.qr-img');
+        if (qrImg) {
+          const missing = () => {
+            qrImg.remove();
+            root.querySelector('.qr-missing').hidden = false;
+            const save = root.querySelector('.qr-save');
+            if (save) save.remove();
+          };
+          qrImg.addEventListener('error', missing);
+          if (qrImg.complete && !qrImg.naturalWidth) missing();
         }
-        if (status === 'failed' || status === 'expired') acts.push(`<a class="btn btn-primary btn-lg" href="#/langganan/${esc(order.plan)}">Coba lagi</a>`);
+        const copyBtn = root.querySelector('[data-copy]');
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(copyBtn.dataset.copy);
+            copyBtn.textContent = 'Tersalin';
+            setTimeout(() => { if (copyBtn.isConnected) copyBtn.textContent = 'Salin nominal'; }, 2000);
+          } catch (e) { /* clipboard tidak tersedia: nominal tetap terlihat */ }
+        });
+        const claimBtn = root.querySelector('[data-claim]');
+        const wrap = root.querySelector('.qr-pay');
+        claimBtn.addEventListener('click', async () => {
+          alertBox(wrap, '');
+          try {
+            let status;
+            await busy(claimBtn, async () => { status = await Auth.claimOrder(order.id); });
+            render(Object.assign({}, order, { status }));
+          } catch (err) {
+            alertBox(wrap, err.message, 'error');
+          }
+        });
+      }
+
+      function renderStatus(order) {
+        const status = order ? order.status : 'unknown';
+        const [title, msg] = ORDER_TEXT[status] || ['Tagihan tidak ditemukan', 'Tagihan ini tidak ada atau bukan milik akunmu.'];
+        const wait = status === 'awaiting';
+        const acts = [];
+        if (status === 'rejected' || status === 'expired') acts.push(`<a class="btn btn-primary btn-lg" href="#/langganan/${esc(order.plan)}">Buat tagihan baru</a>`);
         acts.push('<a class="btn btn-ghost btn-lg" href="#/akun">Lihat akun</a>');
-        box.querySelector('.co-done-actions').innerHTML = acts.join('');
+        const extra = [];
+        if (order) extra.push(`Nomor ${esc(order.id)} · ${rupiah(order.amount)}.`);
+        if (order && order.note && status !== 'awaiting') extra.push(`Catatan: ${esc(order.note)}`);
+        const help = contactText((wait || status === 'rejected') ? 'Ada kendala? ' : '', ' dengan menyertakan nomor tagihan.');
+        root.innerHTML = `
+          <div class="co-done">
+            <span class="co-done-ico ${wait ? 'is-wait' : 'is-bad'}" aria-hidden="true">${wait ? '' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>'}</span>
+            <p class="eyebrow">Pembayaran</p>
+            <h1 class="checkout-title" tabindex="-1">${esc(title)}</h1>
+            <p class="co-done-msg">${esc(msg)}</p>
+            ${extra.length ? `<p class="co-done-meta">${extra.join(' ')}</p>` : ''}
+            ${(wait || status === 'rejected') && help ? `<p class="co-done-meta">${help}</p>` : ''}
+            <div class="co-done-actions">${acts.join('')}</div>
+          </div>`;
       }
 
       check();
-      return 'Status pembayaran';
+      return 'Pembayaran';
     }
 
     function checkoutDone(plan, justPaid) {
@@ -837,9 +926,9 @@
       return 'Akun';
     }
 
-    const ORDER_CHIP = { pending: 'Menunggu', paid: 'Lunas', failed: 'Gagal', expired: 'Kedaluwarsa', refunded: 'Dikembalikan' };
+    const ORDER_CHIP = { pending: 'Belum dibayar', awaiting: 'Dicek', paid: 'Lunas', rejected: 'Ditolak', expired: 'Kedaluwarsa', refunded: 'Dikembalikan' };
 
-    /** Riwayat 5 tagihan terakhir di kartu Paket (hanya mode Midtrans). */
+    /** Riwayat 5 tagihan terakhir di kartu Paket (hanya mode QRIS). */
     async function loadOrders(box) {
       if (!box) return;
       let list;
