@@ -151,6 +151,107 @@ revoke all on function public.activate_test_plan(text) from public, anon;
 grant execute on function public.activate_test_plan(text) to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- 3b. Pembayaran sungguhan lewat Midtrans
+-- ---------------------------------------------------------------------------
+-- Alur: Edge Function "midtrans-create" membuat baris order (harga ditentukan
+-- server, bukan peramban) lalu meminta Snap redirect URL ke Midtrans. Setelah
+-- pengguna membayar, Midtrans memanggil Edge Function "midtrans-webhook" yang
+-- memeriksa tanda tangan dan status ke API Midtrans, lalu memanggil
+-- apply_midtrans_status(). Hanya service_role yang bisa menjalankan fungsi itu.
+
+-- Mode uji dimatikan: tanpa ini pengguna yang masuk bisa memanggil
+-- activate_test_plan() sendiri dan mendapat paket berbayar gratis.
+update public.app_settings set value = 'false'::jsonb where key = 'test_payments';
+
+create table if not exists public.orders (
+  id              text primary key check (char_length(id) between 8 and 50),
+  user_id         uuid not null references auth.users (id) on delete cascade,
+  plan            text not null check (plan in ('bulanan', 'tahunan')),
+  amount          integer not null check (amount > 0),
+  status          text not null default 'pending'
+                  check (status in ('pending', 'paid', 'failed', 'expired', 'refunded')),
+  redirect_url    text,
+  payment_type    text,
+  transaction_id  text,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  paid_at         timestamptz
+);
+create index if not exists orders_user_created_idx on public.orders (user_id, created_at desc);
+
+alter table public.orders enable row level security;
+
+drop policy if exists "order: baca milik sendiri" on public.orders;
+create policy "order: baca milik sendiri" on public.orders
+  for select to authenticated using ((select auth.uid()) = user_id);
+
+-- Peramban hanya boleh membaca; membuat dan mengubah order hanya lewat server.
+revoke all on public.orders from anon, authenticated;
+grant select (id, plan, amount, status, redirect_url, payment_type, created_at, paid_at) on public.orders to authenticated;
+
+create or replace function public.apply_midtrans_status(
+  p_order_id text, p_status text, p_amount integer, p_payment_type text, p_transaction_id text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  o       public.orders;
+  v_days  integer;
+  v_prof  public.profiles;
+  v_base  timestamptz;
+begin
+  if p_status not in ('pending', 'paid', 'failed', 'expired', 'refunded') then
+    raise exception 'bad status';
+  end if;
+
+  select * into o from public.orders where id = p_order_id for update;
+  if not found then raise exception 'unknown order'; end if;
+  if p_amount is distinct from o.amount then raise exception 'amount mismatch'; end if;
+
+  -- Notifikasi bisa datang berulang atau tidak berurutan: order yang sudah lunas
+  -- hanya boleh berubah menjadi refund, dan refund bersifat final.
+  if o.status = 'refunded' or (o.status = 'paid' and p_status <> 'refunded') or o.status = p_status then
+    return o.status;
+  end if;
+
+  update public.orders
+     set status = p_status,
+         payment_type = coalesce(p_payment_type, payment_type),
+         transaction_id = coalesce(p_transaction_id, transaction_id),
+         paid_at = case when p_status = 'paid' then now() else paid_at end,
+         updated_at = now()
+   where id = o.id;
+
+  v_days := case o.plan when 'tahunan' then 365 else 30 end;
+  select * into v_prof from public.profiles where id = o.user_id for update;
+
+  if p_status = 'paid' then
+    -- Perpanjangan ditambahkan setelah masa aktif yang masih berjalan.
+    v_base := case when v_prof.plan <> 'free' and v_prof.plan_until > now() then v_prof.plan_until else now() end;
+    update public.profiles
+       set plan = case when v_prof.plan = 'tahunan' and v_prof.plan_until > now() then 'tahunan' else o.plan end,
+           plan_until = v_base + make_interval(days => v_days)
+     where id = o.user_id;
+    insert into public.payments (user_id, plan, amount, status) values (o.user_id, o.plan, o.amount, 'paid');
+  elsif p_status = 'refunded' and o.status = 'paid' then
+    update public.profiles
+       set plan_until = plan_until - make_interval(days => v_days),
+           plan = case when plan_until - make_interval(days => v_days) > now() then plan else 'free' end
+     where id = o.user_id;
+    insert into public.payments (user_id, plan, amount, status) values (o.user_id, o.plan, -o.amount, 'refunded');
+  end if;
+
+  return p_status;
+end;
+$$;
+
+revoke all on function public.apply_midtrans_status(text, text, integer, text, text) from public, anon, authenticated;
+grant execute on function public.apply_midtrans_status(text, text, integer, text, text) to service_role;
+
+-- ---------------------------------------------------------------------------
 -- 4. XP: poin latihan, petunjuk & kunci jawaban berbayar XP, leaderboard
 -- ---------------------------------------------------------------------------
 -- Aturan: latihan +20, soal kuis +10 (sekali per item), bonus sambutan +30.
@@ -449,7 +550,8 @@ begin
     'progress', (select jsonb_build_object('data', g.data, 'updated_at', g.updated_at) from public.progress g where g.user_id = v_uid),
     'xp',       coalesce((select jsonb_agg(jsonb_build_object('key', key, 'amount', amount, 'at', created_at) order by created_at) from public.xp_events where user_id = v_uid), '[]'::jsonb),
     'unlocks',  coalesce((select jsonb_agg(jsonb_build_object('key', key, 'kind', kind, 'cost', cost, 'at', created_at) order by created_at) from public.unlocks where user_id = v_uid), '[]'::jsonb),
-    'payments', coalesce((select jsonb_agg(jsonb_build_object('plan', plan, 'amount', amount, 'status', status, 'at', created_at) order by created_at) from public.payments where user_id = v_uid), '[]'::jsonb)
+    'payments', coalesce((select jsonb_agg(jsonb_build_object('plan', plan, 'amount', amount, 'status', status, 'at', created_at) order by created_at) from public.payments where user_id = v_uid), '[]'::jsonb),
+    'orders',   coalesce((select jsonb_agg(jsonb_build_object('id', id, 'plan', plan, 'amount', amount, 'status', status, 'payment_type', payment_type, 'at', created_at, 'paid_at', paid_at) order by created_at) from public.orders where user_id = v_uid), '[]'::jsonb)
   );
 end;
 $$;

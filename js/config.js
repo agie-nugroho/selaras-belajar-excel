@@ -18,9 +18,13 @@
     supabaseUrl: 'https://gvvotdudovfgcuxkqusp.supabase.co',
     supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd2dm90ZHVkb3ZmZ2N1eGtxdXNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNjM2NjgsImV4cCI6MjExMTkzOTY2OH0.oPWxFVcW-Y3agVMfuPjmlucQEnNQOaDHHqDAoUwfDSM',
 
-    // Pembayaran masih mode uji: tidak ada uang yang ditarik.
-    // Ganti ke false hanya setelah payment gateway (Midtrans/Xendit) terpasang.
-    testPayments: true,
+    // Pembayaran lewat Midtrans Snap (Edge Function supabase/functions/midtrans-*).
+    // 'midtrans' = pembayaran sungguhan; 'test' = mode uji tanpa uang (hanya
+    // berfungsi bila app_settings.test_payments di database bernilai true).
+    payments: 'midtrans',
+    // false = Midtrans Sandbox (uang tidak sungguhan). Samakan dengan secret
+    // MIDTRANS_IS_PRODUCTION di Supabase.
+    midtransProduction: false,
 
     // Level yang terbuka untuk paket Gratis (juga tanpa akun).
     freeLevels: ['pemula'],

@@ -6,6 +6,7 @@
 
   const XL = global.XL;
   const { levels, lessons } = global.CURRICULUM;
+  const CFG = global.SELARAS_CONFIG || {};
   const REF = global.REFERENCE;
   const SLIDES = global.SLIDES || {};
   const main = document.getElementById('main');
@@ -1940,7 +1941,7 @@
         <li><strong>Akun:</strong> nama dan alamat email yang kamu isi saat mendaftar. Kata sandi dikelola layanan autentikasi Supabase dalam bentuk hash, tidak pernah kami simpan atau lihat dalam bentuk asli.</li>
         <li><strong>Progres belajar:</strong> pelajaran yang selesai, jawaban latihan yang benar, jawaban kuis, dan tanggal hari belajar (untuk check-in harian).</li>
         <li><strong>XP:</strong> catatan XP yang didapat, petunjuk dan kunci jawaban yang dibuka.</li>
-        <li><strong>Paket:</strong> paket aktif dan riwayat transaksi uji. Saat ini belum ada pembayaran sungguhan dan kami tidak menyimpan data kartu atau rekening.</li>
+        <li><strong>Paket:</strong> paket aktif dan riwayat pesanan (nomor pesanan, paket, nominal, status, dan metode pembayaran). Kami tidak pernah menerima atau menyimpan data kartu atau rekening.</li>
       </ul>
       <h2>Yang disimpan di perangkatmu</h2>
       <p>Tanpa akun, progres, XP, isi Lab, ukuran kolom, tema, dan pengaturan animasi disimpan di <em>localStorage</em> peramban ini saja. Kami tidak memakai cookie iklan, pelacak pihak ketiga, atau analitik.</p>
@@ -1954,14 +1955,16 @@
       <h2>Hak kamu</h2>
       <p>Dari halaman <a href="#/akun">Akun</a> kamu bisa mengubah nama, mengunduh seluruh datamu dalam format JSON, dan menghapus akun beserta semua datanya secara permanen.</p>
       <h2>Layanan pihak ketiga</h2>
-      <p>Selaras memakai Supabase untuk akun dan database, jsDelivr untuk memuat pustaka login, dan Google Fonts untuk huruf. Layanan tersebut dapat menerima alamat IP perangkatmu saat berkas dimuat.</p>`;
+      <p>Selaras memakai Supabase untuk akun dan database${CFG.payments === 'midtrans' ? ', serta Midtrans untuk memproses pembayaran. Saat kamu membayar, Midtrans menerima nama, email, nomor pesanan, dan nominal tagihan; data kartu, rekening, atau e-wallet kamu masukkan langsung di halaman Midtrans dan tidak pernah melewati server Selaras' : ''}. Huruf dan pustaka situs di-host sendiri, jadi tidak ada permintaan ke Google Fonts atau CDN lain.</p>`;
     const terms = `
       <h2>Penggunaan</h2>
       <p>Materi Selaras untuk belajar pribadi. Jangan menyalin materi untuk dijual kembali, mencoba membobol akun lain, atau mengganggu layanan (misalnya mengirim permintaan otomatis dalam jumlah besar).</p>
       <h2>Akun</h2>
       <p>Kamu bertanggung jawab menjaga kata sandi. Akun yang dipakai untuk menyalahgunakan layanan dapat dinonaktifkan.</p>
       <h2>Paket berbayar</h2>
-      <p>Pembayaran saat ini masih mode uji: tidak ada uang yang ditarik. Ketentuan pembayaran sungguhan akan diumumkan sebelum diberlakukan.</p>
+      ${CFG.payments === 'midtrans'
+        ? `<p>Pembayaran diproses oleh Midtrans (QRIS, virtual account, e-wallet, kartu). Paket aktif setelah Midtrans mengonfirmasi pembayaran lunas, biasanya dalam hitungan detik. Membayar saat paket masih aktif menambah masa aktif setelah tanggal berakhir yang berjalan. Paket tidak diperpanjang otomatis.</p>${CFG.midtransProduction ? '' : '<p>Saat ini Midtrans masih berjalan di mode Sandbox: tidak ada uang sungguhan yang ditarik.</p>'}`
+        : '<p>Pembayaran saat ini masih mode uji: tidak ada uang yang ditarik. Ketentuan pembayaran sungguhan akan diumumkan sebelum diberlakukan.</p>'}
       <h2>XP dan peringkat</h2>
       <p>XP dan level adalah fitur motivasi, tidak bernilai uang, dan bisa disesuaikan bila ditemukan kecurangan.</p>
       <h2>Merek dagang</h2>
@@ -2016,7 +2019,8 @@
   let firstRender = true;
 
   function route() {
-    const hash = location.hash.replace(/^#/, '') || '/';
+    // Buang query di dalam hash (mis. "?order_id=" yang ditambahkan gateway pembayaran).
+    const hash = location.hash.replace(/^#/, '').replace(/\?.*$/, '') || '/';
     if (hash === 'main') return; // tautan "Langsung ke konten"
     const parts = hash.split('/').filter(Boolean);
 
@@ -2049,6 +2053,7 @@
     else if (parts[0] === 'akun' && parts.length === 1) { title = acct.account(); navKey = 'akun'; }
     else if ((parts[0] === 'privasi' || parts[0] === 'ketentuan') && parts.length === 1) title = viewLegal(parts[0]);
     else if (parts[0] === 'langganan' && parts.length === 2) title = acct.checkout(parts[1]) || viewNotFound();
+    else if (parts[0] === 'pembayaran' && parts.length === 2) title = acct.payment(decodeURIComponent(parts[1]));
     else title = viewNotFound();
 
     document.title = navKey === 'home' ? `${SITE} — ${title}` : `${title} · ${SITE}`;
@@ -2197,7 +2202,20 @@
     global.scrollTo(0, Math.min(y, document.documentElement.scrollHeight));
   }
 
+  /**
+   * Kembali dari halaman Midtrans: alamatnya berisi ?pesanan=<id> (dan parameter
+   * tambahan dari Midtrans). Ubah menjadi rute #/pembayaran/<id> lalu bersihkan query.
+   */
+  function takePaymentReturn() {
+    const q = new URLSearchParams(location.search);
+    const id = q.get('pesanan') || q.get('order_id');
+    if (!id) return;
+    const clean = /^[A-Za-z0-9-]{8,50}$/.test(id) ? '#/pembayaran/' + id : '#/akun';
+    history.replaceState(null, '', location.pathname + clean);
+  }
+
   async function boot() {
+    takePaymentReturn();
     store.load();
     main.setAttribute('aria-busy', 'true');
     // Tunggu sesi dipulihkan (maks. 4 detik) agar halaman berbayar tidak sempat tampil terkunci.

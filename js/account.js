@@ -1,6 +1,6 @@
 /*
  * Halaman akun Selaras: masuk, daftar, lupa/atur ulang kata sandi,
- * harga, checkout mode uji, dan halaman akun. Dipanggil dari router app.js.
+ * harga, checkout (Midtrans atau mode uji), status pembayaran, dan halaman akun. Dipanggil dari router app.js.
  */
 (function (global) {
   'use strict';
@@ -371,7 +371,7 @@
         if (current === 'free') return '<span class="plan-current">Paket kamu saat ini</span>';
         return '<span class="plan-current is-muted">Sudah termasuk di paketmu</span>';
       }
-      if (current === plan.id) return `<span class="plan-current">Aktif hingga ${fmtDate(Auth.planUntil())}</span>`;
+      if (current === plan.id) return `<span class="plan-current">Aktif hingga ${fmtDate(Auth.planUntil())}</span><a class="btn btn-ghost btn-sm plan-renew" href="#/langganan/${plan.id}">Perpanjang</a>`;
       const cls = plan.highlight ? 'btn-lime' : 'btn-primary';
       return `<a class="btn ${cls} btn-lg plan-cta" href="#/langganan/${plan.id}">Pilih ${esc(plan.name)}</a>`;
     }
@@ -388,7 +388,7 @@
     function pricing() {
       const testNote = CFG.testPayments
         ? `<p class="test-banner">${ICON.lock}<span><strong>Pembayaran masih mode uji.</strong> Checkout bisa dicoba dari awal sampai akhir, tetapi tidak ada uang yang ditarik.</span></p>`
-        : '';
+        : sandboxNote('');
       const rows = [
         ['Level Pemula', '7 pelajaran: antarmuka, input data, rumus, referensi sel, fungsi dasar, format, urut & filter', true, true],
         ['Level Menengah', '8 pelajaran: IF, SUMIFS/COUNTIFS, teks, tanggal, VLOOKUP, Excel Table, format bersyarat, grafik', false, true],
@@ -435,14 +435,22 @@
               <h2 id="faq-h" class="compare-title">Pertanyaan yang sering muncul</h2>
               <details><summary>Perlu akun untuk belajar yang gratis?</summary><p>Tidak wajib. Tanpa akun, progres tersimpan di peramban yang kamu pakai. Dengan akun, progres ikut tersimpan di akunmu sehingga aman bila kamu ganti perangkat.</p></details>
               <details><summary>Apa yang terjadi saat masa paket habis?</summary><p>Akunmu kembali ke paket Gratis. Progres tidak hilang. Pelajaran Menengah dan Mahir terkunci lagi sampai kamu memperpanjang.</p></details>
-              <details><summary>Bisa bayar pakai apa?</summary><p>Rencananya QRIS, transfer bank (virtual account), dan e-wallet. Saat ini pembayaran masih mode uji, jadi belum ada tagihan sungguhan.</p></details>
+              <details><summary>Bisa bayar pakai apa?</summary><p>${CFG.testPayments
+                ? 'Saat ini pembayaran masih mode uji, jadi belum ada tagihan sungguhan.'
+                : 'QRIS, transfer bank (virtual account), e-wallet seperti GoPay dan ShopeePay, serta kartu kredit/debit. Pembayaran diproses oleh Midtrans; Selaras tidak pernah melihat atau menyimpan data kartu dan rekeningmu.'}</p></details>
+              ${CFG.testPayments ? '' : '<details><summary>Kalau sudah bayar tapi paket belum aktif?</summary><p>Biasanya paket aktif dalam hitungan detik setelah pembayaran lunas. Buka halaman Akun untuk melihat status tagihan. Bila lebih dari 1 jam belum aktif, hubungi kami dengan menyertakan nomor pesanan.</p></details>'}
             </section>
           </div>
         </section>`;
       return 'Harga';
     }
 
-    /* ---------- Checkout (mode uji) ---------- */
+    /* ---------- Checkout ---------- */
+
+    function sandboxNote(extraCls) {
+      if (CFG.testPayments || CFG.midtransProduction) return '';
+      return `<p class="test-banner${extraCls}">${ICON.lock}<span><strong>Midtrans Sandbox.</strong> Pembayaran memakai data uji Midtrans, jadi tidak ada uang sungguhan yang ditarik.</span></p>`;
+    }
 
     function checkout(planId) {
       const plan = paidPlans.find((p) => p.id === planId);
@@ -452,20 +460,39 @@
         location.replace('#/masuk');
         return 'Berlangganan';
       }
-      if (Auth.plan() === plan.id) { checkoutDone(plan, false); return 'Pembayaran'; }
+      // Mode uji tidak punya perpanjangan; Midtrans menambah masa aktif yang masih berjalan.
+      if (CFG.testPayments && Auth.plan() === plan.id) { checkoutDone(plan, false); return 'Pembayaran'; }
       const user = Auth.user();
-      const start = new Date();
-      const end = new Date(Date.now() + plan.days * 864e5);
+      const until = Auth.planUntil();
+      const renewing = Auth.plan() !== 'free' && until && new Date(until).getTime() > Date.now();
+      const start = renewing && !CFG.testPayments ? new Date(until) : new Date();
+      const end = new Date(start.getTime() + plan.days * 864e5);
       const methods = [
         { id: 'qris', name: 'QRIS', desc: 'Scan dari aplikasi bank atau e-wallet apa pun', icon: ICON.qris },
-        { id: 'va', name: 'Transfer bank', desc: 'Virtual account BCA, BNI, BRI, Mandiri', icon: ICON.bank },
-        { id: 'ewallet', name: 'E-wallet', desc: 'GoPay, OVO, DANA, ShopeePay', icon: ICON.wallet },
+        { id: 'va', name: 'Transfer bank', desc: 'Virtual account BCA, BNI, BRI, Mandiri, Permata', icon: ICON.bank },
+        { id: 'ewallet', name: 'E-wallet', desc: 'GoPay, ShopeePay, dan lainnya', icon: ICON.wallet },
       ];
+      const payStep = CFG.testPayments
+        ? `<fieldset class="co-methods">
+             <legend class="visually-hidden">Pilih metode pembayaran</legend>
+             ${methods.map((m, i) => `
+               <label class="co-method">
+                 <input type="radio" name="method" value="${m.id}" ${i === 0 ? 'checked' : ''}>
+                 <span class="co-ico">${m.icon}</span>
+                 <span class="co-mt"><strong>${m.name}</strong><small>${m.desc}</small></span>
+               </label>`).join('')}
+           </fieldset>
+           <p class="test-banner is-compact">${ICON.lock}<span><strong>Mode uji.</strong> Tombol di bawah langsung mengaktifkan paket tanpa menarik uang. Tidak ada data kartu atau rekening yang diminta.</span></p>`
+        : `<ul class="co-methods co-methods--list">
+             ${methods.map((m) => `<li class="co-method"><span class="co-ico">${m.icon}</span><span class="co-mt"><strong>${m.name}</strong><small>${m.desc}</small></span></li>`).join('')}
+           </ul>
+           <p class="co-secure">${ICON.shield}<span>Metode dipilih di halaman pembayaran Midtrans. Data kartu dan rekening dimasukkan langsung di Midtrans, tidak pernah melewati server Selaras.</span></p>
+           ${sandboxNote(' is-compact')}`;
       main.innerHTML = `
         <section class="checkout">
           <div class="container">
             <nav class="crumbs" aria-label="Jejak halaman"><a href="#/harga">Harga</a><span aria-hidden="true">/</span><span aria-current="page">Pembayaran</span></nav>
-            <h1 class="checkout-title" tabindex="-1">Berlangganan ${esc(plan.name)}</h1>
+            <h1 class="checkout-title" tabindex="-1">${renewing && Auth.plan() === plan.id ? 'Perpanjang' : 'Berlangganan'} ${esc(plan.name)}</h1>
             <div class="checkout-grid">
               <form class="checkout-main" novalidate>
                 <div class="form-alert" role="alert" hidden></div>
@@ -475,18 +502,9 @@
                 </section>
                 <section class="co-step">
                   <h2 class="co-h"><span class="co-n">2</span>Metode pembayaran</h2>
-                  <fieldset class="co-methods">
-                    <legend class="visually-hidden">Pilih metode pembayaran</legend>
-                    ${methods.map((m, i) => `
-                      <label class="co-method">
-                        <input type="radio" name="method" value="${m.id}" ${i === 0 ? 'checked' : ''}>
-                        <span class="co-ico">${m.icon}</span>
-                        <span class="co-mt"><strong>${m.name}</strong><small>${m.desc}</small></span>
-                      </label>`).join('')}
-                  </fieldset>
-                  ${CFG.testPayments ? `<p class="test-banner is-compact">${ICON.lock}<span><strong>Mode uji.</strong> Tombol di bawah langsung mengaktifkan paket tanpa menarik uang. Tidak ada data kartu atau rekening yang diminta.</span></p>` : ''}
+                  ${payStep}
                 </section>
-                <button class="btn btn-primary btn-lg co-pay" type="submit">Bayar ${rupiah(plan.price)}${CFG.testPayments ? ' (uji)' : ''}</button>
+                <button class="btn btn-primary btn-lg co-pay" type="submit">${CFG.testPayments ? `Bayar ${rupiah(plan.price)} (uji)` : `Lanjut bayar ${rupiah(plan.price)}`}</button>
               </form>
               <aside class="co-summary" aria-label="Ringkasan pesanan">
                 <p class="co-sum-k">Ringkasan</p>
@@ -494,7 +512,7 @@
                 <dl class="co-dl">
                   <div><dt>Mulai</dt><dd>${fmtDate(start)}</dd></div>
                   <div><dt>Berlaku sampai</dt><dd>${fmtDate(end)}</dd></div>
-                  <div><dt>Akses</dt><dd>23 pelajaran, semua level</dd></div>
+                  <div><dt>Akses</dt><dd>${lessons.length} pelajaran, semua level</dd></div>
                 </dl>
                 <p class="co-total"><span>Total</span><strong>${rupiah(plan.price)}</strong></p>
                 ${savingsNote(plan)}
@@ -507,16 +525,96 @@
         e.preventDefault();
         alertBox(form, '');
         try {
+          if (CFG.testPayments) {
+            await busy(form.querySelector('.co-pay'), async () => {
+              await new Promise((r) => setTimeout(r, 700));
+              await Auth.activateTestPlan(plan.id);
+            });
+            checkoutDone(plan, true);
+            return;
+          }
+          let pay;
           await busy(form.querySelector('.co-pay'), async () => {
-            await new Promise((r) => setTimeout(r, 700));
-            await Auth.activateTestPlan(plan.id);
+            await Auth.flushProgress();
+            pay = await Auth.createPayment(plan.id);
           });
-          checkoutDone(plan, true);
+          sessionStorage.setItem('selaras:pesanan', pay.orderId);
+          location.assign(pay.redirectUrl);
         } catch (err) {
           alertBox(form, err.message, 'error');
         }
       });
       return 'Pembayaran';
+    }
+
+    /* ---------- Status pembayaran (kembali dari Midtrans) ---------- */
+
+    const ORDER_TEXT = {
+      pending: ['Menunggu pembayaran', 'Selesaikan pembayaran di halaman Midtrans. Halaman ini akan memperbarui status secara otomatis.'],
+      paid: ['Pembayaran berhasil', ''],
+      failed: ['Pembayaran gagal', 'Pembayaran ditolak atau dibatalkan. Tidak ada uang yang ditarik. Kamu bisa mencoba lagi.'],
+      expired: ['Tagihan kedaluwarsa', 'Batas waktu pembayaran sudah lewat. Buat tagihan baru untuk melanjutkan.'],
+      refunded: ['Pembayaran dikembalikan', 'Dana sudah dikembalikan dan masa aktif dari pesanan ini dibatalkan.'],
+    };
+
+    function payment(orderId) {
+      if (!Auth.user()) {
+        rememberReturn('#/pembayaran/' + orderId, 'Masuk dulu untuk melihat status pembayaranmu.');
+        location.replace('#/masuk');
+        return 'Status pembayaran';
+      }
+      const route = location.hash;
+      main.innerHTML = `
+        <section class="checkout">
+          <div class="container">
+            <div class="co-done" aria-live="polite">
+              <span class="co-done-ico is-wait" aria-hidden="true"></span>
+              <p class="eyebrow">Pesanan ${esc(orderId)}</p>
+              <h1 class="checkout-title" tabindex="-1">Memeriksa pembayaran…</h1>
+              <p class="co-done-msg"></p>
+              <div class="co-done-actions"></div>
+            </div>
+          </div>
+        </section>`;
+      const box = main.querySelector('.co-done');
+      let tries = 0;
+
+      async function check() {
+        if (location.hash !== route) return; // pengguna sudah pindah halaman
+        let order = null;
+        try { order = await Auth.order(orderId); } catch (e) { /* coba lagi di putaran berikutnya */ }
+        if (location.hash !== route) return;
+        if (!order && tries > 2) { render(null); return; }
+        if (order && order.status === 'paid') {
+          await Auth.refreshProfile().catch(() => {});
+          sessionStorage.removeItem('selaras:pesanan');
+          checkoutDone(paidPlans.find((p) => p.id === order.plan) || paidPlans[0], true);
+          return;
+        }
+        if (order) render(order);
+        // Notifikasi Midtrans biasanya tiba dalam beberapa detik; berhenti memeriksa setelah ±3 menit.
+        if ((!order || order.status === 'pending') && tries++ < 60) setTimeout(check, tries < 10 ? 2000 : 4000);
+      }
+
+      function render(order) {
+        const status = order ? order.status : 'unknown';
+        const [title, msg] = ORDER_TEXT[status] || ['Pesanan tidak ditemukan', 'Pesanan ini tidak ada atau bukan milik akunmu.'];
+        box.querySelector('.co-done-ico').className = 'co-done-ico ' + (status === 'pending' ? 'is-wait' : 'is-bad');
+        box.querySelector('.co-done-ico').innerHTML = status === 'pending' ? '' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
+        const h1 = box.querySelector('h1');
+        if (h1.textContent !== title) h1.textContent = title;
+        box.querySelector('.co-done-msg').textContent = order ? `${msg} Total ${rupiah(order.amount)}.` : msg;
+        const acts = [];
+        if (status === 'pending' && order.redirect_url && Auth.isMidtransUrl(order.redirect_url)) {
+          acts.push(`<a class="btn btn-primary btn-lg" href="${esc(order.redirect_url)}" rel="noopener">Lanjutkan pembayaran</a>`);
+        }
+        if (status === 'failed' || status === 'expired') acts.push(`<a class="btn btn-primary btn-lg" href="#/langganan/${esc(order.plan)}">Coba lagi</a>`);
+        acts.push('<a class="btn btn-ghost btn-lg" href="#/akun">Lihat akun</a>');
+        box.querySelector('.co-done-actions').innerHTML = acts.join('');
+      }
+
+      check();
+      return 'Status pembayaran';
     }
 
     function checkoutDone(plan, justPaid) {
@@ -526,11 +624,11 @@
           <div class="container">
             <div class="co-done">
               <span class="co-done-ico" aria-hidden="true">${ICON.check}</span>
-              <p class="eyebrow">${justPaid ? 'Pembayaran uji berhasil' : 'Paket sudah aktif'}</p>
+              <p class="eyebrow">${justPaid ? (CFG.testPayments ? 'Pembayaran uji berhasil' : 'Pembayaran berhasil') : 'Paket sudah aktif'}</p>
               <h1 class="checkout-title" tabindex="-1">Paket ${esc(plan.name)} aktif</h1>
               <p>Semua level terbuka sampai <strong>${fmtDate(Auth.planUntil())}</strong>. Selamat belajar.</p>
               <div class="co-done-actions">
-                ${lv ? `<a class="btn btn-primary btn-lg" href="#/pelajaran/${lv.id}">Mulai level Menengah</a>` : ''}
+                ${lv ? `<a class="btn btn-primary btn-lg" href="#/pelajaran/${esc(lv.id)}">Mulai level Menengah</a>` : ''}
                 <a class="btn btn-ghost btn-lg" href="#/akun">Lihat akun</a>
               </div>
             </div>
@@ -584,7 +682,8 @@
                   ? `<p class="acct-big">Gratis</p><p class="acct-muted">Level Pemula terbuka. Menengah dan Mahir butuh paket Bulanan atau Tahunan.</p><a class="btn btn-primary" href="#/harga">Lihat paket</a>`
                   : `<p class="acct-big">${esc(plan.name)}</p><p class="acct-muted">Aktif sampai <strong>${fmtDate(until)}</strong>. Semua level terbuka.</p>
                      <div class="acct-actions">${planId === 'bulanan' ? '<a class="btn btn-primary btn-sm" href="#/langganan/tahunan">Pindah ke Tahunan</a>' : ''}
-                     ${CFG.testPayments ? '<button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button>' : ''}</div>`}
+                     ${CFG.testPayments ? '<button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button>' : `<a class="btn btn-ghost btn-sm" href="#/langganan/${esc(planId)}">Perpanjang</a>`}</div>`}
+                ${CFG.testPayments || Auth.isLocalMode() ? '' : '<div class="acct-orders" data-orders hidden></div>'}
               </section>
               <section class="acct-card" aria-labelledby="ac-prog">
                 <h2 id="ac-prog" class="acct-h">Progres</h2>
@@ -640,6 +739,7 @@
 
       const root = main.querySelector('.account');
       bindToggles(root);
+      loadOrders(root.querySelector('[data-orders]'));
       bindStrength(root, 'a-new');
 
       const nameForm = root.querySelector('[data-form="name"]');
@@ -709,15 +809,33 @@
           }
           return;
         }
-        if (btn.dataset.act === 'signout') {
-          await busy(btn, () => Auth.signOut());
-          location.hash = '#/';
-        } else if (btn.dataset.act === 'downgrade') {
-          if (!global.confirm('Kembalikan akun ke paket Gratis? Level Menengah dan Mahir akan terkunci lagi.')) return;
-          await busy(btn, () => Auth.activateTestPlan('free'));
+        try {
+          if (btn.dataset.act === 'signout') {
+            await busy(btn, () => Auth.signOut());
+            location.hash = '#/';
+          } else if (btn.dataset.act === 'downgrade') {
+            if (!global.confirm('Kembalikan akun ke paket Gratis? Level Menengah dan Mahir akan terkunci lagi.')) return;
+            await busy(btn, () => Auth.activateTestPlan('free'));
+          }
+        } catch (err) {
+          global.alert(err.message || 'Terjadi kendala. Coba lagi.');
         }
       });
       return 'Akun';
+    }
+
+    const ORDER_CHIP = { pending: 'Menunggu', paid: 'Lunas', failed: 'Gagal', expired: 'Kedaluwarsa', refunded: 'Dikembalikan' };
+
+    /** Riwayat 5 tagihan terakhir di kartu Paket (hanya mode Midtrans). */
+    async function loadOrders(box) {
+      if (!box) return;
+      let list;
+      try { list = await Auth.orders(5); } catch (e) { return; }
+      if (!list.length || !box.isConnected) return;
+      box.innerHTML = `<p class="acct-k">Riwayat pembayaran</p><ul class="order-list">${list.map((o) => `
+        <li><a href="#/pembayaran/${esc(o.id)}"><span class="order-main"><strong>${esc((paidPlans.find((p) => p.id === o.plan) || {}).name || o.plan)}</strong><small>${fmtDate(o.created_at)} · ${rupiah(o.amount)}</small></span>
+        <span class="order-chip is-${esc(o.status)}">${ORDER_CHIP[o.status] || esc(o.status)}</span></a></li>`).join('')}</ul>`;
+      box.hidden = false;
     }
 
     /* ---------- Pelajaran terkunci ---------- */
@@ -761,7 +879,7 @@
       slot.innerHTML = `<a href="#/akun" data-nav="akun" class="nav-user" aria-label="Akun ${esc(user.name || user.email)}"><span class="avatar avatar-sm" aria-hidden="true">${esc(initial(user.name, user.email))}</span><span class="nav-user-name">${esc((user.name || user.email).split(' ')[0])}</span>${planId !== 'free' ? '<span class="plan-chip is-pro is-tiny">Pro</span>' : ''}</a>`;
     }
 
-    return { signIn, signUp, forgot, newPassword, pricing, checkout, account, lockedLesson, renderNav };
+    return { signIn, signUp, forgot, newPassword, pricing, checkout, payment, account, lockedLesson, renderNav };
   }
 
   global.SelarasAccount = { create };

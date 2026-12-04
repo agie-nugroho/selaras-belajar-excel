@@ -14,7 +14,9 @@
 (function (global) {
   'use strict';
 
-  const CFG = global.SELARAS_CONFIG || { plans: [], freeLevels: ['pemula'], testPayments: true };
+  const CFG = global.SELARAS_CONFIG || { plans: [], freeLevels: ['pemula'], payments: 'test' };
+  // Mode uji hanya bila tidak memakai Midtrans; dipakai account.js untuk label "(uji)".
+  CFG.testPayments = CFG.payments !== 'midtrans';
   const enc = new TextEncoder();
 
   /* ---------- Utilitas ---------- */
@@ -351,6 +353,38 @@
       return { plan: p.plan || 'free', plan_until: p.plan_until || null };
     },
 
+    async createPayment(planId) {
+      const { data, error } = await this.client.functions.invoke('midtrans-create', {
+        body: { plan: planId, returnUrl: location.origin + location.pathname },
+      });
+      if (error) {
+        let code = '';
+        try { code = (await error.context.json()).error || ''; } catch (e) { /* bukan JSON */ }
+        const status = error.context && error.context.status;
+        if (status === 429) throw new AuthError('Terlalu banyak percobaan pembayaran. Tunggu 10 menit lalu coba lagi.', 'rate_limit');
+        if (status === 401) throw new AuthError('Sesi kamu berakhir. Masuk lagi lalu ulangi pembayaran.', 'auth');
+        if (code === 'payment_not_configured' || status === 404) throw new AuthError('Pembayaran belum aktif. Coba lagi nanti.', 'disabled');
+        throw new AuthError('Gagal membuat tagihan. Periksa koneksi lalu coba lagi.', 'network');
+      }
+      return data;
+    },
+
+    async orders(limit) {
+      const { data, error } = await this.client.from('orders')
+        .select('id, plan, amount, status, redirect_url, payment_type, created_at, paid_at')
+        .order('created_at', { ascending: false }).limit(limit);
+      if (error) throw mapSupabaseError(error);
+      return data || [];
+    },
+
+    async order(orderId) {
+      const { data, error } = await this.client.from('orders')
+        .select('id, plan, amount, status, redirect_url, payment_type, created_at, paid_at')
+        .eq('id', orderId).maybeSingle();
+      if (error) throw mapSupabaseError(error);
+      return data;
+    },
+
     async loadProgress(user) {
       const { data, error } = await this.client.from('progress').select('data').eq('user_id', user.id).maybeSingle();
       if (error) throw mapSupabaseError(error);
@@ -410,6 +444,14 @@
     emit();
     return state;
   })();
+
+  /** Hanya halaman pembayaran resmi Midtrans yang boleh dituju. */
+  function isMidtransUrl(url) {
+    try {
+      const u = new URL(url);
+      return u.protocol === 'https:' && /^app\.(sandbox\.)?midtrans\.com$/.test(u.hostname);
+    } catch (e) { return false; }
+  }
 
   function requireUser() {
     if (!state.user) throw new AuthError('Kamu perlu masuk dulu.', 'auth');
@@ -520,6 +562,44 @@
       state.profile = profile;
       emit();
       return profile;
+    },
+
+    /**
+     * Membuat tagihan Midtrans. Harga ditentukan server; hasilnya alamat halaman
+     * pembayaran Midtrans (QRIS, virtual account, e-wallet, kartu).
+     */
+    async createPayment(planId) {
+      requireUser();
+      if (adapter.name !== 'supabase') throw new AuthError('Pembayaran butuh akun server, bukan mode pratinjau lokal.', 'local');
+      if (planId === 'free' || !CFG.plans.some((p) => p.id === planId)) throw new AuthError('Paket tidak dikenal.', 'plan');
+      const data = await adapter.createPayment(planId);
+      if (!data || !isMidtransUrl(data.redirectUrl)) throw new AuthError('Gagal membuat tagihan. Coba lagi.', 'gateway');
+      return data;
+    },
+
+    /** Satu order milik pengguna (RLS memastikan order orang lain tidak terbaca). */
+    async order(orderId) {
+      requireUser();
+      if (adapter.name !== 'supabase') return null;
+      if (!/^[A-Za-z0-9-]{8,50}$/.test(orderId)) return null;
+      return adapter.order(orderId);
+    },
+
+    async orders(limit) {
+      requireUser();
+      if (adapter.name !== 'supabase') return [];
+      return adapter.orders(Math.min(Math.max(limit || 5, 1), 20));
+    },
+
+    isMidtransUrl,
+
+    /** Mengambil ulang paket dari server (mis. setelah pembayaran lunas). */
+    async refreshProfile() {
+      const user = requireUser();
+      if (adapter.name !== 'supabase') return state.profile;
+      const p = await adapter.fetchProfile(user.id);
+      applySession(state.user, { plan: p.plan || 'free', plan_until: p.plan_until || null });
+      return state.profile;
     },
 
     /** Semua data milik pengguna dalam satu objek JSON (untuk diunduh). */
