@@ -13,12 +13,14 @@ Platform belajar Microsoft Excel berbahasa Indonesia: 23 pelajaran dari Pemula s
 
 ## Teknologi
 
-HTML, CSS, dan JavaScript murni (tanpa framework, tanpa build step). Supabase untuk autentikasi dan database (PostgreSQL dengan Row Level Security).
+HTML, CSS, dan JavaScript murni (tanpa framework UI), di-build dengan **Vite**: digabung, diperkecil, dan diberi nama file ber-hash. Supabase untuk autentikasi dan database (PostgreSQL dengan Row Level Security). Font di-host sendiri lewat Fontsource.
 
 ## Struktur
 
 ```
 index.html            Kerangka halaman (SPA berbasis hash route)
+js/main.js            Titik masuk Vite (mengimpor CSS, font, dan semua modul)
+public/               Berkas yang disalin apa adanya: sw.js, manifest, ikon, boot.js, _headers
 css/                  Design system, tema terang/gelap, halaman akun
 js/formula.js         Parser dan evaluator rumus
 js/sheet.js           Model dan tampilan lembar kerja
@@ -32,15 +34,20 @@ tests/                Tes mesin rumus
 
 ## Menjalankan secara lokal
 
-```bash
-python -m http.server 5173
-```
-
-Buka `http://localhost:5173`. Tes mesin rumus:
+Butuh Node.js 20 ke atas.
 
 ```bash
-node tests/formula.test.js
+npm install
+npm run dev       # server pengembangan di http://localhost:5173
+npm test          # tes mesin rumus
+npm run build     # hasil siap deploy di dist/
+npm run preview   # mencoba hasil build di http://localhost:4173
 ```
+
+## Deploy
+
+- **GitHub Pages**: otomatis lewat `.github/workflows/deploy.yml` setiap push ke `main` (tes, audit dependensi, build, terbit). Pages tidak bisa mengirim header HTTP, jadi perlindungannya hanya CSP lewat meta tag.
+- **Vercel / Netlify / Cloudflare Pages** (disarankan untuk keamanan penuh): impor repo ini, perintah build `npm run build`, folder keluaran `dist`. Header keamanan (CSP, HSTS, X-Frame-Options, dll.) dibaca dari `vercel.json` atau `public/_headers`.
 
 ## Menyiapkan Supabase
 
@@ -54,8 +61,9 @@ Tanpa kedua nilai itu, aplikasi berjalan dalam mode pratinjau lokal (akun hanya 
 
 ## Keamanan
 
-- Content-Security-Policy tanpa skrip inline, Subresource Integrity untuk pustaka Supabase.
-- Header keamanan untuk deploy di `_headers` (Netlify/Cloudflare Pages) dan `vercel.json`.
+- Content-Security-Policy ketat: `script-src 'self'` saja, tanpa skrip inline dan tanpa CDN pihak ketiga. Pustaka Supabase dan font ikut dibundel, jadi satu-satunya domain luar yang dihubungi adalah proyek Supabase sendiri.
+- Header keamanan untuk deploy di `public/_headers` (Netlify/Cloudflare Pages) dan `vercel.json`.
+- `npm audit` dijalankan di setiap deploy; build gagal bila ada celah tingkat tinggi.
 - Row Level Security di semua tabel; XP, paket, ekspor, dan hapus akun hanya lewat fungsi server.
 
 ## Batasan

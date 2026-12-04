@@ -1,0 +1,21 @@
+{
+  "name": "selaras-belajar-excel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Selaras: platform belajar Excel berbahasa Indonesia.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node tests/formula.test.js"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "@fontsource/instrument-serif": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}

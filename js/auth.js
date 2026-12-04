@@ -233,18 +233,14 @@
 
   /* ---------- Adapter Supabase ---------- */
 
-  function loadScript(src, integrity) {
-    return new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = src;
-      s.crossOrigin = 'anonymous';
-      // Subresource Integrity: peramban menolak berkas CDN yang isinya berubah.
-      if (integrity) s.integrity = integrity;
-      s.referrerPolicy = 'no-referrer';
-      s.onload = resolve;
-      s.onerror = () => reject(new AuthError('Gagal memuat layanan login. Periksa koneksi internet.', 'network'));
-      document.head.appendChild(s);
-    });
+  // Pustaka Supabase ikut dibundel Vite (bukan dari CDN), dimuat terpisah saat
+  // dibutuhkan supaya tidak memperlambat tampilan pertama.
+  async function loadSupabase() {
+    try {
+      return await import('@supabase/supabase-js');
+    } catch (e) {
+      throw new AuthError('Gagal memuat layanan login. Periksa koneksi internet.', 'network');
+    }
   }
 
   function mapSupabaseError(err) {
@@ -268,8 +264,8 @@
     base() { return location.origin + location.pathname; },
 
     async init() {
-      if (!global.supabase) await loadScript(CFG.supabaseScript, CFG.supabaseIntegrity);
-      this.client = global.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
+      const { createClient } = await loadSupabase();
+      this.client = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
         auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
       });
       this.client.auth.onAuthStateChange((event, session) => {

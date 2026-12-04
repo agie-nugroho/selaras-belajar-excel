@@ -17,10 +17,6 @@
   global.SELARAS_CONFIG = {
     supabaseUrl: 'https://gvvotdudovfgcuxkqusp.supabase.co',
     supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd2dm90ZHVkb3ZmZ2N1eGtxdXNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNjM2NjgsImV4cCI6MjExMTkzOTY2OH0.oPWxFVcW-Y3agVMfuPjmlucQEnNQOaDHHqDAoUwfDSM',
-    // Versi dipatok supaya perubahan pustaka tidak masuk diam-diam.
-    supabaseScript: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
-    // Sidik SHA-384 berkas di atas. Ganti bersama versinya bila pustaka diperbarui.
-    supabaseIntegrity: 'sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o',
 
     // Pembayaran masih mode uji: tidak ada uang yang ditarik.
     // Ganti ke false hanya setelah payment gateway (Midtrans/Xendit) terpasang.
