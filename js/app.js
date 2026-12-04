@@ -713,7 +713,7 @@
         <div class="container cta-inner" data-reveal>
           <h2 id="cta-title">Satu sel dulu.<br><em>Sisanya menyusul.</em></h2>
           <div class="cta-side">
-            <p>Level Pemula bisa langsung dicoba gratis, bahkan tanpa akun. Level Menengah dan Mahir terbuka dengan paket <a href="#/harga">Bulanan atau Tahunan</a>.</p>
+            <p>Level Pemula bisa langsung dicoba gratis, bahkan tanpa akun. Level Menengah dan Mahir terbuka dengan paket <a href="#/harga">30 Hari atau Akses Penuh</a>.</p>
             ${next ? `<a class="btn btn-lime btn-lg" href="#/pelajaran/${next.lesson.id}">${started ? 'Lanjutkan belajar' : 'Mulai pelajaran 01'} ${ARROW}</a>` : `<a class="btn btn-lime btn-lg" href="#/lab">Buka Lab ${ARROW}</a>`}
           </div>
         </div>
@@ -772,7 +772,7 @@
           <p>${esc(lv.desc)}</p>
           <div class="meter" role="progressbar" aria-label="Progres level ${esc(lv.name)}" aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><span style="width:${p.pct}%"></span></div>
           <p class="progress-text">${p.done} dari ${p.total} selesai</p>
-          ${open ? '' : `<p class="lv-lock-note">${LOCK}<span>Terbuka dengan paket Bulanan atau Tahunan. <a href="#/harga">Lihat harga</a></span></p>`}
+          ${open ? '' : `<p class="lv-lock-note">${LOCK}<span>Terbuka dengan paket 30 Hari atau Akses Penuh. <a href="#/harga">Lihat harga</a></span></p>`}
         </div>
         <ol class="path">${items}</ol>
       </section>`;
@@ -1963,7 +1963,7 @@
       <p>Kamu bertanggung jawab menjaga kata sandi. Akun yang dipakai untuk menyalahgunakan layanan dapat dinonaktifkan.</p>
       <h2>Paket berbayar</h2>
       ${CFG.payments === 'midtrans'
-        ? `<p>Pembayaran diproses oleh Midtrans (QRIS, virtual account, e-wallet, kartu). Paket aktif setelah Midtrans mengonfirmasi pembayaran lunas, biasanya dalam hitungan detik. Membayar saat paket masih aktif menambah masa aktif setelah tanggal berakhir yang berjalan. Paket tidak diperpanjang otomatis.</p>${CFG.midtransProduction ? '' : '<p>Saat ini Midtrans masih berjalan di mode Sandbox: tidak ada uang sungguhan yang ditarik.</p>'}`
+        ? `<p>Pembayaran diproses oleh Midtrans (QRIS, virtual account, e-wallet, kartu). Paket aktif setelah Midtrans mengonfirmasi pembayaran lunas, biasanya dalam hitungan detik. Paket 30 Hari berlaku 30 hari sejak lunas; membelinya lagi saat masih aktif menambah 30 hari setelah tanggal berakhir yang berjalan. Akses Penuh dibayar sekali dan berlaku tanpa batas waktu selama layanan Selaras beroperasi. Tidak ada tagihan otomatis.</p>${CFG.midtransProduction ? '' : '<p>Saat ini Midtrans masih berjalan di mode Sandbox: tidak ada uang sungguhan yang ditarik.</p>'}`
         : '<p>Pembayaran saat ini masih mode uji: tidak ada uang yang ditarik. Ketentuan pembayaran sungguhan akan diumumkan sebelum diberlakukan.</p>'}
       <h2>XP dan peringkat</h2>
       <p>XP dan level adalah fitur motivasi, tidak bernilai uang, dan bisa disesuaikan bila ditemukan kecurangan.</p>

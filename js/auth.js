@@ -70,7 +70,8 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* penyimpanan penuh atau diblokir */ }
   }
 
-  const planById = (id) => CFG.plans.find((p) => p.id === id) || CFG.plans[0];
+  const allPlans = () => CFG.plans.concat(CFG.legacyPlans || []);
+  const planById = (id) => allPlans().find((p) => p.id === id) || CFG.plans[0];
 
   /* ---------- Adapter lokal (pratinjau) ---------- */
 
@@ -363,6 +364,7 @@
         const status = error.context && error.context.status;
         if (status === 429) throw new AuthError('Terlalu banyak percobaan pembayaran. Tunggu 10 menit lalu coba lagi.', 'rate_limit');
         if (status === 401) throw new AuthError('Sesi kamu berakhir. Masuk lagi lalu ulangi pembayaran.', 'auth');
+        if (code === 'already_lifetime') throw new AuthError('Akunmu sudah punya Akses Penuh, jadi tidak perlu membayar lagi.', 'lifetime');
         if (code === 'payment_not_configured' || status === 404) throw new AuthError('Pembayaran belum aktif. Coba lagi nanti.', 'disabled');
         throw new AuthError('Gagal membuat tagihan. Periksa koneksi lalu coba lagi.', 'network');
       }
@@ -489,6 +491,8 @@
     plan: activePlan,
     planInfo: (id) => planById(id || activePlan()),
     planUntil: () => (activePlan() === 'free' ? null : state.profile.plan_until),
+    /** Paket tanpa tanggal kedaluwarsa (Akses Penuh). */
+    isLifetime: () => !!planById(activePlan()).lifetime,
     canAccessLevel(levelId) {
       if (CFG.freeLevels.includes(levelId)) return true;
       return activePlan() !== 'free';

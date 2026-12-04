@@ -191,7 +191,7 @@
           </figure>
           <ul class="auth-points">
             <li>${ICON.check}<span>Progres latihan dan kuis tersimpan di akunmu, bukan hanya di satu peramban.</span></li>
-            <li>${ICON.check}<span>Level Pemula gratis. Menengah dan Mahir terbuka dengan paket Bulanan atau Tahunan.</span></li>
+            <li>${ICON.check}<span>Level Pemula gratis. Menengah dan Mahir terbuka dengan paket 30 Hari atau Akses Penuh.</span></li>
             <li>${ICON.shield}<span>Kata sandi disimpan sebagai hash, tidak pernah sebagai teks biasa.</span></li>
           </ul>
         </aside>`;
@@ -371,18 +371,21 @@
         if (current === 'free') return '<span class="plan-current">Paket kamu saat ini</span>';
         return '<span class="plan-current is-muted">Sudah termasuk di paketmu</span>';
       }
-      if (current === plan.id) return `<span class="plan-current">Aktif hingga ${fmtDate(Auth.planUntil())}</span><a class="btn btn-ghost btn-sm plan-renew" href="#/langganan/${plan.id}">Perpanjang</a>`;
+      if (user && Auth.isLifetime()) {
+        return current === plan.id
+          ? '<span class="plan-current">Paket kamu, aktif selamanya</span>'
+          : '<span class="plan-current is-muted">Sudah termasuk di paketmu</span>';
+      }
+      if (current === plan.id) return `<span class="plan-current">Aktif hingga ${fmtDate(Auth.planUntil())}</span><a class="btn btn-ghost btn-sm plan-renew" href="#/langganan/${plan.id}">Tambah 30 hari</a>`;
       const cls = plan.highlight ? 'btn-lime' : 'btn-primary';
       return `<a class="btn ${cls} btn-lg plan-cta" href="#/langganan/${plan.id}">Pilih ${esc(plan.name)}</a>`;
     }
 
     function savingsNote(plan) {
-      const monthly = CFG.plans.find((p) => p.id === 'bulanan');
-      if (plan.id !== 'tahunan' || !monthly) return '';
-      const full = monthly.price * 12;
-      const pct = Math.round((1 - plan.price / full) * 100);
-      const perMonth = Math.round(plan.price / 12 / 100) * 100;
-      return `<p class="plan-save">Sekitar ${rupiah(perMonth)} per bulan, hemat ${pct}% dibanding bulanan.</p>`;
+      const short = CFG.plans.find((p) => p.id === 'bulanan');
+      if (!plan.lifetime || !short) return '';
+      const times = (plan.price / short.price).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+      return `<p class="plan-save">Seharga ${times}× paket ${esc(short.name)}, tanpa batas waktu.</p>`;
     }
 
     function pricing() {
@@ -408,7 +411,7 @@
             <div class="plans">
               ${CFG.plans.map((p) => `
                 <article class="plan${p.highlight ? ' is-featured' : ''}${Auth.plan() === p.id && Auth.user() ? ' is-current' : ''}">
-                  ${p.highlight ? '<p class="plan-flag">Paling hemat</p>' : ''}
+                  ${p.highlight ? '<p class="plan-flag">Disarankan</p>' : ''}
                   <h2 class="plan-name">${esc(p.name)}</h2>
                   <p class="plan-price"><strong>${p.price ? rupiah(p.price) : 'Rp0'}</strong><span>${esc(p.period)}</span></p>
                   ${savingsNote(p)}
@@ -421,7 +424,7 @@
             <section class="compare" aria-labelledby="cmp-h">
               <h2 id="cmp-h" class="compare-title">Apa saja yang terbuka</h2>
               <div class="compare-table" role="table" aria-label="Perbandingan paket">
-                <div class="ct-row ct-head" role="row"><span role="columnheader">Materi</span><span role="columnheader">Gratis</span><span role="columnheader">Bulanan / Tahunan</span></div>
+                <div class="ct-row ct-head" role="row"><span role="columnheader">Materi</span><span role="columnheader">Gratis</span><span role="columnheader">30 Hari / Akses Penuh</span></div>
                 ${rows.map(([name, desc, free, paid]) => `
                   <div class="ct-row" role="row">
                     <span role="cell"><strong>${name}</strong><small>${desc}</small></span>
@@ -434,7 +437,9 @@
             <section class="faq" aria-labelledby="faq-h">
               <h2 id="faq-h" class="compare-title">Pertanyaan yang sering muncul</h2>
               <details><summary>Perlu akun untuk belajar yang gratis?</summary><p>Tidak wajib. Tanpa akun, progres tersimpan di peramban yang kamu pakai. Dengan akun, progres ikut tersimpan di akunmu sehingga aman bila kamu ganti perangkat.</p></details>
-              <details><summary>Apa yang terjadi saat masa paket habis?</summary><p>Akunmu kembali ke paket Gratis. Progres tidak hilang. Pelajaran Menengah dan Mahir terkunci lagi sampai kamu memperpanjang.</p></details>
+              <details><summary>Apa bedanya 30 Hari dan Akses Penuh?</summary><p>Isinya sama: semua 23 pelajaran. Paket 30 Hari berlaku 30 hari sejak pembayaran lunas. Akses Penuh dibayar sekali dan tidak punya tanggal berakhir.</p></details>
+              <details><summary>Apakah ada tagihan otomatis?</summary><p>Tidak. Kedua paket dibayar sekali. Paket 30 Hari tidak diperpanjang otomatis; bila ingin lanjut, kamu bisa menambah 30 hari lagi atau pindah ke Akses Penuh.</p></details>
+              <details><summary>Apa yang terjadi saat paket 30 Hari habis?</summary><p>Akunmu kembali ke paket Gratis. Progres tidak hilang. Pelajaran Menengah dan Mahir terkunci lagi sampai kamu membeli paket lagi.</p></details>
               <details><summary>Bisa bayar pakai apa?</summary><p>${CFG.testPayments
                 ? 'Saat ini pembayaran masih mode uji, jadi belum ada tagihan sungguhan.'
                 : 'QRIS, transfer bank (virtual account), e-wallet seperti GoPay dan ShopeePay, serta kartu kredit/debit. Pembayaran diproses oleh Midtrans; Selaras tidak pernah melihat atau menyimpan data kartu dan rekeningmu.'}</p></details>
@@ -456,17 +461,21 @@
       const plan = paidPlans.find((p) => p.id === planId);
       if (!plan) return null;
       if (!Auth.user()) {
-        rememberReturn('#/langganan/' + plan.id, `Masuk atau daftar dulu untuk berlangganan paket ${plan.name}.`);
+        rememberReturn('#/langganan/' + plan.id, `Masuk atau daftar dulu untuk membeli paket ${plan.name}.`);
         location.replace('#/masuk');
-        return 'Berlangganan';
+        return 'Pembayaran';
       }
+      // Pemilik Akses Penuh sudah punya semua; tidak ada yang perlu dibeli.
+      if (Auth.isLifetime()) { checkoutDone(Auth.planInfo(), false); return 'Pembayaran'; }
       // Mode uji tidak punya perpanjangan; Midtrans menambah masa aktif yang masih berjalan.
       if (CFG.testPayments && Auth.plan() === plan.id) { checkoutDone(plan, false); return 'Pembayaran'; }
       const user = Auth.user();
       const until = Auth.planUntil();
       const renewing = Auth.plan() !== 'free' && until && new Date(until).getTime() > Date.now();
       const start = renewing && !CFG.testPayments ? new Date(until) : new Date();
-      const end = new Date(start.getTime() + plan.days * 864e5);
+      const end = plan.lifetime ? null : new Date(start.getTime() + plan.days * 864e5);
+      const title = plan.lifetime ? 'Beli Akses Penuh'
+        : renewing && Auth.plan() === plan.id ? 'Tambah 30 hari akses' : `Beli akses ${plan.name}`;
       const methods = [
         { id: 'qris', name: 'QRIS', desc: 'Scan dari aplikasi bank atau e-wallet apa pun', icon: ICON.qris },
         { id: 'va', name: 'Transfer bank', desc: 'Virtual account BCA, BNI, BRI, Mandiri, Permata', icon: ICON.bank },
@@ -492,7 +501,7 @@
         <section class="checkout">
           <div class="container">
             <nav class="crumbs" aria-label="Jejak halaman"><a href="#/harga">Harga</a><span aria-hidden="true">/</span><span aria-current="page">Pembayaran</span></nav>
-            <h1 class="checkout-title" tabindex="-1">${renewing && Auth.plan() === plan.id ? 'Perpanjang' : 'Berlangganan'} ${esc(plan.name)}</h1>
+            <h1 class="checkout-title" tabindex="-1">${esc(title)}</h1>
             <div class="checkout-grid">
               <form class="checkout-main" novalidate>
                 <div class="form-alert" role="alert" hidden></div>
@@ -510,8 +519,9 @@
                 <p class="co-sum-k">Ringkasan</p>
                 <p class="co-sum-plan">Selaras ${esc(plan.name)}</p>
                 <dl class="co-dl">
-                  <div><dt>Mulai</dt><dd>${fmtDate(start)}</dd></div>
-                  <div><dt>Berlaku sampai</dt><dd>${fmtDate(end)}</dd></div>
+                  <div><dt>Mulai</dt><dd>${plan.lifetime ? 'Setelah pembayaran lunas' : fmtDate(start)}</dd></div>
+                  <div><dt>Berlaku sampai</dt><dd>${end ? fmtDate(end) : 'Selamanya'}</dd></div>
+                  <div><dt>Tagihan otomatis</dt><dd>Tidak ada</dd></div>
                   <div><dt>Akses</dt><dd>${lessons.length} pelajaran, semua level</dd></div>
                 </dl>
                 <p class="co-total"><span>Total</span><strong>${rupiah(plan.price)}</strong></p>
@@ -554,7 +564,7 @@
       paid: ['Pembayaran berhasil', ''],
       failed: ['Pembayaran gagal', 'Pembayaran ditolak atau dibatalkan. Tidak ada uang yang ditarik. Kamu bisa mencoba lagi.'],
       expired: ['Tagihan kedaluwarsa', 'Batas waktu pembayaran sudah lewat. Buat tagihan baru untuk melanjutkan.'],
-      refunded: ['Pembayaran dikembalikan', 'Dana sudah dikembalikan dan masa aktif dari pesanan ini dibatalkan.'],
+      refunded: ['Pembayaran dikembalikan', 'Dana sudah dikembalikan dan akses dari pesanan ini dibatalkan.'],
     };
 
     function payment(orderId) {
@@ -626,7 +636,7 @@
               <span class="co-done-ico" aria-hidden="true">${ICON.check}</span>
               <p class="eyebrow">${justPaid ? (CFG.testPayments ? 'Pembayaran uji berhasil' : 'Pembayaran berhasil') : 'Paket sudah aktif'}</p>
               <h1 class="checkout-title" tabindex="-1">Paket ${esc(plan.name)} aktif</h1>
-              <p>Semua level terbuka sampai <strong>${fmtDate(Auth.planUntil())}</strong>. Selamat belajar.</p>
+              <p>${Auth.isLifetime() ? 'Semua level terbuka <strong>tanpa batas waktu</strong>.' : `Semua level terbuka sampai <strong>${fmtDate(Auth.planUntil())}</strong>.`} Selamat belajar.</p>
               <div class="co-done-actions">
                 ${lv ? `<a class="btn btn-primary btn-lg" href="#/pelajaran/${esc(lv.id)}">Mulai level Menengah</a>` : ''}
                 <a class="btn btn-ghost btn-lg" href="#/akun">Lihat akun</a>
@@ -679,10 +689,13 @@
               <section class="acct-card acct-plan" aria-labelledby="ac-plan">
                 <h2 id="ac-plan" class="acct-h">Paket</h2>
                 ${planId === 'free'
-                  ? `<p class="acct-big">Gratis</p><p class="acct-muted">Level Pemula terbuka. Menengah dan Mahir butuh paket Bulanan atau Tahunan.</p><a class="btn btn-primary" href="#/harga">Lihat paket</a>`
-                  : `<p class="acct-big">${esc(plan.name)}</p><p class="acct-muted">Aktif sampai <strong>${fmtDate(until)}</strong>. Semua level terbuka.</p>
-                     <div class="acct-actions">${planId === 'bulanan' ? '<a class="btn btn-primary btn-sm" href="#/langganan/tahunan">Pindah ke Tahunan</a>' : ''}
-                     ${CFG.testPayments ? '<button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button>' : `<a class="btn btn-ghost btn-sm" href="#/langganan/${esc(planId)}">Perpanjang</a>`}</div>`}
+                  ? `<p class="acct-big">Gratis</p><p class="acct-muted">Level Pemula terbuka. Menengah dan Mahir butuh paket 30 Hari atau Akses Penuh.</p><a class="btn btn-primary" href="#/harga">Lihat paket</a>`
+                  : Auth.isLifetime()
+                    ? `<p class="acct-big">${esc(plan.name)}</p><p class="acct-muted">Aktif <strong>selamanya</strong>. Semua level terbuka, termasuk pelajaran baru nanti.</p>
+                       ${CFG.testPayments ? '<div class="acct-actions"><button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button></div>' : ''}`
+                    : `<p class="acct-big">${esc(plan.name)}</p><p class="acct-muted">Aktif sampai <strong>${fmtDate(until)}</strong>. Semua level terbuka.</p>
+                     <div class="acct-actions"><a class="btn btn-primary btn-sm" href="#/langganan/selamanya">Pindah ke Akses Penuh</a>
+                     ${CFG.testPayments ? '<button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button>' : '<a class="btn btn-ghost btn-sm" href="#/langganan/bulanan">Tambah 30 hari</a>'}</div>`}
                 ${CFG.testPayments || Auth.isLocalMode() ? '' : '<div class="acct-orders" data-orders hidden></div>'}
               </section>
               <section class="acct-card" aria-labelledby="ac-prog">
@@ -854,8 +867,8 @@
               <p class="locked-sub">${esc(lesson.summary || '')}</p>
               ${lesson.goals && lesson.goals.length ? `<div class="locked-goals"><p class="locked-k">Yang akan kamu pelajari</p><ul>${lesson.goals.map((g) => `<li>${ICON.check}<span>${g}</span></li>`).join('')}</ul></div>` : ''}
               <div class="locked-actions">
-                <a class="btn btn-primary btn-lg" href="#/harga">Buka semua level, mulai ${rupiah(paidPlans[0].price)}/bulan</a>
-                ${loggedIn ? '' : '<a class="btn btn-ghost btn-lg" href="#/masuk">Sudah berlangganan? Masuk</a>'}
+                <a class="btn btn-primary btn-lg" href="#/harga">Buka semua level, mulai ${rupiah(Math.min(...paidPlans.map((p) => p.price)))}</a>
+                ${loggedIn ? '' : '<a class="btn btn-ghost btn-lg" href="#/masuk">Sudah punya paket? Masuk</a>'}
               </div>
               <p class="locked-note">Level Pemula tetap gratis. <a href="#/pelajaran/${esc(firstOfLevel('pemula').id)}">Mulai dari pelajaran pertama</a>.</p>
             </div>

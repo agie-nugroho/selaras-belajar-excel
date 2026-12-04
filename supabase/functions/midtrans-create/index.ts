@@ -65,6 +65,10 @@ Deno.serve(async (req) => {
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
+  // Pemilik Akses Penuh tidak perlu (dan tidak boleh) membayar lagi.
+  const { data: profile } = await admin.from('profiles').select('plan').eq('id', user.id).maybeSingle();
+  if (profile?.plan === 'selamanya') return json(409, { error: 'already_lifetime' });
+
   // Batasi pembuatan order supaya endpoint tidak bisa dipakai membanjiri Midtrans.
   const since = new Date(Date.now() - 10 * 60_000).toISOString();
   const { count } = await admin.from('orders').select('id', { count: 'exact', head: true })

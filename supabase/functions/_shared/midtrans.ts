@@ -12,8 +12,8 @@ export const API_BASE = IS_PRODUCTION ? 'https://api.midtrans.com' : 'https://ap
 // Harga hanya ditentukan di sini (sama dengan js/config.js). Peramban cukup
 // mengirim id paket, jadi harga tidak bisa diubah dari sisi pengguna.
 export const PLANS: Record<string, { name: string; price: number }> = {
-  bulanan: { name: 'Selaras Bulanan (30 hari)', price: 29000 },
-  tahunan: { name: 'Selaras Tahunan (365 hari)', price: 249000 },
+  bulanan: { name: 'Selaras Akses 30 Hari', price: 29000 },
+  selamanya: { name: 'Selaras Akses Penuh (selamanya)', price: 129000 },
 };
 
 export function authHeader(): string {

@@ -8,8 +8,8 @@
 create table if not exists public.profiles (
   id          uuid primary key references auth.users (id) on delete cascade,
   full_name   text check (char_length(full_name) <= 80),
-  plan        text not null default 'free' check (plan in ('free', 'bulanan', 'tahunan')),
-  plan_until  timestamptz,
+  plan        text not null default 'free' check (plan in ('free', 'bulanan', 'tahunan', 'selamanya')),
+  plan_until  timestamptz,  -- null untuk paket selamanya
   created_at  timestamptz not null default now()
 );
 
@@ -131,7 +131,7 @@ begin
   end if;
 
   if p_plan = 'bulanan' then v_days := 30;  v_amount := 29000;
-  elsif p_plan = 'tahunan' then v_days := 365; v_amount := 249000;
+  elsif p_plan = 'selamanya' then v_days := null; v_amount := 129000;
   elsif p_plan = 'free' then v_days := null; v_amount := 0;
   else raise exception 'unknown plan';
   end if;
@@ -163,10 +163,16 @@ grant execute on function public.activate_test_plan(text) to authenticated;
 -- activate_test_plan() sendiri dan mendapat paket berbayar gratis.
 update public.app_settings set value = 'false'::jsonb where key = 'test_payments';
 
+-- Paket: 'bulanan' (akses 30 hari) dan 'selamanya' (sekali bayar, plan_until null).
+-- 'tahunan' tidak dijual lagi, tetap diterima untuk akun lama yang memilikinya.
+alter table public.profiles drop constraint if exists profiles_plan_check;
+alter table public.profiles add constraint profiles_plan_check
+  check (plan in ('free', 'bulanan', 'tahunan', 'selamanya'));
+
 create table if not exists public.orders (
   id              text primary key check (char_length(id) between 8 and 50),
   user_id         uuid not null references auth.users (id) on delete cascade,
-  plan            text not null check (plan in ('bulanan', 'tahunan')),
+  plan            text not null check (plan in ('bulanan', 'selamanya')),
   amount          integer not null check (amount > 0),
   status          text not null default 'pending'
                   check (status in ('pending', 'paid', 'failed', 'expired', 'refunded')),
@@ -177,6 +183,8 @@ create table if not exists public.orders (
   updated_at      timestamptz not null default now(),
   paid_at         timestamptz
 );
+alter table public.orders drop constraint if exists orders_plan_check;
+alter table public.orders add constraint orders_plan_check check (plan in ('bulanan', 'selamanya'));
 create index if not exists orders_user_created_idx on public.orders (user_id, created_at desc);
 
 alter table public.orders enable row level security;
@@ -225,22 +233,32 @@ begin
          updated_at = now()
    where id = o.id;
 
-  v_days := case o.plan when 'tahunan' then 365 else 30 end;
+  v_days := 30;
   select * into v_prof from public.profiles where id = o.user_id for update;
 
   if p_status = 'paid' then
-    -- Perpanjangan ditambahkan setelah masa aktif yang masih berjalan.
-    v_base := case when v_prof.plan <> 'free' and v_prof.plan_until > now() then v_prof.plan_until else now() end;
-    update public.profiles
-       set plan = case when v_prof.plan = 'tahunan' and v_prof.plan_until > now() then 'tahunan' else o.plan end,
-           plan_until = v_base + make_interval(days => v_days)
-     where id = o.user_id;
+    if o.plan = 'selamanya' then
+      update public.profiles set plan = 'selamanya', plan_until = null where id = o.user_id;
+    elsif v_prof.plan <> 'selamanya' then
+      -- Akses 30 hari ditambahkan setelah masa aktif yang masih berjalan.
+      -- (Pemilik paket selamanya tidak berubah apa-apa.)
+      v_base := case when v_prof.plan <> 'free' and v_prof.plan_until > now() then v_prof.plan_until else now() end;
+      update public.profiles
+         set plan = case when v_prof.plan = 'tahunan' and v_prof.plan_until > now() then 'tahunan' else o.plan end,
+             plan_until = v_base + make_interval(days => v_days)
+       where id = o.user_id;
+    end if;
     insert into public.payments (user_id, plan, amount, status) values (o.user_id, o.plan, o.amount, 'paid');
   elsif p_status = 'refunded' and o.status = 'paid' then
-    update public.profiles
-       set plan_until = plan_until - make_interval(days => v_days),
-           plan = case when plan_until - make_interval(days => v_days) > now() then plan else 'free' end
-     where id = o.user_id;
+    if o.plan = 'selamanya' then
+      update public.profiles set plan = 'free', plan_until = null
+       where id = o.user_id and plan = 'selamanya';
+    elsif v_prof.plan <> 'selamanya' then
+      update public.profiles
+         set plan_until = plan_until - make_interval(days => v_days),
+             plan = case when plan_until - make_interval(days => v_days) > now() then plan else 'free' end
+       where id = o.user_id;
+    end if;
     insert into public.payments (user_id, plan, amount, status) values (o.user_id, o.plan, -o.amount, 'refunded');
   end if;
 

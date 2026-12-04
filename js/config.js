@@ -29,6 +29,11 @@
     // Level yang terbuka untuk paket Gratis (juga tanpa akun).
     freeLevels: ['pemula'],
 
+    // Paket lama yang tidak dijual lagi, tetap dikenali untuk akun yang sudah memilikinya.
+    legacyPlans: [
+      { id: 'tahunan', name: 'Tahunan', price: 249000, period: 'per tahun', days: 365, features: [] },
+    ],
+
     plans: [
       {
         id: 'free',
@@ -45,30 +50,31 @@
       },
       {
         id: 'bulanan',
-        name: 'Bulanan',
+        name: '30 Hari',
         price: 29000,
-        period: 'per bulan',
+        period: 'untuk 30 hari',
         days: 30,
-        blurb: 'Buka semua level saat kamu sedang mengejar target belajar.',
+        blurb: 'Untuk mengejar target cepat, misalnya persiapan tes kerja.',
         features: [
           'Semua 23 pelajaran, Pemula sampai Mahir',
           'Latihan VLOOKUP, XLOOKUP, dynamic array, LET',
           'Materi PivotTable dan Power Query',
-          'Bisa berhenti kapan saja',
+          'Sekali bayar, tidak diperpanjang otomatis',
         ],
       },
       {
-        id: 'tahunan',
-        name: 'Tahunan',
-        price: 249000,
-        period: 'per tahun',
-        days: 365,
+        id: 'selamanya',
+        name: 'Akses Penuh',
+        price: 129000,
+        period: 'sekali bayar',
+        // Tanpa "days": paket ini tidak punya tanggal kedaluwarsa.
+        lifetime: true,
         highlight: true,
-        blurb: 'Pilihan paling hemat untuk mahasiswa yang belajar sambil kuliah.',
+        blurb: 'Bayar sekali, belajar sesuai ritmemu tanpa dikejar masa aktif.',
         features: [
-          'Semua yang ada di paket Bulanan',
-          'Akses penuh selama 12 bulan',
-          'Sekali bayar, tanpa tagihan bulanan',
+          'Semua yang ada di paket 30 Hari',
+          'Akses tanpa batas waktu',
+          'Termasuk pelajaran baru yang ditambahkan nanti',
         ],
       },
     ],
