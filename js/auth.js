@@ -1,0 +1,570 @@
+/*
+ * Akun, sesi, paket, dan sinkronisasi progres.
+ *
+ * Dua adapter dengan antarmuka yang sama:
+ *  - SupabaseAdapter: dipakai bila supabaseUrl dan supabaseAnonKey diisi.
+ *    Kata sandi di-hash oleh Supabase Auth (bcrypt), sesi memakai JWT yang
+ *    diperbarui otomatis, dan Row Level Security memastikan tiap pengguna
+ *    hanya bisa membaca/menulis barisnya sendiri.
+ *  - LocalAdapter: "mode pratinjau lokal" saat Supabase belum dikonfigurasi.
+ *    Kata sandi tetap di-hash (PBKDF2-SHA256, 210.000 iterasi, salt acak),
+ *    tetapi semua data ada di localStorage peramban ini. Tidak untuk
+ *    pengguna sungguhan.
+ */
+(function (global) {
+  'use strict';
+
+  const CFG = global.SELARAS_CONFIG || { plans: [], freeLevels: ['pemula'], testPayments: true };
+  const enc = new TextEncoder();
+
+  /* ---------- Utilitas ---------- */
+
+  const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const fromHex = (hex) => new Uint8Array((hex.match(/../g) || []).map((h) => parseInt(h, 16)));
+  const randomHex = (bytes) => toHex(crypto.getRandomValues(new Uint8Array(bytes)));
+  const normEmail = (e) => String(e || '').trim().toLowerCase();
+
+  function validEmail(e) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+  }
+
+  /** Daftar syarat kata sandi yang belum terpenuhi (kosong = lolos). */
+  function passwordIssues(pw) {
+    const issues = [];
+    if (pw.length < 8) issues.push('minimal 8 karakter');
+    if (!/[a-zA-Z]/.test(pw)) issues.push('mengandung huruf');
+    if (!/[0-9]/.test(pw)) issues.push('mengandung angka');
+    return issues;
+  }
+
+  /** Skor 0–4 untuk meteran kekuatan kata sandi. */
+  function passwordScore(pw) {
+    if (!pw) return 0;
+    let s = 0;
+    if (pw.length >= 8) s++;
+    if (pw.length >= 12) s++;
+    if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++;
+    if (/[0-9]/.test(pw) && /[^a-zA-Z0-9]/.test(pw)) s++;
+    if (passwordIssues(pw).length) s = Math.min(s, 1);
+    return s;
+  }
+
+  /** Perbandingan waktu-konstan agar lama proses tidak membocorkan isi hash. */
+  function safeEqual(a, b) {
+    if (a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+  }
+
+  class AuthError extends Error {
+    constructor(message, code) { super(message); this.code = code || 'error'; }
+  }
+
+  function readJSON(key, fallback) {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+  }
+  function writeJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* penyimpanan penuh atau diblokir */ }
+  }
+
+  const planById = (id) => CFG.plans.find((p) => p.id === id) || CFG.plans[0];
+
+  /* ---------- Adapter lokal (pratinjau) ---------- */
+
+  const LocalAdapter = {
+    name: 'local',
+    USERS: 'selaras:akun-lokal',
+    SESSION: 'selaras:sesi-lokal',
+    LOCK: 'selaras:kunci-lokal',
+    ITER: 210000,
+    SESSION_DAYS: 7,
+
+    users() { return readJSON(this.USERS, {}); },
+    saveUsers(u) { writeJSON(this.USERS, u); },
+
+    async derive(password, saltHex, iterations) {
+      const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+      const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: fromHex(saltHex), iterations }, key, 256);
+      return toHex(bits);
+    },
+
+    publicUser(rec) {
+      return rec ? { id: rec.id, email: rec.email, name: rec.name, created: rec.created } : null;
+    },
+    profileOf(rec) {
+      return rec ? { plan: rec.plan || 'free', plan_until: rec.plan_until || null } : null;
+    },
+
+    findById(id) {
+      const users = this.users();
+      return Object.values(users).find((u) => u.id === id) || null;
+    },
+
+    async init() {
+      if (!global.crypto || !crypto.subtle) throw new AuthError('Peramban ini tidak mendukung Web Crypto.', 'unsupported');
+      const s = readJSON(this.SESSION, null);
+      if (!s || !s.uid || !s.exp || s.exp < Date.now()) { localStorage.removeItem(this.SESSION); return null; }
+      const rec = this.findById(s.uid);
+      if (!rec || rec.sessionToken !== s.token) { localStorage.removeItem(this.SESSION); return null; }
+      return { user: this.publicUser(rec), profile: this.profileOf(rec) };
+    },
+
+    startSession(rec) {
+      const token = randomHex(16);
+      const users = this.users();
+      users[rec.email].sessionToken = token;
+      this.saveUsers(users);
+      writeJSON(this.SESSION, { uid: rec.id, token, exp: Date.now() + this.SESSION_DAYS * 864e5 });
+    },
+
+    checkLock() {
+      const lock = readJSON(this.LOCK, { fails: 0, until: 0 });
+      if (lock.until > Date.now()) {
+        const sec = Math.ceil((lock.until - Date.now()) / 1000);
+        throw new AuthError(`Terlalu banyak percobaan. Coba lagi dalam ${sec} detik.`, 'rate_limit');
+      }
+      return lock;
+    },
+    registerFail(lock) {
+      lock.fails = (lock.fails || 0) + 1;
+      if (lock.fails >= 5) { lock.until = Date.now() + 30000; lock.fails = 0; }
+      writeJSON(this.LOCK, lock);
+    },
+
+    async signUp({ name, email, password }) {
+      const users = this.users();
+      if (users[email]) throw new AuthError('Email ini sudah terdaftar. Silakan masuk.', 'exists');
+      const salt = randomHex(16);
+      const hash = await this.derive(password, salt, this.ITER);
+      const rec = { id: 'lokal-' + randomHex(8), email, name, salt, hash, iter: this.ITER, plan: 'free', plan_until: null, created: Date.now() };
+      users[email] = rec;
+      this.saveUsers(users);
+      this.startSession(rec);
+      return { user: this.publicUser(rec), profile: this.profileOf(rec), needsConfirm: false };
+    },
+
+    async signIn({ email, password }) {
+      const lock = this.checkLock();
+      const rec = this.users()[email];
+      // Tetap hitung hash meski email tidak ada, supaya waktunya tidak membedakan.
+      const hash = await this.derive(password, rec ? rec.salt : '00'.repeat(16), rec ? rec.iter : this.ITER);
+      if (!rec || !safeEqual(hash, rec.hash)) {
+        this.registerFail(lock);
+        throw new AuthError('Email atau kata sandi salah.', 'invalid');
+      }
+      localStorage.removeItem(this.LOCK);
+      this.startSession(rec);
+      return { user: this.publicUser(rec), profile: this.profileOf(rec) };
+    },
+
+    async signOut() {
+      const s = readJSON(this.SESSION, null);
+      if (s) {
+        const users = this.users();
+        const rec = Object.values(users).find((u) => u.id === s.uid);
+        if (rec) { delete users[rec.email].sessionToken; this.saveUsers(users); }
+      }
+      localStorage.removeItem(this.SESSION);
+    },
+
+    async resetPassword() {
+      throw new AuthError('Mode pratinjau lokal tidak bisa mengirim email. Fitur ini aktif setelah Supabase dikonfigurasi.', 'local');
+    },
+
+    async setNewPassword() {
+      throw new AuthError('Tautan atur ulang kata sandi hanya tersedia dengan Supabase.', 'local');
+    },
+
+    async changePassword(user, current, next) {
+      const users = this.users();
+      const rec = users[user.email];
+      const hash = await this.derive(current, rec.salt, rec.iter);
+      if (!safeEqual(hash, rec.hash)) throw new AuthError('Kata sandi saat ini salah.', 'invalid');
+      rec.salt = randomHex(16);
+      rec.iter = this.ITER;
+      rec.hash = await this.derive(next, rec.salt, rec.iter);
+      this.saveUsers(users);
+      this.startSession(rec);
+    },
+
+    async updateName(user, name) {
+      const users = this.users();
+      users[user.email].name = name;
+      this.saveUsers(users);
+      return this.publicUser(users[user.email]);
+    },
+
+    async setPlan(user, planId) {
+      const plan = planById(planId);
+      const users = this.users();
+      const rec = users[user.email];
+      rec.plan = plan.id;
+      rec.plan_until = plan.days ? new Date(Date.now() + plan.days * 864e5).toISOString() : null;
+      this.saveUsers(users);
+      return this.profileOf(rec);
+    },
+
+    async loadProgress(user) { return readJSON('selaras:progres:' + user.id, null); },
+    async saveProgress(user, data) { writeJSON('selaras:progres:' + user.id, data); },
+
+    async exportData(user) {
+      const rec = this.users()[user.email] || {};
+      return {
+        exported_at: new Date().toISOString(),
+        profile: { full_name: rec.name, email: rec.email, plan: rec.plan || 'free', plan_until: rec.plan_until || null, created: rec.created },
+        progress: readJSON('selaras:progres:' + user.id, null),
+        xp: readJSON('xlbelajar:xp:u:' + user.id, null),
+      };
+    },
+
+    async deleteAccount(user, password) {
+      const users = this.users();
+      const rec = users[user.email];
+      if (!rec) throw new AuthError('Akun tidak ditemukan.', 'invalid');
+      const hash = await this.derive(password, rec.salt, rec.iter);
+      if (!safeEqual(hash, rec.hash)) throw new AuthError('Kata sandi salah.', 'invalid');
+      delete users[user.email];
+      this.saveUsers(users);
+      localStorage.removeItem('selaras:progres:' + user.id);
+      localStorage.removeItem(this.SESSION);
+    },
+  };
+
+  /* ---------- Adapter Supabase ---------- */
+
+  function loadScript(src, integrity) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.crossOrigin = 'anonymous';
+      // Subresource Integrity: peramban menolak berkas CDN yang isinya berubah.
+      if (integrity) s.integrity = integrity;
+      s.referrerPolicy = 'no-referrer';
+      s.onload = resolve;
+      s.onerror = () => reject(new AuthError('Gagal memuat layanan login. Periksa koneksi internet.', 'network'));
+      document.head.appendChild(s);
+    });
+  }
+
+  function mapSupabaseError(err) {
+    const msg = String((err && err.message) || '');
+    if (/invalid login credentials/i.test(msg)) return new AuthError('Email atau kata sandi salah.', 'invalid');
+    if (/email not confirmed/i.test(msg)) return new AuthError('Email belum dikonfirmasi. Buka tautan yang kami kirim ke email kamu.', 'unconfirmed');
+    if (/already registered|already been registered/i.test(msg)) return new AuthError('Email ini sudah terdaftar. Silakan masuk.', 'exists');
+    if (/rate limit|too many/i.test(msg)) return new AuthError('Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.', 'rate_limit');
+    if (/password/i.test(msg) && /(weak|short|least|characters)/i.test(msg)) return new AuthError('Kata sandi terlalu lemah. Pakai minimal 8 karakter dengan huruf dan angka.', 'weak');
+    if (/same.*password|different from the old/i.test(msg)) return new AuthError('Kata sandi baru harus berbeda dari yang lama.', 'same');
+    if (/failed to fetch|network/i.test(msg)) return new AuthError('Tidak bisa terhubung ke server. Periksa koneksi internet.', 'network');
+    if (/insufficient points/i.test(msg)) return new AuthError('XP kamu belum cukup.', 'points');
+    if (/test payments are disabled/i.test(msg)) return new AuthError('Pembayaran mode uji sedang dimatikan.', 'disabled');
+    return new AuthError('Terjadi kendala. Coba lagi sebentar lagi.', 'unknown');
+  }
+
+  const SupabaseAdapter = {
+    name: 'supabase',
+    client: null,
+
+    base() { return location.origin + location.pathname; },
+
+    async init() {
+      if (!global.supabase) await loadScript(CFG.supabaseScript, CFG.supabaseIntegrity);
+      this.client = global.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
+        auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      });
+      this.client.auth.onAuthStateChange((event, session) => {
+        // Jangan memanggil Supabase langsung di dalam callback ini (bisa macet); tunda sebentar.
+        setTimeout(() => {
+          if (event === 'PASSWORD_RECOVERY') { state.recovery = true; location.hash = '#/sandi-baru'; }
+          if (event === 'SIGNED_OUT') applySession(null, null);
+          else if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && session && (!state.user || state.user.id !== session.user.id)) {
+            this.sessionResult(session).then((r) => applySession(r.user, r.profile)).catch(() => {});
+          }
+        }, 0);
+      });
+      const { data, error } = await this.client.auth.getSession();
+      // Bersihkan ?code= dari alamat setelah ditukar menjadi sesi.
+      if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+      if (error || !data.session) return null;
+      return this.sessionResult(data.session);
+    },
+
+    async sessionResult(session) {
+      const u = session.user;
+      const user = { id: u.id, email: u.email, name: (u.user_metadata && u.user_metadata.full_name) || '', created: u.created_at };
+      const profile = await this.fetchProfile(u.id);
+      if (profile.full_name) user.name = profile.full_name;
+      return { user, profile: { plan: profile.plan || 'free', plan_until: profile.plan_until || null } };
+    },
+
+    async fetchProfile(uid) {
+      const { data, error } = await this.client.from('profiles').select('full_name, plan, plan_until').eq('id', uid).maybeSingle();
+      if (error) throw mapSupabaseError(error);
+      return data || {};
+    },
+
+    async signUp({ name, email, password }) {
+      const { data, error } = await this.client.auth.signUp({
+        email, password, options: { data: { full_name: name }, emailRedirectTo: this.base() },
+      });
+      if (error) throw mapSupabaseError(error);
+      // Supabase mengembalikan user tanpa identitas bila email sudah terdaftar (anti-enumerasi).
+      if (!data.session) return { needsConfirm: true };
+      const r = await this.sessionResult(data.session);
+      return Object.assign(r, { needsConfirm: false });
+    },
+
+    async signIn({ email, password }) {
+      const { data, error } = await this.client.auth.signInWithPassword({ email, password });
+      if (error) throw mapSupabaseError(error);
+      return this.sessionResult(data.session);
+    },
+
+    async signOut() {
+      const { error } = await this.client.auth.signOut();
+      if (error) throw mapSupabaseError(error);
+    },
+
+    async resetPassword(email) {
+      const { error } = await this.client.auth.resetPasswordForEmail(email, { redirectTo: this.base() });
+      if (error) throw mapSupabaseError(error);
+    },
+
+    async setNewPassword(password) {
+      const { error } = await this.client.auth.updateUser({ password });
+      if (error) throw mapSupabaseError(error);
+    },
+
+    async changePassword(user, current, next) {
+      const check = await this.client.auth.signInWithPassword({ email: user.email, password: current });
+      if (check.error) throw new AuthError('Kata sandi saat ini salah.', 'invalid');
+      const { error } = await this.client.auth.updateUser({ password: next });
+      if (error) throw mapSupabaseError(error);
+    },
+
+    async updateName(user, name) {
+      const { error } = await this.client.from('profiles').update({ full_name: name }).eq('id', user.id);
+      if (error) throw mapSupabaseError(error);
+      return Object.assign({}, user, { name });
+    },
+
+    async setPlan(user, planId) {
+      const { error } = await this.client.rpc('activate_test_plan', { p_plan: planId });
+      if (error) throw mapSupabaseError(error);
+      const p = await this.fetchProfile(user.id);
+      return { plan: p.plan || 'free', plan_until: p.plan_until || null };
+    },
+
+    async loadProgress(user) {
+      const { data, error } = await this.client.from('progress').select('data').eq('user_id', user.id).maybeSingle();
+      if (error) throw mapSupabaseError(error);
+      return data ? data.data : null;
+    },
+
+    async saveProgress(user, payload) {
+      const { error } = await this.client.from('progress').upsert({ user_id: user.id, data: payload });
+      if (error) throw mapSupabaseError(error);
+    },
+
+    async exportData(user) {
+      const { data, error } = await this.client.rpc('export_my_data');
+      if (error) throw mapSupabaseError(error);
+      return Object.assign({ email: user.email }, data);
+    },
+
+    async deleteAccount(user, password) {
+      // Minta kata sandi lagi supaya sesi yang tertinggal di perangkat lain tidak bisa menghapus akun.
+      const check = await this.client.auth.signInWithPassword({ email: user.email, password });
+      if (check.error) throw new AuthError('Kata sandi salah.', 'invalid');
+      const { error } = await this.client.rpc('delete_my_account');
+      if (error) throw mapSupabaseError(error);
+      await this.client.auth.signOut({ scope: 'local' }).catch(() => {});
+    },
+  };
+
+  /* ---------- Status & API publik ---------- */
+
+  const configured = !!(CFG.supabaseUrl && CFG.supabaseAnonKey);
+  const adapter = configured ? SupabaseAdapter : LocalAdapter;
+  const state = { ready: false, mode: adapter.name, user: null, profile: null, recovery: false, error: null };
+  const listeners = new Set();
+
+  function emit() {
+    listeners.forEach((fn) => { try { fn(state); } catch (e) { console.error(e); } });
+  }
+
+  function applySession(user, profile) {
+    const changed = (state.user && state.user.id) !== (user && user.id)
+      || JSON.stringify(state.profile) !== JSON.stringify(profile)
+      || (state.user && user && state.user.name !== user.name);
+    state.user = user;
+    state.profile = profile;
+    if (changed && state.ready) emit();
+  }
+
+  const ready = (async () => {
+    try {
+      const r = await adapter.init();
+      if (r) { state.user = r.user; state.profile = r.profile; }
+    } catch (e) {
+      state.error = e.message;
+      console.warn('Selaras: layanan akun tidak siap.', e.message);
+    }
+    state.ready = true;
+    emit();
+    return state;
+  })();
+
+  function requireUser() {
+    if (!state.user) throw new AuthError('Kamu perlu masuk dulu.', 'auth');
+    return state.user;
+  }
+
+  /** Paket aktif dengan memperhitungkan masa berlaku. */
+  function activePlan() {
+    const p = state.profile;
+    if (!state.user || !p || !p.plan || p.plan === 'free') return 'free';
+    if (p.plan_until && new Date(p.plan_until).getTime() < Date.now()) return 'free';
+    return p.plan;
+  }
+
+  let saveTimer = null;
+  let pending = null;
+  function flushProgress() {
+    if (!pending || !state.user) return Promise.resolve();
+    const { user, data } = pending;
+    pending = null;
+    clearTimeout(saveTimer);
+    return adapter.saveProgress(user, data).catch((e) => console.warn('Selaras: gagal menyimpan progres ke akun.', e.message));
+  }
+  global.addEventListener('pagehide', flushProgress);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushProgress(); });
+
+  global.Auth = {
+    AuthError,
+    ready,
+    state,
+    config: CFG,
+    isLocalMode: () => adapter.name === 'local',
+    on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    user: () => state.user,
+    plan: activePlan,
+    planInfo: (id) => planById(id || activePlan()),
+    planUntil: () => (activePlan() === 'free' ? null : state.profile.plan_until),
+    canAccessLevel(levelId) {
+      if (CFG.freeLevels.includes(levelId)) return true;
+      return activePlan() !== 'free';
+    },
+    validEmail,
+    passwordIssues,
+    passwordScore,
+
+    async signUp({ name, email, password }) {
+      email = normEmail(email);
+      name = String(name || '').trim().slice(0, 80);
+      if (!name) throw new AuthError('Isi nama kamu.', 'name');
+      if (!validEmail(email)) throw new AuthError('Format email belum benar.', 'email');
+      const issues = passwordIssues(password);
+      if (issues.length) throw new AuthError('Kata sandi harus ' + issues.join(', ') + '.', 'weak');
+      const r = await adapter.signUp({ name, email, password });
+      if (r.user) applySession(r.user, r.profile);
+      return r;
+    },
+
+    async signIn({ email, password }) {
+      email = normEmail(email);
+      if (!validEmail(email)) throw new AuthError('Format email belum benar.', 'email');
+      if (!password) throw new AuthError('Isi kata sandi.', 'password');
+      const r = await adapter.signIn({ email, password });
+      applySession(r.user, r.profile);
+      return r;
+    },
+
+    async signOut() {
+      await flushProgress();
+      await adapter.signOut();
+      applySession(null, null);
+    },
+
+    async resetPassword(email) {
+      email = normEmail(email);
+      if (!validEmail(email)) throw new AuthError('Format email belum benar.', 'email');
+      await adapter.resetPassword(email);
+    },
+
+    async setNewPassword(password) {
+      const issues = passwordIssues(password);
+      if (issues.length) throw new AuthError('Kata sandi harus ' + issues.join(', ') + '.', 'weak');
+      await adapter.setNewPassword(password);
+      state.recovery = false;
+    },
+
+    async changePassword(current, next) {
+      const user = requireUser();
+      const issues = passwordIssues(next);
+      if (issues.length) throw new AuthError('Kata sandi baru harus ' + issues.join(', ') + '.', 'weak');
+      if (current === next) throw new AuthError('Kata sandi baru harus berbeda dari yang lama.', 'same');
+      await adapter.changePassword(user, current, next);
+    },
+
+    async updateName(name) {
+      const user = requireUser();
+      name = String(name || '').trim().slice(0, 80);
+      if (!name) throw new AuthError('Nama tidak boleh kosong.', 'name');
+      const next = await adapter.updateName(user, name);
+      state.user = next;
+      emit();
+    },
+
+    /** Mode uji: mengaktifkan paket tanpa pembayaran sungguhan. */
+    async activateTestPlan(planId) {
+      const user = requireUser();
+      if (!CFG.testPayments) throw new AuthError('Pembayaran mode uji sedang dimatikan.', 'disabled');
+      const profile = await adapter.setPlan(user, planId);
+      state.profile = profile;
+      emit();
+      return profile;
+    },
+
+    /** Semua data milik pengguna dalam satu objek JSON (untuk diunduh). */
+    async exportData() {
+      const user = requireUser();
+      await flushProgress();
+      return adapter.exportData(user);
+    },
+
+    /** Menghapus akun beserta seluruh datanya. Tidak bisa dibatalkan. */
+    async deleteAccount(password) {
+      const user = requireUser();
+      if (!password) throw new AuthError('Isi kata sandi untuk konfirmasi.', 'password');
+      pending = null;
+      clearTimeout(saveTimer);
+      await adapter.deleteAccount(user, password);
+      try {
+        Object.keys(localStorage)
+          .filter((k) => k.includes(user.id))
+          .forEach((k) => localStorage.removeItem(k));
+      } catch (e) { /* abaikan */ }
+      applySession(null, null);
+      emit();
+    },
+
+    loadProgress() { return state.user ? adapter.loadProgress(state.user) : Promise.resolve(null); },
+    queueProgress(data) {
+      if (!state.user) return;
+      pending = { user: state.user, data: JSON.parse(JSON.stringify(data)) };
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(flushProgress, 900);
+    },
+    flushProgress,
+
+    /** Memanggil fungsi database (RPC). Hanya untuk mode Supabase dan pengguna yang masuk. */
+    async rpc(fn, args) {
+      if (adapter.name !== 'supabase') throw new AuthError('Fitur ini butuh server.', 'local');
+      requireUser();
+      const { data, error } = await adapter.client.rpc(fn, args || {});
+      if (error) throw mapSupabaseError(error);
+      return data;
+    },
+  };
+})(window);

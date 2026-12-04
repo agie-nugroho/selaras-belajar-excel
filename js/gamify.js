@@ -1,0 +1,155 @@
+/*
+ * Level, check-in harian, dan pencapaian Selaras.
+ *
+ * Semua fungsi di sini murni (tanpa DOM) supaya mudah diuji. Datanya berasal dari
+ * progres belajar dan XP, jadi ikut tersinkron ke akun bersama progres.
+ *
+ * Level dihitung dari total XP yang pernah didapat (bukan saldo), sehingga membuka
+ * petunjuk tidak membuat level turun. XP maksimal kurikulum saat ini 1.600
+ * (44 latihan × 20 + 69 soal kuis × 10 + bonus sambutan 30).
+ */
+(function (global) {
+  'use strict';
+
+  const LEVELS = [
+    { n: 1, name: 'Sel Kosong', min: 0 },
+    { n: 2, name: 'Pengetik Data', min: 60 },
+    { n: 3, name: 'Perumus Muda', min: 150 },
+    { n: 4, name: 'Penjinak Referensi', min: 280 },
+    { n: 5, name: 'Analis Fungsi', min: 440 },
+    { n: 6, name: 'Ahli Logika', min: 620 },
+    { n: 7, name: 'Pemburu Lookup', min: 820 },
+    { n: 8, name: 'Arsitek Array', min: 1040 },
+    { n: 9, name: 'Master Spreadsheet', min: 1280 },
+    { n: 10, name: 'Selaras Pro', min: 1500 },
+  ];
+  const MAX_LEVEL = LEVELS[LEVELS.length - 1].n;
+
+  /** Level untuk total XP tertentu, lengkap dengan kemajuan ke level berikutnya. */
+  function levelFor(xp) {
+    const total = Math.max(0, Number(xp) || 0);
+    let cur = LEVELS[0];
+    for (const lv of LEVELS) if (total >= lv.min) cur = lv;
+    const next = LEVELS.find((lv) => lv.n === cur.n + 1) || null;
+    const span = next ? next.min - cur.min : 1;
+    const into = next ? total - cur.min : span;
+    return {
+      n: cur.n, name: cur.name, min: cur.min, xp: total,
+      next, isMax: !next,
+      toNext: next ? next.min - total : 0,
+      pct: next ? Math.max(0, Math.min(100, Math.round((into / span) * 100))) : 100,
+    };
+  }
+
+  /* ---------- Hari belajar ---------- */
+
+  const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const two = (n) => String(n).padStart(2, '0');
+  /** Kunci tanggal menurut zona waktu perangkat, misalnya "2026-12-04". */
+  function dayKey(d) {
+    const x = d ? new Date(d) : new Date();
+    return `${x.getFullYear()}-${two(x.getMonth() + 1)}-${two(x.getDate())}`;
+  }
+  function addDays(key, n) {
+    const [y, m, d] = key.split('-').map(Number);
+    return dayKey(new Date(y, m - 1, d + n));
+  }
+
+  /** Membersihkan daftar hari dari data tersimpan: hanya tanggal valid, maksimal 400 hari terakhir. */
+  function cleanDays(days) {
+    if (!days || typeof days !== 'object' || Array.isArray(days)) return {};
+    const keys = Object.keys(days).filter((k) => DAY_RE.test(k) && days[k]).sort().slice(-400);
+    const out = {};
+    keys.forEach((k) => { out[k] = 1; });
+    return out;
+  }
+
+  /** Statistik beruntun. Hari ini belum belajar tidak memutus streak sampai hari berganti. */
+  function streakInfo(days, today) {
+    const t = today || dayKey();
+    const has = (k) => !!(days && days[k]);
+    let start = has(t) ? t : addDays(t, -1);
+    let current = 0;
+    while (has(start)) { current++; start = addDays(start, -1); }
+    let best = 0;
+    let run = 0;
+    let prev = null;
+    Object.keys(days || {}).sort().forEach((k) => {
+      run = prev && addDays(prev, 1) === k ? run + 1 : 1;
+      best = Math.max(best, run);
+      prev = k;
+    });
+    return { current, best: Math.max(best, current), total: Object.keys(days || {}).length, today: has(t) };
+  }
+
+  /* ---------- Pencapaian ---------- */
+
+  // icon: trophy | flame | spark | star | shield | book
+  const ACHIEVEMENTS = [
+    { id: 'first-lesson', icon: 'spark', title: 'Langkah pertama', desc: 'Selesaikan pelajaran pertamamu.', goal: 1, metric: 'lessons' },
+    { id: 'lulus-pemula', icon: 'shield', title: 'Lulus Pemula', desc: 'Selesaikan semua pelajaran level Pemula.', metric: 'level:pemula' },
+    { id: 'lulus-menengah', icon: 'shield', title: 'Lulus Menengah', desc: 'Selesaikan semua pelajaran level Menengah.', metric: 'level:menengah' },
+    { id: 'lulus-mahir', icon: 'shield', title: 'Lulus Mahir', desc: 'Selesaikan semua pelajaran level Mahir.', metric: 'level:mahir' },
+    { id: 'tamat', icon: 'trophy', title: 'Tamat Selaras', desc: 'Selesaikan seluruh kurikulum.', metric: 'lessons:all' },
+    { id: 'rumus-10', icon: 'spark', title: 'Tangan rumus', desc: 'Jawab 10 latihan dengan benar.', goal: 10, metric: 'exercises' },
+    { id: 'rumus-all', icon: 'star', title: 'Semua rumus jalan', desc: 'Jawab semua latihan dengan benar.', metric: 'exercises:all' },
+    { id: 'mandiri-10', icon: 'book', title: 'Tanpa contekan', desc: '10 latihan benar tanpa membuka kunci jawaban.', goal: 10, metric: 'independent' },
+    { id: 'kuis-5', icon: 'star', title: 'Kuis sempurna', desc: 'Nilai penuh di 5 kuis.', goal: 5, metric: 'perfectQuiz' },
+    { id: 'streak-3', icon: 'flame', title: 'Mulai rutin', desc: 'Belajar 3 hari berturut-turut.', goal: 3, metric: 'streak' },
+    { id: 'streak-7', icon: 'flame', title: 'Seminggu penuh', desc: 'Belajar 7 hari berturut-turut.', goal: 7, metric: 'streak' },
+    { id: 'streak-30', icon: 'flame', title: 'Sebulan konsisten', desc: 'Belajar 30 hari berturut-turut.', goal: 30, metric: 'streak' },
+    { id: 'hari-20', icon: 'book', title: '20 hari belajar', desc: 'Kumpulkan 20 hari belajar, tidak harus berturut-turut.', goal: 20, metric: 'days' },
+    { id: 'level-5', icon: 'star', title: 'Level 5', desc: 'Capai level 5: Analis Fungsi.', goal: 5, metric: 'level' },
+    { id: 'level-max', icon: 'trophy', title: 'Level maksimal', desc: `Capai level ${MAX_LEVEL}: ${LEVELS[LEVELS.length - 1].name}.`, goal: MAX_LEVEL, metric: 'level' },
+  ];
+
+  /**
+   * Menilai semua pencapaian.
+   * ctx: { lessons, isDone(id), solved(id,i), quizAns(id,i), keyOpened(exKey), days, xpTotal, today }
+   */
+  function evaluate(ctx) {
+    const L = ctx.lessons || [];
+    const lessonsDone = L.filter((l) => ctx.isDone(l.id)).length;
+    let exTotal = 0;
+    let exSolved = 0;
+    let independent = 0;
+    let perfectQuiz = 0;
+    L.forEach((l) => {
+      (l.exercises || []).forEach((_, i) => {
+        exTotal++;
+        if (ctx.solved(l.id, i)) {
+          exSolved++;
+          if (!ctx.keyOpened(`ex:${l.id}:${i}`)) independent++;
+        }
+      });
+      if ((l.quiz || []).length && l.quiz.every((q, i) => ctx.quizAns(l.id, i) === q.answer)) perfectQuiz++;
+    });
+    const st = streakInfo(ctx.days, ctx.today);
+    const lv = levelFor(ctx.xpTotal);
+
+    const measure = (a) => {
+      if (a.metric === 'lessons') return [lessonsDone, a.goal];
+      if (a.metric === 'lessons:all') return [lessonsDone, L.length];
+      if (a.metric.startsWith('level:')) {
+        const list = L.filter((l) => l.level === a.metric.slice(6));
+        return [list.filter((l) => ctx.isDone(l.id)).length, list.length];
+      }
+      if (a.metric === 'exercises') return [exSolved, a.goal];
+      if (a.metric === 'exercises:all') return [exSolved, exTotal];
+      if (a.metric === 'independent') return [independent, a.goal];
+      if (a.metric === 'perfectQuiz') return [perfectQuiz, a.goal];
+      if (a.metric === 'streak') return [st.best, a.goal];
+      if (a.metric === 'days') return [st.total, a.goal];
+      if (a.metric === 'level') return [lv.n, a.goal];
+      return [0, 1];
+    };
+
+    return ACHIEVEMENTS.map((a) => {
+      const [cur, goal] = measure(a);
+      const max = Math.max(1, goal);
+      return Object.assign({}, a, { cur: Math.min(cur, max), goal: max, done: cur >= max });
+    });
+  }
+
+  global.Gamify = { LEVELS, MAX_LEVEL, levelFor, dayKey, addDays, cleanDays, streakInfo, ACHIEVEMENTS, evaluate };
+})(typeof window !== 'undefined' ? window : globalThis);

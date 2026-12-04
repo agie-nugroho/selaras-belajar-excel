@@ -1,0 +1,16 @@
+# Pengaturan lokal editor/agen
+.claude/
+.vscode/
+.idea/
+
+# Rahasia — jangan pernah di-commit
+.env
+.env.*
+*.pem
+*.key
+
+# Sistem
+node_modules/
+.DS_Store
+Thumbs.db
+*.log

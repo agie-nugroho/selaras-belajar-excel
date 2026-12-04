@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://gvvotdudovfgcuxkqusp.supabase.co wss://gvvotdudovfgcuxkqusp.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Selaras — Belajar Excel, sel demi sel</title>
+  <meta name="description" content="Selaras: platform belajar Excel berbahasa Indonesia. 23 pelajaran dari pemula sampai mahir, masing-masing dengan modul animasi, materi, latihan rumus interaktif, dan kuis.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0B3D2A">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Selaras — Belajar Excel, sel demi sel">
+  <meta property="og:description" content="23 pelajaran Excel berbahasa Indonesia dengan modul animasi, latihan rumus interaktif, kuis, XP, dan pencapaian.">
+  <meta property="og:locale" content="id_ID">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <script src="js/boot.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://gvvotdudovfgcuxkqusp.supabase.co" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/account.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Langsung ke konten</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#/" aria-label="Selaras, ke beranda">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect class="bm-bg" width="32" height="32" rx="8"/><rect class="bm-cell" x="17" y="7" width="8" height="8" rx="1.5"/><path class="bm-grid" d="M7 16h18M16 7v18"/></svg>
+        <span class="brand-word">Selaras</span>
+      </a>
+      <button class="theme-toggle" type="button" id="theme-toggle" aria-pressed="false" title="Ganti tema terang/gelap">
+        <span class="visually-hidden">Mode gelap</span>
+        <svg class="ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+        <svg class="ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+      </button>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+        <span class="visually-hidden">Buka menu</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Navigasi utama">
+        <a href="#/" data-nav="home">Beranda</a>
+        <a href="#/kurikulum" data-nav="kurikulum">Kurikulum</a>
+        <a href="#/lab" data-nav="lab">Lab</a>
+        <a href="#/referensi" data-nav="referensi">Referensi</a>
+        <a href="#/harga" data-nav="harga">Harga</a>
+        <span class="nav-progress" id="nav-progress" aria-live="polite"></span>
+        <a href="#/peringkat" class="nav-xp" id="nav-xp" data-nav="peringkat" title="Level dan saldo XP kamu. Klik untuk melihat peringkat dan pencapaian."><span class="nav-lv" id="nav-lv">Lv 1</span><span class="xp-gem" aria-hidden="true"></span><span class="nav-xp-n">30</span> XP</a>
+        <div class="nav-account" id="nav-account"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1"></main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="#/" aria-label="Selaras, ke beranda">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect class="bm-bg" width="32" height="32" rx="8"/><rect class="bm-cell" x="17" y="7" width="8" height="8" rx="1.5"/><path class="bm-grid" d="M7 16h18M16 7v18"/></svg>
+          <span class="brand-word">Selaras</span>
+        </a>
+        <p>Belajar Excel, sel demi sel. Materi berbahasa Indonesia dari pemula sampai mahir.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Navigasi footer">
+        <p class="footer-h">Belajar</p>
+        <a href="#/kurikulum">Kurikulum</a>
+        <a href="#/pelajaran/antarmuka">Pelajaran pertama</a>
+      </nav>
+      <nav class="footer-nav" aria-label="Alat bantu">
+        <p class="footer-h">Alat</p>
+        <a href="#/lab">Lab</a>
+        <a href="#/referensi">Referensi</a>
+        <a href="#/harga">Harga</a>
+        <a href="#/peringkat">Peringkat</a>
+      </nav>
+      <nav class="footer-nav" aria-label="Informasi">
+        <p class="footer-h">Info</p>
+        <a href="#/privasi">Kebijakan privasi</a>
+        <a href="#/ketentuan">Ketentuan layanan</a>
+      </nav>
+      <div class="footer-meta">
+        <p>Level Pemula gratis. Masuk untuk menyimpan progres di akunmu.</p>
+        <p class="footer-note">Microsoft Excel adalah merek dagang Microsoft. Selaras tidak berafiliasi dengan Microsoft.</p>
+        <button class="motion-toggle" type="button" id="motion-toggle" aria-pressed="true"><span class="motion-dot" aria-hidden="true"></span><span class="motion-label">Animasi: aktif</span></button>
+      </div>
+    </div>
+  </footer>
+
+  <noscript><p class="noscript">Selaras membutuhkan JavaScript untuk menjalankan modul, latihan, dan spreadsheet interaktif.</p></noscript>
+
+  <script defer src="js/config.js"></script>
+  <script defer src="js/auth.js"></script>
+  <script defer src="js/points.js"></script>
+  <script defer src="js/gamify.js"></script>
+  <script defer src="js/formula.js"></script>
+  <script defer src="js/sheet.js"></script>
+  <script defer src="js/formula-assist.js"></script>
+  <script defer src="js/data/lessons.js"></script>
+  <script defer src="js/data/reference.js"></script>
+  <script defer src="js/data/slides.js"></script>
+  <script defer src="js/widgets.js"></script>
+  <script defer src="js/figures.js"></script>
+  <script defer src="js/slides.js"></script>
+  <script defer src="js/account.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

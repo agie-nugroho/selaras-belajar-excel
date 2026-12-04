@@ -1,0 +1,768 @@
+/*
+ * Halaman akun Selaras: masuk, daftar, lupa/atur ulang kata sandi,
+ * harga, checkout mode uji, dan halaman akun. Dipanggil dari router app.js.
+ */
+(function (global) {
+  'use strict';
+
+  const RETURN_KEY = 'selaras:kembali';
+  const NOTICE_KEY = 'selaras:pesan';
+
+  const ICON = {
+    eye: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10s3-5.6 8.2-5.6S18.2 10 18.2 10s-3 5.6-8.2 5.6S1.8 10 1.8 10z"/><circle cx="10" cy="10" r="2.6"/></svg>',
+    eyeOff: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M8.2 4.6A8.6 8.6 0 0 1 10 4.4c5.2 0 8.2 5.6 8.2 5.6a14 14 0 0 1-2.4 3.1M5.4 6.2A13.6 13.6 0 0 0 1.8 10s3 5.6 8.2 5.6c1.3 0 2.5-.3 3.5-.8M8.2 8.2a2.6 2.6 0 0 0 3.6 3.6"/></svg>',
+    lock: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8.5" rx="2"/><path d="M6.8 9V6.6a3.2 3.2 0 0 1 6.4 0V9"/></svg>',
+    check: '<svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>',
+    shield: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l6 2.3v4.7c0 4-2.6 6.9-6 8.6-3.4-1.7-6-4.6-6-8.6V4.5z"/><path d="M7.4 10l1.9 1.8 3.4-3.6"/></svg>',
+    qris: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M17 17h4v4h-4"/></svg>',
+    bank: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5L12 4l9 5.5M5 10v8M9.6 10v8M14.4 10v8M19 10v8M3 20.5h18"/></svg>',
+    wallet: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M16 13.5h.01"/></svg>',
+  };
+
+  const rupiah = (n) => 'Rp' + new Intl.NumberFormat('id-ID').format(n);
+  const fmtDate = (d) => new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const initial = (name, email) => ((name || email || '?').trim()[0] || '?').toUpperCase();
+
+  function create(ctx) {
+    const { main, esc, store, lessons, levels, gm } = ctx;
+    const Auth = global.Auth;
+    const CFG = Auth.config;
+    const paidPlans = CFG.plans.filter((p) => p.price > 0);
+    const firstOfLevel = (lv) => lessons.find((l) => l.level === lv);
+
+    // Pesan galat di bawah kolom hilang begitu kolomnya diperbaiki.
+    main.addEventListener('input', (e) => {
+      const input = e.target;
+      if (!input.matches || !input.matches('.fld input[aria-invalid]')) return;
+      input.removeAttribute('aria-invalid');
+      const msg = document.getElementById(input.id + '-msg');
+      if (msg) msg.textContent = '';
+    });
+
+    /* ---------- Utilitas formulir ---------- */
+
+    function takeReturn(fallback) {
+      const to = sessionStorage.getItem(RETURN_KEY);
+      sessionStorage.removeItem(RETURN_KEY);
+      return to && to.startsWith('#/') ? to : fallback;
+    }
+    function rememberReturn(hash, notice) {
+      sessionStorage.setItem(RETURN_KEY, hash);
+      if (notice) sessionStorage.setItem(NOTICE_KEY, notice);
+    }
+    function takeNotice() {
+      const n = sessionStorage.getItem(NOTICE_KEY);
+      sessionStorage.removeItem(NOTICE_KEY);
+      return n;
+    }
+
+    function localModeNote() {
+      if (!Auth.isLocalMode()) return '';
+      return `<p class="mode-note"><strong>Mode pratinjau lokal.</strong> Akun hanya tersimpan di peramban ini, belum di server. Hubungkan Supabase (lihat <code>js/config.js</code>) untuk login sungguhan.</p>`;
+    }
+
+    function pwField(id, label, autocomplete, extra) {
+      return `
+        <div class="fld">
+          <div class="fld-row"><label for="${id}">${label}</label>${extra || ''}</div>
+          <div class="pw">
+            <input id="${id}" name="${id}" type="password" autocomplete="${autocomplete}" required spellcheck="false" aria-describedby="${id}-msg">
+            <button type="button" class="pw-toggle" aria-label="Tampilkan kata sandi" aria-pressed="false">${ICON.eye}</button>
+          </div>
+          <p class="fld-msg" id="${id}-msg"></p>
+        </div>`;
+    }
+
+    function textField(id, label, type, autocomplete, value) {
+      return `
+        <div class="fld">
+          <label for="${id}">${label}</label>
+          <input id="${id}" name="${id}" type="${type}" autocomplete="${autocomplete}" ${type === 'email' ? 'inputmode="email" spellcheck="false"' : ''} required value="${esc(value || '')}" aria-describedby="${id}-msg">
+          <p class="fld-msg" id="${id}-msg"></p>
+        </div>`;
+    }
+
+    function strengthMeter(id) {
+      return `
+        <div class="pw-meter" id="${id}-meter" data-score="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <ul class="pw-rules" id="${id}-rules">
+          <li data-rule="len">Minimal 8 karakter</li>
+          <li data-rule="alpha">Ada huruf</li>
+          <li data-rule="num">Ada angka</li>
+        </ul>`;
+    }
+
+    function bindStrength(root, id) {
+      const input = root.querySelector('#' + id);
+      const meter = root.querySelector(`#${id}-meter`);
+      const rules = root.querySelector(`#${id}-rules`);
+      const update = () => {
+        const v = input.value;
+        meter.dataset.score = String(Auth.passwordScore(v));
+        rules.querySelector('[data-rule="len"]').classList.toggle('ok', v.length >= 8);
+        rules.querySelector('[data-rule="alpha"]').classList.toggle('ok', /[a-zA-Z]/.test(v));
+        rules.querySelector('[data-rule="num"]').classList.toggle('ok', /[0-9]/.test(v));
+      };
+      input.addEventListener('input', update);
+      update();
+    }
+
+    function bindToggles(root) {
+      root.querySelectorAll('.pw-toggle').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const input = btn.parentElement.querySelector('input');
+          const show = input.type === 'password';
+          input.type = show ? 'text' : 'password';
+          btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+          btn.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+          btn.innerHTML = show ? ICON.eyeOff : ICON.eye;
+          input.focus();
+        });
+      });
+    }
+
+    function alertBox(form, msg, kind) {
+      const box = form.querySelector('.form-alert');
+      if (!msg) { box.hidden = true; box.textContent = ''; return; }
+      box.className = 'form-alert' + (kind ? ' is-' + kind : '');
+      box.textContent = msg;
+      box.hidden = false;
+    }
+
+    function fieldError(form, id, msg) {
+      const input = form.querySelector('#' + id);
+      const out = form.querySelector(`#${id}-msg`);
+      if (!input || !out) return;
+      out.textContent = msg || '';
+      input.toggleAttribute('aria-invalid', !!msg);
+      if (msg) input.setAttribute('aria-invalid', 'true');
+    }
+
+    function clearErrors(form) {
+      form.querySelectorAll('.fld-msg').forEach((m) => { m.textContent = ''; });
+      form.querySelectorAll('[aria-invalid]').forEach((i) => i.removeAttribute('aria-invalid'));
+      alertBox(form, '');
+    }
+
+    async function busy(btn, fn) {
+      const label = btn.innerHTML;
+      btn.disabled = true;
+      btn.classList.add('is-busy');
+      btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Memproses…</span>';
+      try { return await fn(); } finally {
+        if (btn.isConnected) { btn.disabled = false; btn.classList.remove('is-busy'); btn.innerHTML = label; }
+      }
+    }
+
+    function authShell({ eyebrow, title, sub, body, foot }) {
+      main.innerHTML = `
+        <section class="auth">
+          <div class="container auth-inner">
+            <div class="auth-card">
+              <p class="eyebrow">${eyebrow}</p>
+              <h1 class="auth-title" tabindex="-1">${title}</h1>
+              ${sub ? `<p class="auth-sub">${sub}</p>` : ''}
+              ${localModeNote()}
+              ${body}
+              ${foot ? `<p class="auth-switch">${foot}</p>` : ''}
+            </div>
+            ${authAside()}
+          </div>
+        </section>`;
+    }
+
+    function authAside() {
+      return `
+        <aside class="auth-aside" aria-label="Tentang akun Selaras">
+          <figure class="auth-art" aria-hidden="true">
+            <svg viewBox="0 0 320 210">
+              <rect class="aa-sheet" x="10" y="20" width="230" height="150" rx="10"/>
+              <rect class="aa-bar" x="10" y="20" width="230" height="26" rx="10"/>
+              <text class="aa-fx" x="24" y="38">fx</text><text class="aa-formula" x="44" y="38">=SUMIF(B2:B6,"Lunas",C2:C6)</text>
+              ${[0, 1, 2, 3, 4].map((r) => `<line class="aa-line" x1="10" x2="240" y1="${70 + r * 20}" y2="${70 + r * 20}"/>`).join('')}
+              <line class="aa-line" x1="90" x2="90" y1="46" y2="170"/><line class="aa-line" x1="165" x2="165" y1="46" y2="170"/>
+              <rect class="aa-hl" x="165" y="50" width="75" height="100" rx="2"/>
+              ${['Lunas', 'Belum', 'Lunas', 'Lunas', 'Belum'].map((t, r) => `<text class="aa-t" x="100" y="${64 + r * 20}">${t}</text><text class="aa-n" x="232" y="${64 + r * 20}" text-anchor="end">${[120, 85, 240, 60, 95][r]}</text>`).join('')}
+              <rect class="aa-card" x="186" y="122" width="124" height="70" rx="12"/>
+              <text class="aa-card-k" x="202" y="146">Progres kamu</text>
+              <text class="aa-card-v" x="202" y="174">12/23</text>
+              <circle class="aa-ring-bg" cx="282" cy="160" r="15"/><circle class="aa-ring" cx="282" cy="160" r="15" pathLength="100" stroke-dasharray="52 100"/>
+            </svg>
+          </figure>
+          <ul class="auth-points">
+            <li>${ICON.check}<span>Progres latihan dan kuis tersimpan di akunmu, bukan hanya di satu peramban.</span></li>
+            <li>${ICON.check}<span>Level Pemula gratis. Menengah dan Mahir terbuka dengan paket Bulanan atau Tahunan.</span></li>
+            <li>${ICON.shield}<span>Kata sandi disimpan sebagai hash, tidak pernah sebagai teks biasa.</span></li>
+          </ul>
+        </aside>`;
+    }
+
+    /* ---------- Masuk ---------- */
+
+    function signIn() {
+      if (Auth.user()) { location.replace(takeReturn('#/akun')); return 'Masuk'; }
+      const notice = takeNotice();
+      authShell({
+        eyebrow: 'Masuk',
+        title: 'Lanjutkan belajar',
+        sub: 'Masuk untuk membuka progres dan paket kamu.',
+        body: `
+          <form class="auth-form" novalidate>
+            <div class="form-alert${notice ? ' is-info' : ''}" role="alert" ${notice ? '' : 'hidden'}>${notice ? esc(notice) : ''}</div>
+            ${textField('f-email', 'Email', 'email', 'email')}
+            ${pwField('f-pw', 'Kata sandi', 'current-password', '<a class="fld-link" href="#/lupa-sandi">Lupa kata sandi?</a>')}
+            <button class="btn btn-primary btn-lg auth-submit" type="submit">Masuk</button>
+          </form>`,
+        foot: 'Belum punya akun? <a href="#/daftar">Daftar gratis</a>',
+      });
+      const form = main.querySelector('form');
+      bindToggles(form);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearErrors(form);
+        const email = form.querySelector('#f-email').value;
+        const password = form.querySelector('#f-pw').value;
+        if (!Auth.validEmail(email.trim().toLowerCase())) { fieldError(form, 'f-email', 'Format email belum benar, contoh: nama@gmail.com'); form.querySelector('#f-email').focus(); return; }
+        if (!password) { fieldError(form, 'f-pw', 'Isi kata sandi.'); form.querySelector('#f-pw').focus(); return; }
+        try {
+          await busy(form.querySelector('.auth-submit'), () => Auth.signIn({ email, password }));
+          location.hash = takeReturn('#/kurikulum');
+        } catch (err) {
+          alertBox(form, err.message, 'error');
+          form.querySelector('#f-pw').select();
+        }
+      });
+      return 'Masuk';
+    }
+
+    /* ---------- Daftar ---------- */
+
+    function signUp() {
+      if (Auth.user()) { location.replace(takeReturn('#/akun')); return 'Daftar'; }
+      const notice = takeNotice();
+      authShell({
+        eyebrow: 'Daftar gratis',
+        title: 'Buat akun Selaras',
+        sub: 'Gratis untuk level Pemula. Tidak perlu kartu kredit.',
+        body: `
+          <form class="auth-form" novalidate>
+            <div class="form-alert${notice ? ' is-info' : ''}" role="alert" ${notice ? '' : 'hidden'}>${notice ? esc(notice) : ''}</div>
+            ${textField('f-name', 'Nama', 'text', 'name')}
+            ${textField('f-email', 'Email', 'email', 'email')}
+            ${pwField('f-pw', 'Kata sandi', 'new-password')}
+            ${strengthMeter('f-pw')}
+            <button class="btn btn-primary btn-lg auth-submit" type="submit">Buat akun</button>
+          </form>`,
+        foot: 'Sudah punya akun? <a href="#/masuk">Masuk</a>',
+      });
+      const form = main.querySelector('form');
+      bindToggles(form);
+      bindStrength(form, 'f-pw');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearErrors(form);
+        const name = form.querySelector('#f-name').value.trim();
+        const email = form.querySelector('#f-email').value;
+        const password = form.querySelector('#f-pw').value;
+        let first = null;
+        if (!name) { fieldError(form, 'f-name', 'Isi nama kamu.'); first = first || 'f-name'; }
+        if (!Auth.validEmail(email.trim().toLowerCase())) { fieldError(form, 'f-email', 'Format email belum benar, contoh: nama@gmail.com'); first = first || 'f-email'; }
+        const issues = Auth.passwordIssues(password);
+        if (issues.length) { fieldError(form, 'f-pw', 'Kata sandi harus ' + issues.join(', ') + '.'); first = first || 'f-pw'; }
+        if (first) { form.querySelector('#' + first).focus(); return; }
+        try {
+          const r = await busy(form.querySelector('.auth-submit'), () => Auth.signUp({ name, email, password }));
+          if (r.needsConfirm) {
+            authShell({
+              eyebrow: 'Cek email',
+              title: 'Satu langkah lagi',
+              sub: `Kami mengirim tautan konfirmasi ke <strong>${esc(email.trim().toLowerCase())}</strong>. Buka tautan itu, lalu kembali ke sini untuk masuk.`,
+              body: '<p class="auth-hint">Tidak ada di kotak masuk? Cek folder Spam atau Promosi. Tautan berlaku sekitar 24 jam.</p><a class="btn btn-ghost btn-lg auth-submit" href="#/masuk">Ke halaman masuk</a>',
+            });
+            return;
+          }
+          location.hash = takeReturn('#/kurikulum');
+        } catch (err) {
+          alertBox(form, err.message, 'error');
+        }
+      });
+      return 'Daftar';
+    }
+
+    /* ---------- Lupa & atur ulang kata sandi ---------- */
+
+    function forgot() {
+      authShell({
+        eyebrow: 'Lupa kata sandi',
+        title: 'Atur ulang kata sandi',
+        sub: 'Masukkan email akunmu. Kami kirim tautan untuk membuat kata sandi baru.',
+        body: `
+          <form class="auth-form" novalidate>
+            <div class="form-alert" role="alert" hidden></div>
+            ${textField('f-email', 'Email', 'email', 'email')}
+            <button class="btn btn-primary btn-lg auth-submit" type="submit">Kirim tautan</button>
+          </form>`,
+        foot: 'Ingat kata sandinya? <a href="#/masuk">Kembali masuk</a>',
+      });
+      const form = main.querySelector('form');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearErrors(form);
+        const email = form.querySelector('#f-email').value;
+        if (!Auth.validEmail(email.trim().toLowerCase())) { fieldError(form, 'f-email', 'Format email belum benar.'); return; }
+        try {
+          await busy(form.querySelector('.auth-submit'), () => Auth.resetPassword(email));
+          // Pesan sama untuk email terdaftar maupun tidak, supaya tidak membocorkan siapa yang punya akun.
+          alertBox(form, 'Bila email itu terdaftar, tautan atur ulang sudah dikirim. Cek kotak masuk dan folder Spam.', 'success');
+        } catch (err) {
+          alertBox(form, err.message, 'error');
+        }
+      });
+      return 'Lupa kata sandi';
+    }
+
+    function newPassword() {
+      if (!Auth.state.recovery) {
+        authShell({
+          eyebrow: 'Atur ulang kata sandi',
+          title: 'Tautan tidak berlaku',
+          sub: 'Halaman ini hanya bisa dibuka dari tautan di email atur ulang. Tautannya mungkin sudah kedaluwarsa atau sudah dipakai.',
+          body: '<a class="btn btn-primary btn-lg auth-submit" href="#/lupa-sandi">Minta tautan baru</a>',
+        });
+        return 'Atur ulang kata sandi';
+      }
+      authShell({
+        eyebrow: 'Atur ulang kata sandi',
+        title: 'Buat kata sandi baru',
+        sub: 'Setelah disimpan, kamu langsung masuk dengan kata sandi ini.',
+        body: `
+          <form class="auth-form" novalidate>
+            <div class="form-alert" role="alert" hidden></div>
+            ${pwField('f-pw', 'Kata sandi baru', 'new-password')}
+            ${strengthMeter('f-pw')}
+            <button class="btn btn-primary btn-lg auth-submit" type="submit">Simpan kata sandi</button>
+          </form>`,
+      });
+      const form = main.querySelector('form');
+      bindToggles(form);
+      bindStrength(form, 'f-pw');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearErrors(form);
+        const pw = form.querySelector('#f-pw').value;
+        const issues = Auth.passwordIssues(pw);
+        if (issues.length) { fieldError(form, 'f-pw', 'Kata sandi harus ' + issues.join(', ') + '.'); return; }
+        try {
+          await busy(form.querySelector('.auth-submit'), () => Auth.setNewPassword(pw));
+          sessionStorage.setItem(NOTICE_KEY, 'Kata sandi baru tersimpan.');
+          location.hash = '#/akun';
+        } catch (err) { alertBox(form, err.message, 'error'); }
+      });
+      return 'Kata sandi baru';
+    }
+
+    /* ---------- Harga ---------- */
+
+    function planCTA(plan) {
+      const current = Auth.plan();
+      const user = Auth.user();
+      if (plan.price === 0) {
+        if (!user) return '<a class="btn btn-ghost btn-lg plan-cta" href="#/daftar">Daftar gratis</a>';
+        if (current === 'free') return '<span class="plan-current">Paket kamu saat ini</span>';
+        return '<span class="plan-current is-muted">Sudah termasuk di paketmu</span>';
+      }
+      if (current === plan.id) return `<span class="plan-current">Aktif hingga ${fmtDate(Auth.planUntil())}</span>`;
+      const cls = plan.highlight ? 'btn-lime' : 'btn-primary';
+      return `<a class="btn ${cls} btn-lg plan-cta" href="#/langganan/${plan.id}">Pilih ${esc(plan.name)}</a>`;
+    }
+
+    function savingsNote(plan) {
+      const monthly = CFG.plans.find((p) => p.id === 'bulanan');
+      if (plan.id !== 'tahunan' || !monthly) return '';
+      const full = monthly.price * 12;
+      const pct = Math.round((1 - plan.price / full) * 100);
+      const perMonth = Math.round(plan.price / 12 / 100) * 100;
+      return `<p class="plan-save">Sekitar ${rupiah(perMonth)} per bulan, hemat ${pct}% dibanding bulanan.</p>`;
+    }
+
+    function pricing() {
+      const testNote = CFG.testPayments
+        ? `<p class="test-banner">${ICON.lock}<span><strong>Pembayaran masih mode uji.</strong> Checkout bisa dicoba dari awal sampai akhir, tetapi tidak ada uang yang ditarik.</span></p>`
+        : '';
+      const rows = [
+        ['Level Pemula', '7 pelajaran: antarmuka, input data, rumus, referensi sel, fungsi dasar, format, urut & filter', true, true],
+        ['Level Menengah', '8 pelajaran: IF, SUMIFS/COUNTIFS, teks, tanggal, VLOOKUP, Excel Table, format bersyarat, grafik', false, true],
+        ['Level Mahir', '8 pelajaran: INDEX-MATCH, XLOOKUP, dynamic array, SUMPRODUCT, IFERROR, LET, PivotTable, Power Query', false, true],
+        ['Lab spreadsheet', 'Lembar kerja bebas untuk mencoba rumus apa pun', true, true],
+        ['Referensi fungsi', 'Kamus fungsi dan pintasan keyboard', true, true],
+      ];
+      main.innerHTML = `
+        <section class="pricing">
+          <div class="container">
+            <header class="pricing-head">
+              <p class="eyebrow">Harga</p>
+              <h1 class="display" tabindex="-1">Mulai gratis. <em>Buka semua level</em> saat kamu siap.</h1>
+              <p class="lede">Harga dibuat untuk pelajar dan mahasiswa. Level Pemula selalu gratis, jadi kamu bisa mencoba cara belajarnya dulu.</p>
+            </header>
+            ${testNote}
+            <div class="plans">
+              ${CFG.plans.map((p) => `
+                <article class="plan${p.highlight ? ' is-featured' : ''}${Auth.plan() === p.id && Auth.user() ? ' is-current' : ''}">
+                  ${p.highlight ? '<p class="plan-flag">Paling hemat</p>' : ''}
+                  <h2 class="plan-name">${esc(p.name)}</h2>
+                  <p class="plan-price"><strong>${p.price ? rupiah(p.price) : 'Rp0'}</strong><span>${esc(p.period)}</span></p>
+                  ${savingsNote(p)}
+                  <p class="plan-blurb">${esc(p.blurb)}</p>
+                  ${planCTA(p)}
+                  <ul class="plan-feats">${p.features.map((f) => `<li>${ICON.check}<span>${esc(f)}</span></li>`).join('')}</ul>
+                </article>`).join('')}
+            </div>
+
+            <section class="compare" aria-labelledby="cmp-h">
+              <h2 id="cmp-h" class="compare-title">Apa saja yang terbuka</h2>
+              <div class="compare-table" role="table" aria-label="Perbandingan paket">
+                <div class="ct-row ct-head" role="row"><span role="columnheader">Materi</span><span role="columnheader">Gratis</span><span role="columnheader">Bulanan / Tahunan</span></div>
+                ${rows.map(([name, desc, free, paid]) => `
+                  <div class="ct-row" role="row">
+                    <span role="cell"><strong>${name}</strong><small>${desc}</small></span>
+                    <span role="cell" class="${free ? 'yes' : 'no'}">${free ? ICON.check + '<span class="visually-hidden">Termasuk</span>' : '<span aria-hidden="true">—</span><span class="visually-hidden">Tidak termasuk</span>'}</span>
+                    <span role="cell" class="${paid ? 'yes' : 'no'}">${ICON.check}<span class="visually-hidden">Termasuk</span></span>
+                  </div>`).join('')}
+              </div>
+            </section>
+
+            <section class="faq" aria-labelledby="faq-h">
+              <h2 id="faq-h" class="compare-title">Pertanyaan yang sering muncul</h2>
+              <details><summary>Perlu akun untuk belajar yang gratis?</summary><p>Tidak wajib. Tanpa akun, progres tersimpan di peramban yang kamu pakai. Dengan akun, progres ikut tersimpan di akunmu sehingga aman bila kamu ganti perangkat.</p></details>
+              <details><summary>Apa yang terjadi saat masa paket habis?</summary><p>Akunmu kembali ke paket Gratis. Progres tidak hilang. Pelajaran Menengah dan Mahir terkunci lagi sampai kamu memperpanjang.</p></details>
+              <details><summary>Bisa bayar pakai apa?</summary><p>Rencananya QRIS, transfer bank (virtual account), dan e-wallet. Saat ini pembayaran masih mode uji, jadi belum ada tagihan sungguhan.</p></details>
+            </section>
+          </div>
+        </section>`;
+      return 'Harga';
+    }
+
+    /* ---------- Checkout (mode uji) ---------- */
+
+    function checkout(planId) {
+      const plan = paidPlans.find((p) => p.id === planId);
+      if (!plan) return null;
+      if (!Auth.user()) {
+        rememberReturn('#/langganan/' + plan.id, `Masuk atau daftar dulu untuk berlangganan paket ${plan.name}.`);
+        location.replace('#/masuk');
+        return 'Berlangganan';
+      }
+      if (Auth.plan() === plan.id) { checkoutDone(plan, false); return 'Pembayaran'; }
+      const user = Auth.user();
+      const start = new Date();
+      const end = new Date(Date.now() + plan.days * 864e5);
+      const methods = [
+        { id: 'qris', name: 'QRIS', desc: 'Scan dari aplikasi bank atau e-wallet apa pun', icon: ICON.qris },
+        { id: 'va', name: 'Transfer bank', desc: 'Virtual account BCA, BNI, BRI, Mandiri', icon: ICON.bank },
+        { id: 'ewallet', name: 'E-wallet', desc: 'GoPay, OVO, DANA, ShopeePay', icon: ICON.wallet },
+      ];
+      main.innerHTML = `
+        <section class="checkout">
+          <div class="container">
+            <nav class="crumbs" aria-label="Jejak halaman"><a href="#/harga">Harga</a><span aria-hidden="true">/</span><span aria-current="page">Pembayaran</span></nav>
+            <h1 class="checkout-title" tabindex="-1">Berlangganan ${esc(plan.name)}</h1>
+            <div class="checkout-grid">
+              <form class="checkout-main" novalidate>
+                <div class="form-alert" role="alert" hidden></div>
+                <section class="co-step">
+                  <h2 class="co-h"><span class="co-n">1</span>Akun</h2>
+                  <p class="co-account"><span class="avatar">${esc(initial(user.name, user.email))}</span><span><strong>${esc(user.name || 'Tanpa nama')}</strong><small>${esc(user.email)}</small></span></p>
+                </section>
+                <section class="co-step">
+                  <h2 class="co-h"><span class="co-n">2</span>Metode pembayaran</h2>
+                  <fieldset class="co-methods">
+                    <legend class="visually-hidden">Pilih metode pembayaran</legend>
+                    ${methods.map((m, i) => `
+                      <label class="co-method">
+                        <input type="radio" name="method" value="${m.id}" ${i === 0 ? 'checked' : ''}>
+                        <span class="co-ico">${m.icon}</span>
+                        <span class="co-mt"><strong>${m.name}</strong><small>${m.desc}</small></span>
+                      </label>`).join('')}
+                  </fieldset>
+                  ${CFG.testPayments ? `<p class="test-banner is-compact">${ICON.lock}<span><strong>Mode uji.</strong> Tombol di bawah langsung mengaktifkan paket tanpa menarik uang. Tidak ada data kartu atau rekening yang diminta.</span></p>` : ''}
+                </section>
+                <button class="btn btn-primary btn-lg co-pay" type="submit">Bayar ${rupiah(plan.price)}${CFG.testPayments ? ' (uji)' : ''}</button>
+              </form>
+              <aside class="co-summary" aria-label="Ringkasan pesanan">
+                <p class="co-sum-k">Ringkasan</p>
+                <p class="co-sum-plan">Selaras ${esc(plan.name)}</p>
+                <dl class="co-dl">
+                  <div><dt>Mulai</dt><dd>${fmtDate(start)}</dd></div>
+                  <div><dt>Berlaku sampai</dt><dd>${fmtDate(end)}</dd></div>
+                  <div><dt>Akses</dt><dd>23 pelajaran, semua level</dd></div>
+                </dl>
+                <p class="co-total"><span>Total</span><strong>${rupiah(plan.price)}</strong></p>
+                ${savingsNote(plan)}
+              </aside>
+            </div>
+          </div>
+        </section>`;
+      const form = main.querySelector('form');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        alertBox(form, '');
+        try {
+          await busy(form.querySelector('.co-pay'), async () => {
+            await new Promise((r) => setTimeout(r, 700));
+            await Auth.activateTestPlan(plan.id);
+          });
+          checkoutDone(plan, true);
+        } catch (err) {
+          alertBox(form, err.message, 'error');
+        }
+      });
+      return 'Pembayaran';
+    }
+
+    function checkoutDone(plan, justPaid) {
+      const lv = firstOfLevel('menengah');
+      main.innerHTML = `
+        <section class="checkout">
+          <div class="container">
+            <div class="co-done">
+              <span class="co-done-ico" aria-hidden="true">${ICON.check}</span>
+              <p class="eyebrow">${justPaid ? 'Pembayaran uji berhasil' : 'Paket sudah aktif'}</p>
+              <h1 class="checkout-title" tabindex="-1">Paket ${esc(plan.name)} aktif</h1>
+              <p>Semua level terbuka sampai <strong>${fmtDate(Auth.planUntil())}</strong>. Selamat belajar.</p>
+              <div class="co-done-actions">
+                ${lv ? `<a class="btn btn-primary btn-lg" href="#/pelajaran/${lv.id}">Mulai level Menengah</a>` : ''}
+                <a class="btn btn-ghost btn-lg" href="#/akun">Lihat akun</a>
+              </div>
+            </div>
+          </div>
+        </section>`;
+      if (justPaid) main.querySelector('h1').focus();
+    }
+
+    /* ---------- Akun ---------- */
+
+    function account() {
+      const user = Auth.user();
+      if (!user) {
+        rememberReturn('#/akun');
+        location.replace('#/masuk');
+        return 'Akun';
+      }
+      const notice = takeNotice();
+      const planId = Auth.plan();
+      const plan = Auth.planInfo(planId);
+      const until = Auth.planUntil();
+      const done = store.doneCount();
+      const pct = Math.round((done / lessons.length) * 100);
+      const levelRows = levels.map((lv) => {
+        const list = lessons.filter((l) => l.level === lv.id);
+        const d = list.filter((l) => store.isDone(l.id)).length;
+        const open = Auth.canAccessLevel(lv.id);
+        return `<li><span class="lv-n">${esc(lv.name)}${open ? '' : ` <span class="lock-chip">${ICON.lock}Terkunci</span>`}</span><span class="lv-bar"><i style="width:${Math.round((d / list.length) * 100)}%"></i></span><span class="lv-c">${d}/${list.length}</span></li>`;
+      }).join('');
+
+      main.innerHTML = `
+        <section class="account">
+          <div class="container">
+            <header class="acct-head">
+              <span class="avatar avatar-lg" aria-hidden="true">${esc(initial(user.name, user.email))}</span>
+              <div class="acct-id">
+                <p class="eyebrow">Akun</p>
+                <h1 class="acct-name" tabindex="-1">${esc(user.name || 'Tanpa nama')}</h1>
+                <p class="acct-email">${esc(user.email)}</p>
+              </div>
+              <span class="plan-chip${planId !== 'free' ? ' is-pro' : ''}">${esc(plan.name)}</span>
+            </header>
+            ${notice ? `<p class="form-alert is-success" role="status">${esc(notice)}</p>` : ''}
+            ${Auth.isLocalMode() ? localModeNote() : ''}
+            ${gm ? `<div class="gm-top gm-top--acct">${gm.levelCard()}${gm.streakCard(false)}</div>
+            <p class="acct-gm-link"><a href="#/peringkat">Lihat peringkat, tangga level, dan ${gm.achievementCount()} pencapaian →</a></p>` : ''}
+            <div class="acct-grid">
+              <section class="acct-card acct-plan" aria-labelledby="ac-plan">
+                <h2 id="ac-plan" class="acct-h">Paket</h2>
+                ${planId === 'free'
+                  ? `<p class="acct-big">Gratis</p><p class="acct-muted">Level Pemula terbuka. Menengah dan Mahir butuh paket Bulanan atau Tahunan.</p><a class="btn btn-primary" href="#/harga">Lihat paket</a>`
+                  : `<p class="acct-big">${esc(plan.name)}</p><p class="acct-muted">Aktif sampai <strong>${fmtDate(until)}</strong>. Semua level terbuka.</p>
+                     <div class="acct-actions">${planId === 'bulanan' ? '<a class="btn btn-primary btn-sm" href="#/langganan/tahunan">Pindah ke Tahunan</a>' : ''}
+                     ${CFG.testPayments ? '<button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button>' : ''}</div>`}
+              </section>
+              <section class="acct-card" aria-labelledby="ac-prog">
+                <h2 id="ac-prog" class="acct-h">Progres</h2>
+                <p class="acct-big">${done}<span>/${lessons.length} pelajaran</span></p>
+                <div class="acct-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progres keseluruhan"><i style="width:${pct}%"></i></div>
+                <ul class="acct-levels">${levelRows}</ul>
+                <a class="btn btn-ghost btn-sm" href="#/kurikulum">Buka kurikulum</a>
+              </section>
+              <section class="acct-card" aria-labelledby="ac-prof">
+                <h2 id="ac-prof" class="acct-h">Profil</h2>
+                <form class="acct-form" data-form="name" novalidate>
+                  <div class="form-alert" role="alert" hidden></div>
+                  ${textField('a-name', 'Nama', 'text', 'name', user.name)}
+                  <div class="fld"><label for="a-email">Email</label><input id="a-email" type="email" value="${esc(user.email)}" readonly aria-readonly="true"></div>
+                  <button class="btn btn-ghost btn-sm" type="submit">Simpan nama</button>
+                </form>
+              </section>
+              <section class="acct-card" aria-labelledby="ac-sec">
+                <h2 id="ac-sec" class="acct-h">Keamanan</h2>
+                <form class="acct-form" data-form="pw" novalidate>
+                  <div class="form-alert" role="alert" hidden></div>
+                  <input type="email" autocomplete="username" value="${esc(user.email)}" hidden>
+                  ${pwField('a-cur', 'Kata sandi saat ini', 'current-password')}
+                  ${pwField('a-new', 'Kata sandi baru', 'new-password')}
+                  ${strengthMeter('a-new')}
+                  <button class="btn btn-ghost btn-sm" type="submit">Ganti kata sandi</button>
+                </form>
+                <div class="acct-out">
+                  <p class="acct-muted">Keluar dari akun di perangkat ini. Progres tetap tersimpan di akun.</p>
+                  <button class="btn btn-quiet btn-sm" type="button" data-act="signout">Keluar</button>
+                </div>
+              </section>
+              <section class="acct-card acct-data" aria-labelledby="ac-data">
+                <h2 id="ac-data" class="acct-h">Data & privasi</h2>
+                <p class="acct-muted">Unduh salinan semua data akunmu (profil, progres, XP, hari belajar, dan riwayat paket) dalam format JSON. Baca juga <a href="#/privasi">kebijakan privasi</a>.</p>
+                <div class="form-alert" role="status" data-export-alert hidden></div>
+                <button class="btn btn-ghost btn-sm" type="button" data-act="export">Unduh data saya</button>
+                <details class="acct-danger">
+                  <summary>Hapus akun</summary>
+                  <form class="acct-form" data-form="delete" novalidate>
+                    <p class="acct-muted">Akun, progres, XP, pencapaian, dan riwayat paket akan <strong>dihapus permanen</strong> dan tidak bisa dipulihkan. Unduh datamu dulu bila masih diperlukan.</p>
+                    <div class="form-alert" role="alert" hidden></div>
+                    <input type="email" autocomplete="username" value="${esc(user.email)}" hidden>
+                    ${pwField('a-del', 'Kata sandi untuk konfirmasi', 'current-password')}
+                    <label class="chk"><input type="checkbox" id="a-del-ok"> Saya paham akun ini akan dihapus permanen.</label>
+                    <button class="btn btn-danger btn-sm" type="submit">Hapus akun permanen</button>
+                  </form>
+                </details>
+              </section>
+            </div>
+          </div>
+        </section>`;
+
+      const root = main.querySelector('.account');
+      bindToggles(root);
+      bindStrength(root, 'a-new');
+
+      const nameForm = root.querySelector('[data-form="name"]');
+      nameForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearErrors(nameForm);
+        const name = nameForm.querySelector('#a-name').value.trim();
+        if (!name) { fieldError(nameForm, 'a-name', 'Nama tidak boleh kosong.'); return; }
+        // Pesan disimpan dulu karena halaman dirender ulang begitu nama berubah.
+        sessionStorage.setItem(NOTICE_KEY, 'Nama tersimpan.');
+        try {
+          await busy(nameForm.querySelector('button[type=submit]'), () => Auth.updateName(name));
+        } catch (err) { sessionStorage.removeItem(NOTICE_KEY); alertBox(nameForm, err.message, 'error'); }
+      });
+
+      const pwForm = root.querySelector('[data-form="pw"]');
+      pwForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearErrors(pwForm);
+        const cur = pwForm.querySelector('#a-cur').value;
+        const next = pwForm.querySelector('#a-new').value;
+        if (!cur) { fieldError(pwForm, 'a-cur', 'Isi kata sandi saat ini.'); return; }
+        const issues = Auth.passwordIssues(next);
+        if (issues.length) { fieldError(pwForm, 'a-new', 'Kata sandi baru harus ' + issues.join(', ') + '.'); return; }
+        try {
+          await busy(pwForm.querySelector('button[type=submit]'), () => Auth.changePassword(cur, next));
+          pwForm.reset();
+          bindStrength(pwForm, 'a-new');
+          alertBox(pwForm, 'Kata sandi berhasil diganti.', 'success');
+        } catch (err) { alertBox(pwForm, err.message, 'error'); }
+      });
+
+      const delForm = root.querySelector('[data-form="delete"]');
+      delForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearErrors(delForm);
+        const pw = delForm.querySelector('#a-del').value;
+        if (!pw) { fieldError(delForm, 'a-del', 'Isi kata sandi untuk konfirmasi.'); return; }
+        if (!delForm.querySelector('#a-del-ok').checked) { alertBox(delForm, 'Centang dulu pernyataan bahwa kamu paham akun akan dihapus permanen.', 'error'); return; }
+        if (!global.confirm('Hapus akun ini beserta semua datanya? Tindakan ini tidak bisa dibatalkan.')) return;
+        try {
+          await busy(delForm.querySelector('button[type=submit]'), () => Auth.deleteAccount(pw));
+          sessionStorage.setItem(NOTICE_KEY, 'Akun dan semua datanya sudah dihapus.');
+          location.hash = '#/';
+        } catch (err) { alertBox(delForm, err.message, 'error'); }
+      });
+
+      root.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-act]');
+        if (!btn) return;
+        if (btn.dataset.act === 'export') {
+          const box = root.querySelector('[data-export-alert]');
+          try {
+            const data = await busy(btn, () => Auth.exportData());
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `selaras-data-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            box.hidden = false; box.className = 'form-alert is-success'; box.textContent = 'Data berhasil diunduh.';
+          } catch (err) {
+            box.hidden = false; box.className = 'form-alert is-error'; box.textContent = err.message || 'Data belum bisa diunduh.';
+          }
+          return;
+        }
+        if (btn.dataset.act === 'signout') {
+          await busy(btn, () => Auth.signOut());
+          location.hash = '#/';
+        } else if (btn.dataset.act === 'downgrade') {
+          if (!global.confirm('Kembalikan akun ke paket Gratis? Level Menengah dan Mahir akan terkunci lagi.')) return;
+          await busy(btn, () => Auth.activateTestPlan('free'));
+        }
+      });
+      return 'Akun';
+    }
+
+    /* ---------- Pelajaran terkunci ---------- */
+
+    function lockedLesson(lesson, level) {
+      const loggedIn = !!Auth.user();
+      if (!loggedIn) rememberReturn('#/pelajaran/' + lesson.id);
+      main.innerHTML = `
+        <section class="locked">
+          <div class="container locked-inner">
+            <nav class="crumbs" aria-label="Jejak halaman"><a href="#/kurikulum">Kurikulum</a><span aria-hidden="true">/</span><span>${esc(level.name)}</span></nav>
+            <div class="locked-card">
+              <span class="locked-ico" aria-hidden="true">${ICON.lock}</span>
+              <p class="eyebrow">Level ${esc(level.name)} · Pelajaran berbayar</p>
+              <h1 class="locked-title" tabindex="-1">${esc(lesson.title)}</h1>
+              <p class="locked-sub">${esc(lesson.summary || '')}</p>
+              ${lesson.goals && lesson.goals.length ? `<div class="locked-goals"><p class="locked-k">Yang akan kamu pelajari</p><ul>${lesson.goals.map((g) => `<li>${ICON.check}<span>${g}</span></li>`).join('')}</ul></div>` : ''}
+              <div class="locked-actions">
+                <a class="btn btn-primary btn-lg" href="#/harga">Buka semua level, mulai ${rupiah(paidPlans[0].price)}/bulan</a>
+                ${loggedIn ? '' : '<a class="btn btn-ghost btn-lg" href="#/masuk">Sudah berlangganan? Masuk</a>'}
+              </div>
+              <p class="locked-note">Level Pemula tetap gratis. <a href="#/pelajaran/${esc(firstOfLevel('pemula').id)}">Mulai dari pelajaran pertama</a>.</p>
+            </div>
+          </div>
+        </section>`;
+      return lesson.title;
+    }
+
+    /* ---------- Header ---------- */
+
+    function renderNav() {
+      const slot = document.getElementById('nav-account');
+      if (!slot) return;
+      const user = Auth.user();
+      if (!Auth.state.ready) { slot.innerHTML = ''; return; }
+      if (!user) {
+        slot.innerHTML = '<a href="#/masuk" data-nav="masuk" class="nav-signin">Masuk</a><a href="#/daftar" class="nav-cta">Daftar gratis</a>';
+        return;
+      }
+      const planId = Auth.plan();
+      slot.innerHTML = `<a href="#/akun" data-nav="akun" class="nav-user" aria-label="Akun ${esc(user.name || user.email)}"><span class="avatar avatar-sm" aria-hidden="true">${esc(initial(user.name, user.email))}</span><span class="nav-user-name">${esc((user.name || user.email).split(' ')[0])}</span>${planId !== 'free' ? '<span class="plan-chip is-pro is-tiny">Pro</span>' : ''}</a>`;
+    }
+
+    return { signIn, signUp, forgot, newPassword, pricing, checkout, account, lockedLesson, renderNav };
+  }
+
+  global.SelarasAccount = { create };
+})(window);
