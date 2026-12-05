@@ -920,7 +920,8 @@
         try {
           await busy(pwForm.querySelector('button[type=submit]'), () => Auth.changePassword(cur, next));
           pwForm.reset();
-          bindStrength(pwForm, 'a-new');
+          // Kosongkan meter kekuatan tanpa memasang listener baru.
+          pwForm.querySelector('#a-new').dispatchEvent(new Event('input'));
           alertBox(pwForm, 'Kata sandi berhasil diganti.', 'success');
         } catch (err) { alertBox(pwForm, err.message, 'error'); }
       });

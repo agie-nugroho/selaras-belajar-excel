@@ -246,6 +246,23 @@
     }
   }
 
+  /** Terjemahkan syarat kata sandi dari server (bisa lebih ketat dari aturan di aplikasi). */
+  function weakPasswordError(err, msg) {
+    const reasons = (err && err.weak_password && err.weak_password.reasons) || (err && err.reasons) || [];
+    if (reasons.includes('pwned') || /pwned|leaked|known to be weak/i.test(msg)) {
+      return new AuthError('Kata sandi ini pernah bocor di internet. Pakai kata sandi lain.', 'weak');
+    }
+    const need = [];
+    if (/abcdefghijklmnopqrstuvwxyz/.test(msg)) need.push('huruf kecil');
+    if (/ABCDEFGHIJKLMNOPQRSTUVWXYZ/.test(msg)) need.push('huruf besar');
+    if (/0123456789/.test(msg)) need.push('angka');
+    if (/[!@#$%^&*]{3,}|symbol/i.test(msg)) need.push('simbol (misalnya ! @ #)');
+    const len = msg.match(/at least (\d+) characters/i);
+    if (need.length) return new AuthError('Kata sandi harus berisi ' + need.join(', ') + '.', 'weak');
+    if (len) return new AuthError(`Kata sandi minimal ${len[1]} karakter.`, 'weak');
+    return new AuthError('Kata sandi terlalu lemah. Pakai minimal 8 karakter dengan huruf dan angka.', 'weak');
+  }
+
   function mapSupabaseError(err) {
     const msg = String((err && err.message) || '');
     const code = String((err && err.code) || '');
@@ -261,7 +278,7 @@
     if (/rate limit|too many/i.test(msg)) return new AuthError('Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.', 'rate_limit');
     if (/not authorized/i.test(msg) && /email/i.test(msg)) return new AuthError('Server belum bisa mengirim email ke alamat ini. Coba lagi nanti atau hubungi kami.', 'email_blocked');
     if (/error sending|sending.*email/i.test(msg)) return new AuthError('Server gagal mengirim email. Coba lagi nanti.', 'email_failed');
-    if (/password/i.test(msg) && /(weak|short|least|characters)/i.test(msg)) return new AuthError('Kata sandi terlalu lemah. Pakai minimal 8 karakter dengan huruf dan angka.', 'weak');
+    if (code === 'weak_password' || (/password/i.test(msg) && /(weak|short|least|characters)/i.test(msg))) return weakPasswordError(err, msg);
     if (/same.*password|different from the old/i.test(msg)) return new AuthError('Kata sandi baru harus berbeda dari yang lama.', 'same');
     if (/failed to fetch|network/i.test(msg)) return new AuthError('Tidak bisa terhubung ke server. Periksa koneksi internet.', 'network');
     if (/insufficient points/i.test(msg)) return new AuthError('XP kamu belum cukup.', 'points');
@@ -300,31 +317,50 @@
       this.client.auth.onAuthStateChange((event, session) => {
         // Jangan memanggil Supabase langsung di dalam callback ini (bisa macet); tunda sebentar.
         setTimeout(() => {
-          if (event === 'PASSWORD_RECOVERY') { state.recovery = true; location.hash = '#/sandi-baru'; }
-          if (event === 'SIGNED_OUT') applySession(null, null);
+          if (event === 'PASSWORD_RECOVERY') markRecovery(true);
+          if (event === 'SIGNED_OUT') { markRecovery(false); applySession(null, null); }
           else if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && session && (!state.user || state.user.id !== session.user.id)) {
             this.sessionResult(session).then((r) => applySession(r.user, r.profile)).catch(() => {});
           }
         }, 0);
       });
-      const fromEmail = /[?&](code|error_description)=/.test(location.search);
-      const linkError = /[?&]error_description=/.test(location.search);
+      const params = new URLSearchParams(location.search);
+      const tokenHash = params.get('token_hash');
+      const otpType = params.get('type');
+      const fromEmail = params.has('code') || params.has('error_description') || !!tokenHash;
+      let linkError = params.has('error_description');
+      let verifierMissing = false;
+      // Tautan berbentuk ?token_hash=...&type=... (template email yang disarankan di README)
+      // bisa dibuka di peramban mana pun, tidak bergantung pada penyimpanan PKCE.
+      if (tokenHash && otpType) {
+        const r = await this.client.auth.verifyOtp({ token_hash: tokenHash, type: otpType });
+        if (r.error) linkError = true;
+        else if (otpType === 'recovery') markRecovery(true);
+      }
+      // initialize() mengembalikan error penukaran ?code= (getSession tidak).
+      const boot = await this.client.auth.initialize();
+      if (boot && boot.error) linkError = true;
       const { data, error } = await this.client.auth.getSession();
+      // Tanpa kode verifikasi PKCE di peramban ini, Supabase mengabaikan ?code= tanpa error:
+      // tautan dibuka di peramban/perangkat lain dari tempat ia diminta.
+      if (params.has('code') && !linkError && !(data && data.session)) verifierMissing = true;
       if (fromEmail) {
-        // Bersihkan ?code= / ?error= dari alamat setelah diproses.
+        // Bersihkan ?code= / ?token_hash= / ?error= dari alamat setelah diproses.
         history.replaceState(null, '', location.pathname + location.hash);
-        // Kode gagal ditukar (tautan kedaluwarsa, atau dibuka di peramban lain dari
-        // tempat mendaftar). Konfirmasi email tetap tercatat di Supabase; minta masuk biasa.
         if (error || !data.session) {
-          try { sessionStorage.setItem('selaras:pesan', linkError
-            ? 'Tautan email sudah kedaluwarsa atau sudah pernah dipakai. Coba masuk; bila emailmu belum terkonfirmasi, daftar lagi untuk menerima tautan baru.'
-            : 'Tautan email tidak bisa dipakai untuk masuk otomatis di peramban ini. Kalau itu tautan konfirmasi, emailmu sudah terverifikasi: silakan masuk.'); } catch (e) { /* sessionStorage diblokir */ }
+          let note;
+          if (linkError) note = 'Tautan email sudah kedaluwarsa atau sudah pernah dipakai. Untuk kata sandi, minta tautan baru lewat Lupa kata sandi. Untuk konfirmasi, coba masuk; bila emailmu belum terkonfirmasi, minta kirim ulang.';
+          else if (verifierMissing) note = 'Tautan dibuka di peramban yang berbeda dari tempat kamu memintanya. Kalau itu tautan konfirmasi, emailmu sudah terverifikasi: silakan masuk. Kalau itu tautan atur ulang kata sandi, minta tautan baru lalu buka di peramban yang sama.';
+          else note = 'Tautan email tidak bisa dipakai untuk masuk otomatis. Coba masuk dengan email dan kata sandimu.';
+          try { sessionStorage.setItem('selaras:pesan', note); } catch (e) { /* sessionStorage diblokir */ }
           // Selama aplikasi masih memuat (main aria-busy), ganti alamat tanpa event
           // supaya halaman Masuk dirender sekali dan pesannya tidak terpakai duluan.
           if (document.querySelector('main[aria-busy="true"]')) history.replaceState(null, '', location.pathname + '#/masuk');
           else location.hash = '#/masuk';
         }
       }
+      // Muat ulang halaman Buat kata sandi baru: sesi pemulihan masih ada di tab ini.
+      if (data.session && readRecovery()) state.recovery = true;
       if (error || !data.session) return null;
       return this.sessionResult(data.session);
     },
@@ -386,7 +422,10 @@
 
     async changePassword(user, current, next) {
       const check = await this.client.auth.signInWithPassword({ email: user.email, password: current });
-      if (check.error) throw new AuthError('Kata sandi saat ini salah.', 'invalid');
+      if (check.error) {
+        const e = mapSupabaseError(check.error);
+        throw e.code === 'invalid' ? new AuthError('Kata sandi saat ini salah.', 'invalid') : e;
+      }
       const { error } = await this.client.auth.updateUser({ password: next });
       if (error) throw mapSupabaseError(error);
     },
@@ -464,6 +503,18 @@
   const configured = !!(CFG.supabaseUrl && CFG.supabaseAnonKey);
   const adapter = configured ? SupabaseAdapter : LocalAdapter;
   const state = { ready: false, mode: adapter.name, user: null, profile: null, recovery: false, error: null };
+
+  // Penanda "sedang atur ulang kata sandi" disimpan per tab, supaya halaman
+  // Buat kata sandi baru tetap bisa dibuka setelah dimuat ulang.
+  const RECOVERY_KEY = 'selaras:pemulihan';
+  function readRecovery() {
+    try { return sessionStorage.getItem(RECOVERY_KEY) === '1'; } catch (e) { return false; }
+  }
+  function markRecovery(on) {
+    state.recovery = !!on;
+    try { if (on) sessionStorage.setItem(RECOVERY_KEY, '1'); else sessionStorage.removeItem(RECOVERY_KEY); } catch (e) { /* diblokir */ }
+    if (on) location.hash = '#/sandi-baru';
+  }
   const listeners = new Set();
 
   function emit() {
@@ -562,6 +613,7 @@
     async signOut() {
       await flushProgress();
       await adapter.signOut();
+      markRecovery(false);
       applySession(null, null);
     },
 
@@ -583,7 +635,7 @@
       const issues = passwordIssues(password);
       if (issues.length) throw new AuthError('Kata sandi harus ' + issues.join(', ') + '.', 'weak');
       await adapter.setNewPassword(password);
-      state.recovery = false;
+      markRecovery(false);
     },
 
     async changePassword(current, next) {
