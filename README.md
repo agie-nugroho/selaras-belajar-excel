@@ -63,6 +63,13 @@ npm run preview   # mencoba hasil build di http://localhost:4173
    - **Reset Password**: `{{ .SiteURL }}?token_hash={{ .TokenHash }}&type=recovery`
 
    Dengan tautan bawaan, reset kata sandi hanya berhasil bila tautannya dibuka di peramban yang sama tempat pengguna memintanya.
+7. (Opsional) **Masuk dengan Google.** Tombolnya muncul otomatis di halaman Masuk dan Daftar begitu provider Google aktif:
+   1. Di [Google Cloud Console](https://console.cloud.google.com/), buat proyek, isi **OAuth consent screen** (tipe External, nama aplikasi Selaras), lalu buat **OAuth client ID** tipe *Web application*.
+   2. Di **Authorized redirect URIs**, isi `https://<id-proyek>.supabase.co/auth/v1/callback` (salin persisnya dari Supabase → Authentication → Sign In / Providers → Google).
+   3. Salin **Client ID** dan **Client Secret** ke Supabase → Authentication → Sign In / Providers → Google, lalu aktifkan.
+   4. Pastikan Site URL dan Redirect URLs dari langkah 4 sudah benar, karena setelah login Google pengguna dikembalikan ke alamat itu.
+
+   Login Google tidak mengirim email apa pun, jadi tidak terpengaruh batas pengiriman email. Akun yang hanya memakai Google tidak punya kata sandi; untuk menghapus akun, pengguna mengetik ulang emailnya dan harus baru saja masuk lewat Google (maksimal 10 menit).
 
 Anon key memang boleh ada di kode klien; yang melindungi data adalah Row Level Security. **Jangan pernah** menaruh `service_role` key di repo ini.
 

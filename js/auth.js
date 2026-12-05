@@ -325,6 +325,9 @@
         }, 0);
       });
       const params = new URLSearchParams(location.search);
+      // Tujuan setelah kembali dari halaman masuk Google (diisi sebelum dialihkan).
+      let oauthReturn = null;
+      try { oauthReturn = sessionStorage.getItem(OAUTH_KEY); sessionStorage.removeItem(OAUTH_KEY); } catch (e) { /* diblokir */ }
       const tokenHash = params.get('token_hash');
       const otpType = params.get('type');
       const fromEmail = params.has('code') || params.has('error_description') || !!tokenHash;
@@ -349,7 +352,8 @@
         history.replaceState(null, '', location.pathname + location.hash);
         if (error || !data.session) {
           let note;
-          if (linkError) note = 'Tautan email sudah kedaluwarsa atau sudah pernah dipakai. Untuk kata sandi, minta tautan baru lewat Lupa kata sandi. Untuk konfirmasi, coba masuk; bila emailmu belum terkonfirmasi, minta kirim ulang.';
+          if (oauthReturn !== null) note = 'Masuk dengan Google dibatalkan atau gagal. Coba lagi, atau masuk dengan email dan kata sandi.';
+          else if (linkError) note = 'Tautan email sudah kedaluwarsa atau sudah pernah dipakai. Untuk kata sandi, minta tautan baru lewat Lupa kata sandi. Untuk konfirmasi, coba masuk; bila emailmu belum terkonfirmasi, minta kirim ulang.';
           else if (verifierMissing) note = 'Tautan dibuka di peramban yang berbeda dari tempat kamu memintanya. Kalau itu tautan konfirmasi, emailmu sudah terverifikasi: silakan masuk. Kalau itu tautan atur ulang kata sandi, minta tautan baru lalu buka di peramban yang sama.';
           else note = 'Tautan email tidak bisa dipakai untuk masuk otomatis. Coba masuk dengan email dan kata sandimu.';
           try { sessionStorage.setItem('selaras:pesan', note); } catch (e) { /* sessionStorage diblokir */ }
@@ -359,6 +363,11 @@
           else location.hash = '#/masuk';
         }
       }
+      if (data.session && oauthReturn !== null && fromEmail) {
+        const to = oauthReturn.startsWith('#/') ? oauthReturn : '#/kurikulum';
+        if (document.querySelector('main[aria-busy="true"]')) history.replaceState(null, '', location.pathname + to);
+        else location.hash = to;
+      }
       // Muat ulang halaman Buat kata sandi baru: sesi pemulihan masih ada di tab ini.
       if (data.session && readRecovery()) state.recovery = true;
       if (error || !data.session) return null;
@@ -367,7 +376,15 @@
 
     async sessionResult(session) {
       const u = session.user;
-      const user = { id: u.id, email: u.email, name: (u.user_metadata && u.user_metadata.full_name) || '', created: u.created_at };
+      const meta = u.user_metadata || {};
+      const providers = (u.app_metadata && Array.isArray(u.app_metadata.providers)) ? u.app_metadata.providers : ['email'];
+      const user = {
+        id: u.id, email: u.email, name: meta.full_name || meta.name || '', created: u.created_at,
+        // Akun yang hanya masuk lewat Google tidak punya kata sandi.
+        hasPassword: providers.includes('email'),
+        providers,
+        lastSignIn: u.last_sign_in_at || null,
+      };
       const profile = await this.fetchProfile(u.id);
       if (profile.full_name) user.name = profile.full_name;
       return { user, profile: { plan: profile.plan || 'free', plan_until: profile.plan_until || null } };
@@ -403,6 +420,30 @@
     async signOut() {
       const { error } = await this.client.auth.signOut();
       if (error) throw mapSupabaseError(error);
+    },
+
+    /** Apakah penyedia login (mis. google) aktif di proyek Supabase. */
+    async providerEnabled(name) {
+      if (!this.settings) {
+        this.settings = fetch(CFG.supabaseUrl + '/auth/v1/settings', { headers: { apikey: CFG.supabaseAnonKey } })
+          .then((r) => (r.ok ? r.json() : {}))
+          .catch(() => ({}));
+      }
+      const s = await this.settings;
+      return !!(s && s.external && s.external[name]);
+    },
+
+    async signInWithGoogle(returnTo) {
+      try { sessionStorage.setItem(OAUTH_KEY, returnTo || '#/kurikulum'); } catch (e) { /* diblokir */ }
+      const { error } = await this.client.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: this.base(), queryParams: { prompt: 'select_account' } },
+      });
+      if (error) {
+        try { sessionStorage.removeItem(OAUTH_KEY); } catch (e) { /* diblokir */ }
+        throw mapSupabaseError(error);
+      }
+      // Peramban sekarang dialihkan ke Google.
     },
 
     async resendConfirmation(email) {
@@ -489,9 +530,18 @@
     },
 
     async deleteAccount(user, password) {
-      // Minta kata sandi lagi supaya sesi yang tertinggal di perangkat lain tidak bisa menghapus akun.
-      const check = await this.client.auth.signInWithPassword({ email: user.email, password });
-      if (check.error) throw new AuthError('Kata sandi salah.', 'invalid');
+      if (user.hasPassword) {
+        // Minta kata sandi lagi supaya sesi yang tertinggal di perangkat lain tidak bisa menghapus akun.
+        const check = await this.client.auth.signInWithPassword({ email: user.email, password });
+        if (check.error) throw new AuthError('Kata sandi salah.', 'invalid');
+      } else {
+        // Akun Google tanpa kata sandi: wajib baru saja masuk ulang lewat Google.
+        const { data } = await this.client.auth.getUser();
+        const last = data && data.user && Date.parse(data.user.last_sign_in_at || '');
+        if (!last || Date.now() - last > 10 * 60 * 1000) {
+          throw new AuthError('Demi keamanan, keluar lalu masuk lagi dengan Google, kemudian hapus akun dalam 10 menit.', 'reauth');
+        }
+      }
       const { error } = await this.client.rpc('delete_my_account');
       if (error) throw mapSupabaseError(error);
       await this.client.auth.signOut({ scope: 'local' }).catch(() => {});
@@ -507,6 +557,7 @@
   // Penanda "sedang atur ulang kata sandi" disimpan per tab, supaya halaman
   // Buat kata sandi baru tetap bisa dibuka setelah dimuat ulang.
   const RECOVERY_KEY = 'selaras:pemulihan';
+  const OAUTH_KEY = 'selaras:oauth';
   function readRecovery() {
     try { return sessionStorage.getItem(RECOVERY_KEY) === '1'; } catch (e) { return false; }
   }
@@ -623,6 +674,17 @@
       await adapter.resetPassword(email);
     },
 
+    /** Login Google tersedia bila mode Supabase dan provider Google aktif di dasbor. */
+    async googleAvailable() {
+      if (!adapter.providerEnabled) return false;
+      try { return await adapter.providerEnabled('google'); } catch (e) { return false; }
+    },
+
+    async signInWithGoogle(returnTo) {
+      if (!adapter.signInWithGoogle) throw new AuthError('Tidak tersedia di mode pratinjau lokal.', 'local');
+      await adapter.signInWithGoogle(returnTo);
+    },
+
     /** Kirim ulang email konfirmasi pendaftaran (hanya mode Supabase). */
     async resendConfirmation(email) {
       email = normEmail(email);
@@ -718,7 +780,8 @@
     /** Menghapus akun beserta seluruh datanya. Tidak bisa dibatalkan. */
     async deleteAccount(password) {
       const user = requireUser();
-      if (!password) throw new AuthError('Isi kata sandi untuk konfirmasi.', 'password');
+      if (user.hasPassword !== false && !password) throw new AuthError('Isi kata sandi untuk konfirmasi.', 'password');
+      if (user.hasPassword === false && normEmail(password) !== normEmail(user.email)) throw new AuthError('Ketik alamat email akunmu untuk konfirmasi.', 'confirm');
       pending = null;
       clearTimeout(saveTimer);
       await adapter.deleteAccount(user, password);

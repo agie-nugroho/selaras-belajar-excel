@@ -1957,7 +1957,7 @@
       <h2>Hak kamu</h2>
       <p>Dari halaman <a href="#/akun">Akun</a> kamu bisa mengubah nama, mengunduh seluruh datamu dalam format JSON, dan menghapus akun beserta semua datanya secara permanen.</p>
       <h2>Layanan pihak ketiga</h2>
-      <p>Selaras memakai Supabase untuk akun dan database. Pembayaran memakai QRIS yang diproses oleh bank atau e-wallet yang kamu pakai untuk memindai; admin Selaras hanya melihat email akun, nomor pesanan, dan nominal untuk mencocokkan pembayaran. Huruf dan pustaka situs di-host sendiri, jadi tidak ada permintaan ke Google Fonts atau CDN lain.</p>`;
+      <p>Selaras memakai Supabase untuk akun dan database. Bila kamu memilih <strong>Masuk dengan Google</strong>, Google membagikan nama, alamat email, dan tautan foto profil akun Google-mu ke layanan autentikasi Supabase; kata sandi Google tidak pernah kami terima. Pembayaran memakai QRIS yang diproses oleh bank atau e-wallet yang kamu pakai untuk memindai; admin Selaras hanya melihat email akun, nomor pesanan, dan nominal untuk mencocokkan pembayaran. Huruf dan pustaka situs di-host sendiri, jadi tidak ada permintaan ke Google Fonts atau CDN lain.</p>`;
     const terms = `
       <h2>Penggunaan</h2>
       <p>Materi Selaras untuk belajar pribadi. Jangan menyalin materi untuk dijual kembali, mencoba membobol akun lain, atau mengganggu layanan (misalnya mengirim permintaan otomatis dalam jumlah besar).</p>

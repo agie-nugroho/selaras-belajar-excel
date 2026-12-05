@@ -113,6 +113,18 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
 .auth-title { font-size: var(--fs-2xl); letter-spacing: -0.035em; font-weight: 800; }
 .auth-sub { margin: calc(var(--s2) * -1) 0 0; color: var(--ink-2); }
 .auth-form { display: grid; gap: var(--s4); margin-top: var(--s2); }
+.oauth { display: grid; gap: var(--s3); margin-top: var(--s2); }
+.oauth[hidden] { display: none; }
+.btn-google { width: 100%; gap: var(--s3); }
+.btn.btn-google svg:not(.arrow) { width: 18px; height: 18px; flex: none; }
+.btn.btn-google svg:not(.arrow) path { stroke: none; }
+.btn.btn-google svg:not(.arrow) .g-r { fill: #EA4335; }
+.btn.btn-google svg:not(.arrow) .g-b { fill: #4285F4; }
+.btn.btn-google svg:not(.arrow) .g-y { fill: #FBBC05; }
+.btn.btn-google svg:not(.arrow) .g-g { fill: #34A853; }
+.oauth-terms { margin: 0; font-size: var(--fs-xs); color: var(--ink-3); text-align: center; }
+.oauth-or { display: flex; align-items: center; gap: var(--s3); margin: var(--s1) 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
+.oauth-or::before, .oauth-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .auth-submit { width: 100%; margin-top: var(--s2); }
 .auth-actions { display: grid; gap: var(--s2); margin-top: var(--s2); }
 .auth-actions .auth-submit { margin-top: 0; }

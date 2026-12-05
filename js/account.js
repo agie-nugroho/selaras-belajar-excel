@@ -9,6 +9,7 @@
   const NOTICE_KEY = 'selaras:pesan';
 
   const ICON = {
+    google: '<svg class="g-logo" viewBox="0 0 18 18" aria-hidden="true"><path class="g-r" d="M9 3.48c1.69 0 2.83.73 3.48 1.34l2.54-2.48C13.46.89 11.43 0 9 0 5.48 0 2.44 2.02.96 4.96l2.91 2.26C4.6 5.05 6.62 3.48 9 3.48z"/><path class="g-b" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"/><path class="g-y" d="M3.88 10.78A5.54 5.54 0 0 1 3.58 9c0-.62.11-1.22.29-1.78L.96 4.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.04l2.92-2.26z"/><path class="g-g" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.84-2.2c-.76.53-1.78.9-3.12.9-2.38 0-4.4-1.57-5.12-3.74L.97 13.04C2.45 15.98 5.48 18 9 18z"/></svg>',
     eye: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10s3-5.6 8.2-5.6S18.2 10 18.2 10s-3 5.6-8.2 5.6S1.8 10 1.8 10z"/><circle cx="10" cy="10" r="2.6"/></svg>',
     eyeOff: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M8.2 4.6A8.6 8.6 0 0 1 10 4.4c5.2 0 8.2 5.6 8.2 5.6a14 14 0 0 1-2.4 3.1M5.4 6.2A13.6 13.6 0 0 0 1.8 10s3 5.6 8.2 5.6c1.3 0 2.5-.3 3.5-.8M8.2 8.2a2.6 2.6 0 0 0 3.6 3.6"/></svg>',
     lock: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8.5" rx="2"/><path d="M6.8 9V6.6a3.2 3.2 0 0 1 6.4 0V9"/></svg>',
@@ -55,6 +56,35 @@
       const n = sessionStorage.getItem(NOTICE_KEY);
       sessionStorage.removeItem(NOTICE_KEY);
       return n;
+    }
+
+    /* ---------- Masuk dengan Google ---------- */
+
+    // Tombol disembunyikan sampai provider Google terbukti aktif di Supabase.
+    function googleBlock(isSignUp) {
+      return `
+        <div class="oauth" data-oauth hidden>
+          <button class="btn btn-ghost btn-lg btn-google" type="button" data-google>${ICON.google}<span>${isSignUp ? 'Daftar dengan Google' : 'Masuk dengan Google'}</span></button>
+          ${isSignUp ? '<p class="oauth-terms">Dengan melanjutkan, kamu menyetujui <a href="#/ketentuan">Ketentuan</a> dan <a href="#/privasi">Kebijakan privasi</a>.</p>' : ''}
+          <p class="oauth-or"><span>atau dengan email</span></p>
+        </div>`;
+    }
+
+    function bindGoogle(form) {
+      const box = main.querySelector('[data-oauth]');
+      if (!box) return;
+      Auth.googleAvailable().then((ok) => { if (ok && box.isConnected) box.hidden = false; });
+      const btn = box.querySelector('[data-google]');
+      btn.addEventListener('click', async () => {
+        alertBox(form, '');
+        const to = takeReturn('#/kurikulum');
+        try {
+          await busy(btn, () => Auth.signInWithGoogle(to));
+        } catch (err) {
+          rememberReturn(to);
+          alertBox(form, err.message, 'error');
+        }
+      });
     }
 
     function localModeNote() {
@@ -226,6 +256,7 @@
         title: 'Lanjutkan belajar',
         sub: 'Masuk untuk membuka progres dan paket kamu.',
         body: `
+          ${googleBlock(false)}
           <form class="auth-form" novalidate>
             <div class="form-alert${notice ? ' is-info' : ''}" role="alert" ${notice ? '' : 'hidden'}>${notice ? esc(notice) : ''}</div>
             ${textField('f-email', 'Email', 'email', 'email')}
@@ -236,6 +267,7 @@
       });
       const form = main.querySelector('form');
       bindToggles(form);
+      bindGoogle(form);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearErrors(form);
@@ -265,6 +297,7 @@
         title: 'Buat akun Selaras',
         sub: 'Gratis untuk level Pemula. Tidak perlu kartu kredit.',
         body: `
+          ${googleBlock(true)}
           <form class="auth-form" novalidate>
             <div class="form-alert${notice ? ' is-info' : ''}" role="alert" ${notice ? '' : 'hidden'}>${notice ? esc(notice) : ''}</div>
             ${textField('f-name', 'Nama', 'text', 'name')}
@@ -277,6 +310,7 @@
       });
       const form = main.querySelector('form');
       bindToggles(form);
+      bindGoogle(form);
       bindStrength(form, 'f-pw');
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -831,6 +865,11 @@
                       <button class="btn btn-ghost btn-sm" type="submit">Simpan nama</button>
                     </form>
                   </div>
+                  ${user.hasPassword === false ? `
+                  <div class="set-row">
+                    <div class="set-meta"><h3>Kata sandi</h3><p>Akun ini masuk lewat Google, jadi tidak memakai kata sandi Selaras.</p></div>
+                    <div class="set-body"><p class="acct-muted">Keamanan login diatur oleh akun Google kamu. Untuk masuk di perangkat lain, pilih <strong>Masuk dengan Google</strong>.</p></div>
+                  </div>` : `
                   <div class="set-row">
                     <div class="set-meta"><h3>Kata sandi</h3><p>Dipakai untuk masuk di semua perangkat. Jangan pakai ulang kata sandi dari layanan lain.</p></div>
                     <form class="acct-form" data-form="pw" novalidate>
@@ -841,7 +880,7 @@
                       ${strengthMeter('a-new')}
                       <button class="btn btn-ghost btn-sm" type="submit">Ganti kata sandi</button>
                     </form>
-                  </div>
+                  </div>`}
                   <div class="set-row">
                     <div class="set-meta"><h3>Data & privasi</h3><p>Unduh profil, progres, XP, hari belajar, dan riwayat paket dalam format JSON. Baca juga <a href="#/privasi">kebijakan privasi</a>.</p></div>
                     <div class="set-body">
@@ -862,8 +901,10 @@
                       <form class="acct-form" data-form="delete" novalidate>
                         <p class="acct-muted">Akun, progres, XP, pencapaian, dan riwayat paket akan <strong>dihapus permanen</strong> dan tidak bisa dipulihkan. Unduh datamu dulu bila masih diperlukan.</p>
                         <div class="form-alert" role="alert" hidden></div>
-                        <input type="email" autocomplete="username" value="${esc(user.email)}" hidden>
-                        ${pwField('a-del', 'Kata sandi untuk konfirmasi', 'current-password')}
+                        ${user.hasPassword === false
+                          ? textField('a-del', 'Ketik email akunmu untuk konfirmasi', 'email', 'off')
+                          : `<input type="email" autocomplete="username" value="${esc(user.email)}" hidden>
+                        ${pwField('a-del', 'Kata sandi untuk konfirmasi', 'current-password')}`}
                         <label class="chk"><input type="checkbox" id="a-del-ok"> Saya paham akun ini akan dihapus permanen.</label>
                         <button class="btn btn-danger btn-sm" type="submit">Hapus akun permanen</button>
                       </form>
@@ -893,7 +934,7 @@
       const root = main.querySelector('.account');
       bindToggles(root);
       loadOrders(root.querySelector('[data-orders]'));
-      bindStrength(root, 'a-new');
+      if (root.querySelector('#a-new')) bindStrength(root, 'a-new');
 
       const nameForm = root.querySelector('[data-form="name"]');
       nameForm.addEventListener('submit', async (e) => {
@@ -909,7 +950,7 @@
       });
 
       const pwForm = root.querySelector('[data-form="pw"]');
-      pwForm.addEventListener('submit', async (e) => {
+      if (pwForm) pwForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearErrors(pwForm);
         const cur = pwForm.querySelector('#a-cur').value;
@@ -931,7 +972,7 @@
         e.preventDefault();
         clearErrors(delForm);
         const pw = delForm.querySelector('#a-del').value;
-        if (!pw) { fieldError(delForm, 'a-del', 'Isi kata sandi untuk konfirmasi.'); return; }
+        if (!pw) { fieldError(delForm, 'a-del', user.hasPassword === false ? 'Ketik email akunmu untuk konfirmasi.' : 'Isi kata sandi untuk konfirmasi.'); return; }
         if (!delForm.querySelector('#a-del-ok').checked) { alertBox(delForm, 'Centang dulu pernyataan bahwa kamu paham akun akan dihapus permanen.', 'error'); return; }
         if (!global.confirm('Hapus akun ini beserta semua datanya? Tindakan ini tidak bisa dibatalkan.')) return;
         try {
