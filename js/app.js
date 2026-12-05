@@ -8,6 +8,7 @@
   const { levels, lessons } = global.CURRICULUM;
   const CFG = global.SELARAS_CONFIG || {};
   const REF = global.REFERENCE;
+  const DATASETS = global.DATASETS;
   const SLIDES = global.SLIDES || {};
   const main = document.getElementById('main');
   const SITE = 'Selaras';
@@ -26,6 +27,7 @@
 
   const KEY = 'xlbelajar:v1';
   const LAB_KEY = 'xlbelajar:lab';
+  const LAB_DS_KEY = 'xlbelajar:lab-ds';
 
   const Auth = global.Auth;
 
@@ -1573,6 +1575,7 @@
             <input type="file" id="lab-file" accept=".csv,text/csv" hidden>
           </div>
         </header>
+        <p class="lab-ds" id="lab-ds" hidden></p>
         <div class="lab-sheet" id="lab-sheet"></div>
         <p class="feedback" id="lab-msg" role="status" aria-live="polite"></p>
         <div class="lab-help">
@@ -1595,12 +1598,24 @@
       </div>`;
 
     const ROWS = 40;
-    const COLS = 12;
+    const COLS = 16;
     const model = new XL.SheetModel(ROWS, COLS);
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(LAB_KEY) || 'null'); } catch (e) { saved = null; }
     if (Array.isArray(saved) && saved.length) model.restore(saved);
     else model.load(sampleData());
+
+    /* Penanda dataset yang sedang dimuat, supaya soalnya mudah dibuka lagi. */
+    const dsNote = document.getElementById('lab-ds');
+    const showDsNote = () => {
+      let id = '';
+      try { id = localStorage.getItem(LAB_DS_KEY) || ''; } catch (e) { id = ''; }
+      const ds = DATASETS.byId(id);
+      dsNote.hidden = !ds;
+      if (ds) dsNote.innerHTML = `Berisi dataset <strong>${esc(ds.title)}</strong>. <a href="#/dataset/${ds.id}">Lihat soal latihannya</a>`;
+    };
+    const clearDsNote = () => { try { localStorage.removeItem(LAB_DS_KEY); } catch (e) { /* abaikan */ } showDsNote(); };
+    showDsNote();
 
     const msg = document.getElementById('lab-msg');
     let msgTimer = null;
@@ -1643,6 +1658,7 @@
       }
       view.apply(changes);
       view.select(0, 0);
+      clearDsNote();
       say(v === 'empty' ? 'Lembar dikosongkan. Tekan Ctrl+Z di lembar untuk membatalkan.' : 'Data contoh dimuat. Tekan Ctrl+Z di lembar untuk membatalkan.');
     });
 
@@ -1742,6 +1758,7 @@
         }));
         view.apply(changes);
         view.select(0, 0);
+        clearDsNote();
         say(`CSV dimuat${cut ? `, tetapi hanya ${ROWS} baris × ${COLS} kolom pertama yang muat` : ''}. Tekan Ctrl+Z untuk membatalkan.`);
       }).catch(() => say('Berkas tidak bisa dibaca.'));
     });
@@ -1749,10 +1766,224 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Halaman: Dataset latihan                                            */
+  /* ------------------------------------------------------------------ */
+
+  const DS_LEVELS = ['Pemula', 'Menengah', 'Mahir'];
+  const dsState = { level: 'Semua' };
+  const colLetter = (i) => String.fromCharCode(65 + i);
+  const DS_TYPE = { teks: 'Teks', angka: 'Angka', rupiah: 'Rupiah', tanggal: 'Tanggal', persen: 'Persen' };
+
+  /** Fungsi Excel yang dipakai di contoh rumus soal, untuk ringkasan di kartu. */
+  function dsFunctions(d) {
+    const seen = new Set();
+    d.tasks.forEach((t) => (t.formula.match(/[A-Z][A-Z.]+(?=\()/g) || []).forEach((n) => seen.add(n)));
+    return [...seen];
+  }
+
+  /** Isi lembar dataset: baris judul + 30 baris data, dengan format yang sama seperti di Lab. */
+  function dsSheet(d) {
+    const fmt = { rupiah: '#,##0', persen: '0%' };
+    const data = [d.columns.map((c) => ({ v: c.name, s: 'h' }))];
+    d.rows.forEach((row) => data.push(row.map((v, j) => {
+      if (v === '' || v === null || v === undefined) return null;
+      const type = d.columns[j].type;
+      if (type === 'tanggal') return { v: XL.interpretInput(v).raw, f: XL.DATE_FMT };
+      if (fmt[type]) return { v, f: fmt[type] };
+      return v;
+    })));
+    const model = new XL.SheetModel(40, 16).load(data);
+    model.recalc();
+    return model;
+  }
+
+  function viewDatasets() {
+    const list = DATASETS.list;
+    const total = list.reduce((s, d) => s + d.tasks.length, 0);
+    main.innerHTML = `
+      <div class="container">
+        <header class="page-head">
+          <p class="eyebrow">Dataset</p>
+          <h1 class="display" tabindex="-1">Data untuk latihan mandiri</h1>
+          <p class="lede">${list.length} dataset dari bidang yang berbeda, masing-masing 30 baris, dengan total ${total} soal dari Pemula sampai Mahir. Buka di Lab untuk langsung mengerjakan di sini, atau unduh CSV-nya untuk dikerjakan di Excel.</p>
+        </header>
+        <div class="ds-filter" role="group" aria-label="Saring menurut tingkat"></div>
+        <ul class="ds-grid" role="list"></ul>
+        <p class="ds-note">Semua data di halaman ini fiktif, dibuat untuk latihan. Nama orang, toko, dan angka tidak mewakili data sungguhan.</p>
+      </div>`;
+
+    const bar = main.querySelector('.ds-filter');
+    const grid = main.querySelector('.ds-grid');
+
+    function render() {
+      const counts = { Semua: list.length };
+      DS_LEVELS.forEach((l) => { counts[l] = list.filter((d) => d.level === l).length; });
+      bar.innerHTML = ['Semua', ...DS_LEVELS].map((l) => `<button type="button" class="ref-cat" data-level="${l}" aria-pressed="${dsState.level === l}"${counts[l] ? '' : ' disabled'}>${l}<span>${counts[l]}</span></button>`).join('');
+      const shown = list.filter((d) => dsState.level === 'Semua' || d.level === dsState.level);
+      grid.innerHTML = shown.map((d) => {
+        const fns = dsFunctions(d);
+        return `
+          <li class="ds-card">
+            <div class="ds-card-top"><span class="ds-field">${esc(d.field)}</span><span class="ds-level ds-level--${d.level.toLowerCase()}">${esc(d.level)}</span></div>
+            <h2><a href="#/dataset/${d.id}">${esc(d.title)}</a></h2>
+            <p class="ds-sum">${esc(d.summary)}</p>
+            <ul class="ds-fns" aria-label="Fungsi yang dilatih">${fns.slice(0, 4).map((n) => `<li>${n}</li>`).join('')}${fns.length > 4 ? `<li class="more">+${fns.length - 4}</li>` : ''}</ul>
+            <p class="ds-meta">${d.rows.length} baris · ${d.columns.length} kolom · ${d.tasks.length} soal</p>
+          </li>`;
+      }).join('');
+    }
+    render();
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-level]');
+      if (!b || b.disabled) return;
+      dsState.level = b.dataset.level;
+      render();
+      const again = bar.querySelector(`[data-level="${dsState.level}"]`);
+      if (again) again.focus();
+    });
+    return 'Dataset latihan';
+  }
+
+  function viewDataset(id) {
+    const d = DATASETS.byId(id);
+    if (!d) return viewNotFound();
+    const model = dsSheet(d);
+    const PREVIEW = 8;
+    const cellText = (r, c) => esc(model.displayText(r, c));
+    const isNum = (j) => d.columns[j].type !== 'teks';
+    const bodyRows = d.rows.map((row, i) => `<tr${i >= PREVIEW ? ' class="ds-more" hidden' : ''}><th scope="row" class="num">${i + 2}</th>${row.map((_, j) => `<td${isNum(j) ? ' class="num"' : ''}>${cellText(i + 1, j)}</td>`).join('')}</tr>`).join('');
+    const levelCount = (l) => d.tasks.filter((t) => t.level === l).length;
+
+    main.innerHTML = `
+      <div class="container ds-page">
+        <nav class="crumbs" aria-label="Lokasi"><a href="#/dataset">Dataset</a><span aria-hidden="true">/</span><span>${esc(d.title)}</span></nav>
+        <header class="ds-head">
+          <div>
+            <p class="eyebrow">${esc(d.field)}</p>
+            <h1 class="display" tabindex="-1">${esc(d.title)}</h1>
+            <p class="lede">${esc(d.context)}</p>
+          </div>
+          <div class="ds-actions">
+            <button type="button" class="btn btn-primary" id="ds-lab">Buka di Lab</button>
+            <button type="button" class="btn btn-ghost" id="ds-csv">Unduh CSV</button>
+            <p class="ds-meta">${d.rows.length} baris · ${d.columns.length} kolom (A–${colLetter(d.columns.length - 1)}) · ${d.tasks.length} soal</p>
+          </div>
+        </header>
+        <p class="feedback" id="ds-msg" role="status" aria-live="polite"></p>
+
+        <div class="ds-cols">
+          <section class="ds-block" aria-labelledby="ds-uses">
+            <h2 id="ds-uses">Dipakai untuk</h2>
+            <ul class="ds-uses">${d.uses.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>
+          </section>
+          <section class="ds-block" aria-labelledby="ds-how">
+            <h2 id="ds-how">Cara mengerjakan</h2>
+            <ol class="ds-steps">
+              <li>Baca kamus data supaya tahu isi tiap kolom.</li>
+              <li>Tekan <strong>Buka di Lab</strong>, atau unduh CSV lalu buka di Excel.</li>
+              <li>Kerjakan soal dari atas. Buka petunjuk hanya kalau buntu.</li>
+            </ol>
+          </section>
+        </div>
+
+        <section class="ds-block" aria-labelledby="ds-dict">
+          <h2 id="ds-dict">Kamus data</h2>
+          <div class="table-wrap">
+            <table class="data ds-dict">
+              <thead><tr><th scope="col">Kolom</th><th scope="col">Nama</th><th scope="col">Tipe</th><th scope="col">Keterangan</th></tr></thead>
+              <tbody>${d.columns.map((c, j) => `<tr><td><code>${colLetter(j)}</code></td><th scope="row">${esc(c.name)}</th><td>${DS_TYPE[c.type] || esc(c.type)}</td><td>${esc(c.desc)}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ds-block" aria-labelledby="ds-prev">
+          <div class="ds-block-head">
+            <h2 id="ds-prev">Pratinjau data</h2>
+            <button type="button" class="btn btn-quiet btn-sm" id="ds-all" aria-expanded="false">Tampilkan ${d.rows.length} baris</button>
+          </div>
+          <div class="table-wrap ds-preview" tabindex="0" role="region" aria-labelledby="ds-prev">
+            <table class="data">
+              <thead><tr><th scope="col" class="num">Baris</th>${d.columns.map((c, j) => `<th scope="col"${isNum(j) ? ' class="num"' : ''}><span class="ds-col">${colLetter(j)}</span>${esc(c.name)}</th>`).join('')}</tr></thead>
+              <tbody>${bodyRows}</tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ds-block" aria-labelledby="ds-tasks">
+          <div class="ds-block-head">
+            <h2 id="ds-tasks">Soal latihan</h2>
+            <p class="ds-legend">${DS_LEVELS.filter(levelCount).map((l) => `<span class="ds-level ds-level--${l.toLowerCase()}">${l} ${levelCount(l)}</span>`).join('')}</p>
+          </div>
+          <ol class="ds-tasks">${d.tasks.map((t) => `
+            <li class="ds-task">
+              <div class="ds-task-q"><span class="ds-level ds-level--${t.level.toLowerCase()}">${t.level}</span><p>${esc(t.q)}</p></div>
+              <details>
+                <summary>Lihat petunjuk</summary>
+                <p>${esc(t.hint)}</p>
+                ${t.formula ? `<p class="ds-ex">Contoh rumus: <code>${esc(t.formula)}</code></p>` : ''}
+              </details>
+            </li>`).join('')}
+          </ol>
+          <p class="ds-note">Contoh rumus hanyalah salah satu cara. Untuk soal "tiap cabang" atau "tiap kanal", ganti kriteria di rumus contoh dengan nilai lain. Fungsi yang dipakai dijelaskan di <a href="#/referensi">Referensi</a>. Semua data di sini fiktif.</p>
+        </section>
+      </div>`;
+
+    const msg = document.getElementById('ds-msg');
+    const say = (text, kind = 'info') => { msg.className = `feedback feedback--${kind}`; msg.textContent = text; };
+
+    const allBtn = document.getElementById('ds-all');
+    allBtn.addEventListener('click', () => {
+      const open = allBtn.getAttribute('aria-expanded') !== 'true';
+      main.querySelectorAll('.ds-more').forEach((tr) => { tr.hidden = !open; });
+      allBtn.setAttribute('aria-expanded', String(open));
+      allBtn.textContent = open ? `Tampilkan ${PREVIEW} baris` : `Tampilkan ${d.rows.length} baris`;
+    });
+
+    document.getElementById('ds-lab').addEventListener('click', () => {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(LAB_KEY) || 'null'); } catch (e) { saved = null; }
+      const hasWork = Array.isArray(saved) && saved.length;
+      if (hasWork && !global.confirm(`Ganti isi Lab dengan dataset "${d.title}"? Isi Lab saat ini akan hilang.`)) return;
+      try {
+        localStorage.setItem(LAB_KEY, JSON.stringify(model.snapshot()));
+        localStorage.setItem(LAB_DS_KEY, d.id);
+      } catch (e) {
+        say('Lab tidak bisa diisi karena penyimpanan peramban penuh atau diblokir. Coba unduh CSV-nya.', 'bad');
+        return;
+      }
+      location.hash = '#/lab';
+    });
+
+    document.getElementById('ds-csv').addEventListener('click', () => {
+      const cell = (v) => {
+        const s = String(v);
+        return /[",\n\r;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      };
+      const lines = [d.columns.map((c) => cell(c.name)).join(',')];
+      d.rows.forEach((row) => lines.push(row.map((v, j) => {
+        if (v === '' || v === null || v === undefined) return '';
+        // Persen ditulis "92%" supaya Excel langsung membacanya sebagai persen.
+        return cell(d.columns[j].type === 'persen' ? `${Math.round(v * 100)}%` : v);
+      }).join(',')));
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `selaras-${d.id}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      say('CSV diunduh. Kalau di Excel semua isi masuk ke satu kolom, buka lewat Data → From Text/CSV dan pilih pemisah koma.');
+    });
+    return d.title;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Halaman: Referensi                                                  */
   /* ------------------------------------------------------------------ */
 
-  const refState = { tab: 'fungsi', q: '' };
+  const refState = { tab: 'fungsi', q: '', cat: { fungsi: 'Matematika', pintasan: 'Semua' } };
 
   function viewReference() {
     main.innerHTML = `
@@ -1760,16 +1991,19 @@
         <header class="page-head">
           <p class="eyebrow">Referensi</p>
           <h1 class="display" tabindex="-1">Kamus fungsi dan pintasan</h1>
-          <p class="lede">${REF.functions.length} fungsi yang paling sering dipakai, dengan sintaks dan contoh. Semua contoh fungsi bisa dicoba di Lab.</p>
+          <p class="lede">${REF.functions.length} fungsi yang paling sering dipakai, dengan sintaks dan contoh. Pilih kategori atau cari langsung. Semua contoh fungsi bisa dicoba di Lab, dan untuk latihan dengan data sungguhan, buka <a href="#/dataset">Dataset</a>.</p>
         </header>
         <div class="ref-tools">
-          <div class="tabs" role="tablist" aria-label="Jenis referensi">
-            <button type="button" role="tab" id="tab-fungsi" aria-controls="ref-panel" data-tab="fungsi">Fungsi</button>
-            <button type="button" role="tab" id="tab-pintasan" aria-controls="ref-panel" data-tab="pintasan">Pintasan keyboard</button>
+          <div class="ref-bar">
+            <div class="tabs" role="tablist" aria-label="Jenis referensi">
+              <button type="button" role="tab" id="tab-fungsi" aria-controls="ref-panel" data-tab="fungsi">Fungsi</button>
+              <button type="button" role="tab" id="tab-pintasan" aria-controls="ref-panel" data-tab="pintasan">Pintasan keyboard</button>
+            </div>
+            <label class="visually-hidden" for="ref-search">Cari</label>
+            <input class="search" id="ref-search" type="search" autocomplete="off" spellcheck="false">
+            <span class="ref-count" aria-live="polite"></span>
           </div>
-          <label class="visually-hidden" for="ref-search">Cari</label>
-          <input class="search" id="ref-search" type="search" autocomplete="off" spellcheck="false">
-          <span class="ref-count" aria-live="polite"></span>
+          <div class="ref-cats" role="group" aria-label="Kategori"></div>
         </div>
         <div id="ref-panel" role="tabpanel"></div>
       </div>`;
@@ -1777,10 +2011,23 @@
     const panel = document.getElementById('ref-panel');
     const search = document.getElementById('ref-search');
     const count = main.querySelector('.ref-count');
+    const catBar = main.querySelector('.ref-cats');
     const tabs = [...main.querySelectorAll('[role="tab"]')];
     search.value = refState.q;
 
     const norm = (s) => s.toLowerCase();
+
+    /** Tombol kategori dengan jumlah item yang cocok dengan pencarian. */
+    function renderCats(names, counts, total) {
+      let cur = refState.cat[refState.tab];
+      // Pencarian yang tidak menemukan apa pun di kategori aktif pindah ke "Semua".
+      if (refState.q.trim() && cur !== 'Semua' && !counts[cur] && total) cur = refState.cat[refState.tab] = 'Semua';
+      catBar.innerHTML = ['Semua', ...names].map((n) => {
+        const c = n === 'Semua' ? total : (counts[n] || 0);
+        return `<button type="button" class="ref-cat" data-cat="${esc(n)}" aria-pressed="${n === cur}"${c ? '' : ' disabled'}>${esc(n)}<span>${c}</span></button>`;
+      }).join('');
+      return cur;
+    }
 
     function render() {
       const q = norm(refState.q.trim());
@@ -1794,34 +2041,49 @@
 
       if (refState.tab === 'fungsi') {
         const list = REF.functions.filter((f) => !q || norm(`${f.name} ${f.cat} ${f.desc} ${f.syntax}`).includes(q));
-        count.textContent = `${list.length} fungsi`;
-        if (!list.length) { panel.innerHTML = `<p class="ref-empty">Tidak ada fungsi yang cocok dengan “${esc(refState.q)}”.</p>`; return; }
+        const counts = {};
+        list.forEach((f) => { counts[f.cat] = (counts[f.cat] || 0) + 1; });
+        const cur = renderCats(REF.categories, counts, list.length);
+        const shown = cur === 'Semua' ? list : list.filter((f) => f.cat === cur);
+        count.textContent = `${shown.length} fungsi`;
+        if (!shown.length) { panel.innerHTML = `<p class="ref-empty">Tidak ada fungsi yang cocok dengan “${esc(refState.q)}”.</p>`; return; }
         panel.innerHTML = REF.categories.map((cat) => {
-          const items = list.filter((f) => f.cat === cat);
+          const items = shown.filter((f) => f.cat === cat);
           if (!items.length) return '';
-          return `<section class="ref-group" aria-label="${esc(cat)}"><h2>${esc(cat)}</h2>${items.map((f) => `
+          return `<section class="ref-group" aria-label="${esc(cat)}"><h2>${esc(cat)} <span>${items.length}</span></h2>${items.map((f) => `
             <div class="ref-item">
-              <div class="ref-name">${f.name}<small>${esc(f.cat)}</small></div>
-              <div class="ref-desc"><p class="syn">${esc(f.syntax)}</p><p>${esc(f.desc)}</p></div>
+              <div class="ref-name">${f.name}<p class="syn">${esc(f.syntax)}</p></div>
+              <p class="ref-desc">${esc(f.desc)}</p>
               <div class="ref-ex"><code>${esc(f.example)}</code><p>${esc(f.result)}</p></div>
             </div>`).join('')}</section>`;
         }).join('');
       } else {
+        const groups = REF.shortcuts.map((g) => ({ group: g.group, items: g.items.filter((k) => !q || norm(`${k.action} ${g.group} ${k.keys.flat().join(' ')}`).includes(q)) }));
+        const counts = {};
         let total = 0;
-        const html = REF.shortcuts.map((g) => {
-          const items = g.items.filter((k) => !q || norm(`${k.action} ${g.group} ${k.keys.flat().join(' ')}`).includes(q));
-          total += items.length;
-          if (!items.length) return '';
-          return `<section class="ref-group" aria-label="${esc(g.group)}"><h2>${esc(g.group)}</h2>${items.map((k) => `
+        groups.forEach((g) => { counts[g.group] = g.items.length; total += g.items.length; });
+        const cur = renderCats(REF.shortcuts.map((g) => g.group), counts, total);
+        const shown = groups.filter((g) => g.items.length && (cur === 'Semua' || g.group === cur));
+        const n = shown.reduce((a, g) => a + g.items.length, 0);
+        count.textContent = `${n} pintasan`;
+        const html = shown.map((g) => `<section class="ref-group" aria-label="${esc(g.group)}"><h2>${esc(g.group)} <span>${g.items.length}</span></h2><div class="kbd-list">${g.items.map((k) => `
             <div class="kbd-row"><div class="kbd-keys">${k.keys.map((combo) => combo.map((key) => `<kbd>${esc(key)}</kbd>`).join('+')).join('<span>atau</span>')}</div>
-            <div>${esc(k.action)}${k.note ? `<br><span class="muted">${esc(k.note)}</span>` : ''}</div></div>`).join('')}</section>`;
-        }).join('');
-        count.textContent = `${total} pintasan`;
-        panel.innerHTML = total ? html + '<p class="muted" style="margin-top:var(--s5);font-size:var(--fs-sm)">Pintasan di atas untuk Excel di Windows. Di Mac, umumnya Ctrl diganti Cmd.</p>' : `<p class="ref-empty">Tidak ada pintasan yang cocok dengan “${esc(refState.q)}”.</p>`;
+            <div>${esc(k.action)}${k.note ? `<br><span class="muted">${esc(k.note)}</span>` : ''}</div></div>`).join('')}</div></section>`).join('');
+        panel.innerHTML = n ? html + '<p class="muted" style="margin-top:var(--s5);font-size:var(--fs-sm)">Pintasan di atas untuk Excel di Windows. Di Mac, umumnya Ctrl diganti Cmd.</p>' : `<p class="ref-empty">Tidak ada pintasan yang cocok dengan “${esc(refState.q)}”.</p>`;
       }
     }
 
     search.addEventListener('input', () => { refState.q = search.value; render(); });
+    catBar.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cat]');
+      if (!b || b.disabled) return;
+      refState.cat[refState.tab] = b.dataset.cat;
+      render();
+      const again = catBar.querySelector(`[data-cat="${CSS.escape(b.dataset.cat)}"]`);
+      if (again) again.focus();
+      const tools = main.querySelector('.ref-tools');
+      if (tools.getBoundingClientRect().top <= parseFloat(getComputedStyle(tools).top) + 1) global.scrollTo({ top: main.querySelector('.page-head').offsetHeight, behavior: 'auto' });
+    });
     const tablist = main.querySelector('[role="tablist"]');
     tablist.addEventListener('click', (e) => {
       const t = e.target.closest('[data-tab]');
@@ -2047,6 +2309,8 @@
     }
     else if (parts[0] === 'lab' && parts.length === 1) { title = viewLab(); navKey = 'lab'; markStudyDay(); }
     else if (parts[0] === 'referensi' && parts.length === 1) { title = viewReference(); navKey = 'referensi'; }
+    else if (parts[0] === 'dataset' && parts.length === 1) { title = viewDatasets(); navKey = 'dataset'; }
+    else if (parts[0] === 'dataset' && parts.length === 2) { title = viewDataset(decodeURIComponent(parts[1])); navKey = 'dataset'; }
     else if (parts[0] === 'peringkat' && parts.length === 1) { title = viewLeaderboard(); navKey = 'peringkat'; }
     else if (parts[0] === 'harga' && parts.length === 1) { title = acct.pricing(); navKey = 'harga'; }
     else if (parts[0] === 'masuk' && parts.length === 1) { title = acct.signIn(); navKey = 'masuk'; }

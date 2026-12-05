@@ -6,6 +6,7 @@ Platform belajar Microsoft Excel berbahasa Indonesia: 23 pelajaran dari Pemula s
 
 - **Lembar kerja interaktif mirip Excel**: mesin rumus sendiri (tanpa `eval`), referensi relatif/absolut, fill handle, salin–tempel, undo/redo, ubah ukuran kolom dan baris.
 - **Lab**: lembar bebas untuk mencoba rumus, dengan impor dan ekspor CSV.
+- **Dataset latihan**: 10 dataset fiktif (30 baris) dari berbagai bidang, lengkap dengan kamus data, kegunaan, dan 6–7 soal berjenjang. Bisa dibuka langsung di Lab atau diunduh sebagai CSV.
 - **Gamifikasi**: XP, 10 level, 15 pencapaian, check-in harian dengan kalender, dan papan peringkat.
 - **Akun** (Supabase): progres dan XP tersinkron, unduh data (JSON), hapus akun.
 - **Pembayaran QRIS statis**: satu gambar QR untuk semua tagihan, nominal dibuat unik (harga + kode 1–999) supaya mudah dicocokkan; paket aktif setelah admin mengonfirmasi.

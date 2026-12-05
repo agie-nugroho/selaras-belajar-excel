@@ -24,6 +24,7 @@ import './sheet.js';
 import './formula-assist.js';
 import './data/lessons.js';
 import './data/reference.js';
+import './data/datasets.js';
 import './data/slides.js';
 import './widgets.js';
 import './figures.js';
