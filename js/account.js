@@ -178,6 +178,14 @@
       });
     }
 
+    /** Pesan validasi email: kosong dibedakan dari format salah. '' bila valid. */
+    function emailProblem(value, example = true) {
+      const v = String(value || '').trim().toLowerCase();
+      if (!v) return 'Isi email terlebih dahulu.';
+      if (!Auth.validEmail(v)) return 'Format email belum benar' + (example ? ', contoh: nama@gmail.com' : '') + '.';
+      return '';
+    }
+
     function fieldError(form, id, msg) {
       const input = form.querySelector('#' + id);
       const out = form.querySelector(`#${id}-msg`);
@@ -273,7 +281,7 @@
         clearErrors(form);
         const email = form.querySelector('#f-email').value;
         const password = form.querySelector('#f-pw').value;
-        if (!Auth.validEmail(email.trim().toLowerCase())) { fieldError(form, 'f-email', 'Format email belum benar, contoh: nama@gmail.com'); form.querySelector('#f-email').focus(); return; }
+        const emailMsg = emailProblem(email); if (emailMsg) { fieldError(form, 'f-email', emailMsg); form.querySelector('#f-email').focus(); return; }
         if (!password) { fieldError(form, 'f-pw', 'Isi kata sandi.'); form.querySelector('#f-pw').focus(); return; }
         try {
           await busy(form.querySelector('.auth-submit'), () => Auth.signIn({ email, password }));
@@ -320,7 +328,7 @@
         const password = form.querySelector('#f-pw').value;
         let first = null;
         if (!name) { fieldError(form, 'f-name', 'Isi nama kamu.'); first = first || 'f-name'; }
-        if (!Auth.validEmail(email.trim().toLowerCase())) { fieldError(form, 'f-email', 'Format email belum benar, contoh: nama@gmail.com'); first = first || 'f-email'; }
+        const emailMsg = emailProblem(email); if (emailMsg) { fieldError(form, 'f-email', emailMsg); first = first || 'f-email'; }
         const issues = Auth.passwordIssues(password);
         if (issues.length) { fieldError(form, 'f-pw', 'Kata sandi harus ' + issues.join(', ') + '.'); first = first || 'f-pw'; }
         if (first) { form.querySelector('#' + first).focus(); return; }
@@ -381,7 +389,7 @@
         e.preventDefault();
         clearErrors(form);
         const email = form.querySelector('#f-email').value;
-        if (!Auth.validEmail(email.trim().toLowerCase())) { fieldError(form, 'f-email', 'Format email belum benar.'); return; }
+        const emailMsg = emailProblem(email, false); if (emailMsg) { fieldError(form, 'f-email', emailMsg); form.querySelector('#f-email').focus(); return; }
         try {
           await busy(form.querySelector('.auth-submit'), () => Auth.resetPassword(email));
           // Pesan sama untuk email terdaftar maupun tidak, supaya tidak membocorkan siapa yang punya akun.
