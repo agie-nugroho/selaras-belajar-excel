@@ -248,8 +248,12 @@
 
   function mapSupabaseError(err) {
     const msg = String((err && err.message) || '');
+    const code = String((err && err.code) || '');
+    if (code === 'email_not_confirmed') return new AuthError('Email belum dikonfirmasi. Buka tautan yang kami kirim ke email kamu, atau minta kirim ulang.', 'unconfirmed');
+    if (code === 'over_email_send_rate_limit') return new AuthError('Batas pengiriman email dari server sedang tercapai. Coba lagi sekitar 1 jam lagi.', 'email_limit');
+    if (code === 'email_address_not_authorized') return new AuthError('Server belum bisa mengirim email ke alamat ini. Coba lagi nanti atau hubungi kami.', 'email_blocked');
     if (/invalid login credentials/i.test(msg)) return new AuthError('Email atau kata sandi salah.', 'invalid');
-    if (/email not confirmed/i.test(msg)) return new AuthError('Email belum dikonfirmasi. Buka tautan yang kami kirim ke email kamu.', 'unconfirmed');
+    if (/email not confirmed/i.test(msg)) return new AuthError('Email belum dikonfirmasi. Buka tautan yang kami kirim ke email kamu, atau minta kirim ulang.', 'unconfirmed');
     if (/already registered|already been registered/i.test(msg)) return new AuthError('Email ini sudah terdaftar. Silakan masuk.', 'exists');
     const wait = msg.match(/after (\d+) seconds?/i);
     if (wait) return new AuthError(`Tunggu ${wait[1]} detik sebelum meminta email lagi.`, 'rate_limit');

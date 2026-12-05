@@ -85,6 +85,7 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
 }
 .form-alert.is-success { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent-line); }
 .form-alert.is-info { background: var(--amber-soft); color: var(--amber); border-color: rgba(138, 90, 18, 0.2); }
+.form-alert-act { display: flex; width: 100%; min-height: 44px; margin-top: var(--s3); color: var(--ink); }
 
 .spinner {
   width: 16px; height: 16px; border-radius: 50%;

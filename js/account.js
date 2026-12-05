@@ -130,6 +130,24 @@
       box.hidden = false;
     }
 
+    /** Tombol kirim ulang email konfirmasi di dalam kotak pesan form masuk. */
+    function offerResend(form, email) {
+      const box = form.querySelector('.form-alert');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-ghost btn-sm form-alert-act';
+      btn.textContent = 'Kirim ulang email konfirmasi';
+      box.appendChild(btn);
+      btn.addEventListener('click', async () => {
+        try {
+          await busy(btn, () => Auth.resendConfirmation(email));
+          alertBox(form, `Email konfirmasi dikirim ulang ke ${email}. Tunggu 1–2 menit dan cek folder Spam.`, 'success');
+        } catch (e) {
+          alertBox(form, e.message, 'error');
+        }
+      });
+    }
+
     function fieldError(form, id, msg) {
       const input = form.querySelector('#' + id);
       const out = form.querySelector(`#${id}-msg`);
@@ -230,7 +248,8 @@
           location.hash = takeReturn('#/kurikulum');
         } catch (err) {
           alertBox(form, err.message, 'error');
-          form.querySelector('#f-pw').select();
+          if (err.code === 'unconfirmed') offerResend(form, email.trim().toLowerCase());
+          else form.querySelector('#f-pw').select();
         }
       });
       return 'Masuk';
