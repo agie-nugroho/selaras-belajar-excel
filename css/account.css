@@ -4,9 +4,12 @@
    ========================================================================== */
 
 /* ---------- Header: slot akun ---------- */
-.nav-account { display: flex; align-items: center; gap: 4px; margin-left: var(--s3); }
+.nav-account { display: flex; align-items: center; gap: 4px; margin-left: var(--s3); flex: none; }
+/* Tombol akun di header tidak boleh pecah jadi dua baris di layar desktop yang sempit. */
+.site-nav .nav-signin, .site-nav .nav-cta { white-space: nowrap; }
+.site-nav .nav-signin { display: inline-flex; align-items: center; min-height: 38px; padding-top: 0; padding-bottom: 0; }
 .site-nav .nav-cta {
-  display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px;
+  display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px;
   background: var(--accent); color: var(--on-accent); border-radius: 999px;
 }
 .site-nav .nav-cta:hover { background: var(--deep); color: #fff; }

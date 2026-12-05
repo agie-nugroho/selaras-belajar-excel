@@ -369,7 +369,8 @@
     const el = document.getElementById('nav-progress');
     if (!el) return;
     const n = store.doneCount();
-    el.innerHTML = `<span class="np-ring" style="--p:${Math.round((n / lessons.length) * 100)}" aria-hidden="true"></span><span><strong>${n}</strong>/${lessons.length} selesai</span>`;
+    el.innerHTML = `<span class="np-ring" style="--p:${Math.round((n / lessons.length) * 100)}" aria-hidden="true"></span><span><strong>${n}</strong>/${lessons.length}<span class="np-label"> selesai</span></span>`;
+    el.title = `${n} dari ${lessons.length} pelajaran selesai`;
   }
 
   /* ------------------------------------------------------------------ */

@@ -189,7 +189,7 @@ ul, ol { margin: 0; padding: 0; }
 }
 .brand:hover { color: var(--ink); }
 .brand-word { font-weight: 800; font-size: 1.25rem; letter-spacing: -0.035em; }
-.brand-mark { width: 30px; height: 30px; transition: transform 0.4s var(--ease-out); }
+.brand-mark { width: 30px; height: 30px; flex: none; transition: transform 0.4s var(--ease-out); }
 .brand:hover .brand-mark { transform: rotate(-6deg); }
 .bm-bg { fill: var(--deep); }
 .bm-cell { fill: var(--lime); }
@@ -235,6 +235,15 @@ body[data-page="home"] .site-nav a[aria-current="page"] { color: #fff; backgroun
 body[data-page="home"] .nav-progress { color: var(--on-dark-2); border-left-color: rgba(234, 242, 236, 0.16); }
 body[data-page="home"] .nav-progress strong { color: #fff; }
 body[data-page="home"] .np-ring { background: conic-gradient(var(--lime) calc(var(--p) * 1%), rgba(234, 242, 236, 0.2) 0); }
+
+/* Desktop sempit (1081–1240px, mis. laptop 1366px dengan zoom 125%): header
+   diringkas supaya logo, menu, dan tombol akun muat dalam satu baris. */
+@media (min-width: 1081px) and (max-width: 1240px) {
+  .brand { flex: none; }
+  .site-nav a { padding-left: 10px; padding-right: 10px; }
+  .nav-progress { margin-left: var(--s2); padding-left: var(--s3); }
+  .nav-progress .np-label { display: none; }
+}
 
 /* ---------- Footer ---------- */
 .site-footer { background: var(--paper-2); border-top: 1px solid var(--line); margin-top: var(--s9); }
