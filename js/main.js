@@ -29,5 +29,6 @@ import './data/slides.js';
 import './widgets.js';
 import './figures.js';
 import './slides.js';
+import './dialog.js';
 import './account.js';
 import './app.js';

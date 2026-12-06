@@ -1839,11 +1839,14 @@
     });
 
     const sel = document.getElementById('lab-data');
-    sel.addEventListener('change', () => {
+    sel.addEventListener('change', async () => {
       const v = sel.value;
       sel.value = '';
       if (!v) return;
-      if (!global.confirm(v === 'empty' ? 'Kosongkan seluruh lembar? Isi saat ini akan hilang.' : 'Ganti isi lembar dengan data penjualan contoh? Isi saat ini akan hilang.')) return;
+      const ok = await global.Dialog.confirm(v === 'empty'
+        ? { tone: 'danger', icon: 'trash', title: 'Kosongkan seluruh lembar?', message: 'Semua isi lembar saat ini akan hilang.', confirmText: 'Kosongkan' }
+        : { tone: 'warn', title: 'Pakai data penjualan contoh?', message: 'Isi lembar saat ini akan diganti dan tidak bisa dikembalikan.', confirmText: 'Ganti isi' });
+      if (!ok) return;
       const changes = [];
       for (const k of model.cells.keys()) {
         const [r, c] = k.split(':').map(Number);
@@ -1938,11 +1941,11 @@
       if (!file) return;
       if (file.size > 2 * 1024 * 1024) { say('Berkas terlalu besar. Batas impor 2 MB.'); return; }
       if (!/\.csv$/i.test(file.name) && file.type && !/csv|text\/plain/.test(file.type)) { say('Pilih berkas berformat .csv.'); return; }
-      file.text().then((raw) => {
+      file.text().then(async (raw) => {
         const text = raw.replace(/^\uFEFF/, '');
         const rows = parseCSV(text);
         if (!rows.length) { say('Berkas CSV kosong.'); return; }
-        if (!global.confirm('Ganti isi lembar dengan isi berkas CSV? Isi saat ini akan hilang.')) return;
+        if (!(await global.Dialog.confirm({ tone: 'warn', title: 'Impor berkas CSV?', message: 'Isi lembar saat ini akan diganti dengan isi berkas ini.', detail: file.name, confirmText: 'Impor' }))) return;
         const cells = [];
         let cut = false;
         rows.forEach((row, r) => row.forEach((val, c) => {
@@ -2183,11 +2186,11 @@
       document.getElementById('ds-prev').scrollIntoView({ block: 'start' });
     });
 
-    document.getElementById('ds-lab').addEventListener('click', () => {
+    document.getElementById('ds-lab').addEventListener('click', async () => {
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem(LAB_KEY) || 'null'); } catch (e) { saved = null; }
       const hasWork = Array.isArray(saved) && saved.length;
-      if (hasWork && !global.confirm(`Ganti isi Lab dengan dataset "${d.title}"? Isi Lab saat ini akan hilang.`)) return;
+      if (hasWork && !(await global.Dialog.confirm({ tone: 'warn', title: 'Ganti isi Lab?', message: 'Pekerjaanmu di Lab saat ini akan diganti dengan dataset berikut.', detail: d.title, confirmText: 'Buka di Lab' }))) return;
       try {
         localStorage.setItem(LAB_KEY, JSON.stringify(model.snapshot()));
         localStorage.setItem(LAB_DS_KEY, d.id);

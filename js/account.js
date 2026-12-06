@@ -1101,7 +1101,7 @@
         const pw = delForm.querySelector('#a-del').value;
         if (!pw) { fieldError(delForm, 'a-del', user.hasPassword === false ? 'Ketik email akunmu untuk konfirmasi.' : 'Isi kata sandi untuk konfirmasi.'); return; }
         if (!delForm.querySelector('#a-del-ok').checked) { alertBox(delForm, 'Centang dulu pernyataan bahwa kamu paham akun akan dihapus permanen.', 'error'); return; }
-        if (!global.confirm('Hapus akun ini beserta semua datanya? Tindakan ini tidak bisa dibatalkan.')) return;
+        if (!(await global.Dialog.confirm({ tone: 'danger', icon: 'trash', title: 'Hapus akun secara permanen?', message: 'Akun ini beserta semua datanya, termasuk progres dan XP, akan dihapus. Tindakan ini tidak bisa dibatalkan.', confirmText: 'Ya, hapus akun', cancelText: 'Batal' }))) return;
         try {
           await busy(delForm.querySelector('button[type=submit]'), () => Auth.deleteAccount(pw));
           sessionStorage.setItem(NOTICE_KEY, 'Akun dan semua datanya sudah dihapus.');
@@ -1136,11 +1136,11 @@
             await busy(btn, () => Auth.signOut());
             location.hash = '#/';
           } else if (btn.dataset.act === 'downgrade') {
-            if (!global.confirm('Kembalikan akun ke paket Gratis? Level Menengah dan Mahir akan terkunci lagi.')) return;
+            if (!(await global.Dialog.confirm({ tone: 'warn', icon: 'info', title: 'Kembali ke paket Gratis?', message: 'Level Menengah dan Mahir akan terkunci lagi. Progres yang sudah ada tetap tersimpan.', confirmText: 'Ya, kembalikan' }))) return;
             await busy(btn, () => Auth.activateTestPlan('free'));
           }
         } catch (err) {
-          global.alert(err.message || 'Terjadi kendala. Coba lagi.');
+          global.Dialog.alert({ title: 'Terjadi kendala', message: err.message || 'Coba lagi sebentar lagi.' });
         }
       });
       return 'Akun';
