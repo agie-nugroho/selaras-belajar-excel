@@ -3,12 +3,16 @@
   "short_name": "Selaras",
   "description": "Belajar Excel berbahasa Indonesia: modul animasi, latihan rumus interaktif, kuis, XP, dan pencapaian.",
   "lang": "id",
+  "id": "./",
   "start_url": "./#/",
   "scope": "./",
   "display": "standalone",
   "background_color": "#F7F5F0",
   "theme_color": "#0B3D2A",
   "icons": [
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

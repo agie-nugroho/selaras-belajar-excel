@@ -8,8 +8,18 @@
   const { levels, lessons } = global.CURRICULUM;
   const CFG = global.SELARAS_CONFIG || {};
   const REF = global.REFERENCE;
-  const DATASETS = global.DATASETS;
-  const SLIDES = global.SLIDES || {};
+  // Data slide dan dataset dimuat terpisah (lihat lazyData); jumlah slide per
+  // pelajaran sudah tersedia sejak awal untuk Beranda dan Kurikulum.
+  const SLIDE_COUNT = global.SLIDE_COUNT || {};
+  const LAZY_DATA = {
+    slides: { ready: () => !!global.SLIDES, load: () => import('./data/slides.js') },
+    datasets: { ready: () => !!global.DATASETS, load: () => import('./data/datasets.js') },
+  };
+  /** Memuat data yang belum ada. null bila semuanya sudah siap. */
+  function lazyData(keys) {
+    const missing = keys.filter((k) => !LAZY_DATA[k].ready());
+    return missing.length ? Promise.all(missing.map((k) => LAZY_DATA[k].load())) : null;
+  }
   const main = document.getElementById('main');
   const SITE = 'Selaras';
 
@@ -406,7 +416,7 @@
 
   function stepsOf(lesson) {
     const s = [];
-    if ((SLIDES[lesson.id] || []).length) s.push('modul');
+    if (SLIDE_COUNT[lesson.id]) s.push('modul');
     s.push('materi');
     if (lesson.exercises.length) s.push('latihan');
     if (lesson.quiz.length) s.push('kuis');
@@ -565,7 +575,7 @@
 
     const total = lessons.length;
     const exCount = lessons.reduce((a, l) => a + l.exercises.length, 0);
-    const slideCount = lessons.reduce((a, l) => a + (SLIDES[l.id] || []).length, 0);
+    const slideCount = lessons.reduce((a, l) => a + (SLIDE_COUNT[l.id] || 0), 0);
     const quizCount = lessons.reduce((a, l) => a + l.quiz.length, 0);
 
     const lvHtml = levels.map((lv, k) => {
@@ -1050,7 +1060,7 @@
     const prev = lessons[lesson.index - 1];
     const next = lessons[lesson.index + 1];
     const steps = stepsOf(lesson);
-    const slides = SLIDES[lesson.id] || [];
+    const slides = (global.SLIDES && global.SLIDES[lesson.id]) || [];
     const subs = splitBody(lesson.body);
     const base = `#/pelajaran/${lesson.id}`;
     const nextStepOf = (s) => steps[steps.indexOf(s) + 1];
@@ -1872,6 +1882,7 @@
           <p class="daily-stat" aria-live="polite"></p>
           <button class="btn btn-ghost btn-sm" type="button" data-daily-new>Soal lain</button>
         </div>
+        <h2 class="visually-hidden">Soal hari ini</h2>
         ${exerciseHTML(ex, i, 1, `<a class="btn btn-ghost btn-sm" href="#/pelajaran/${lesson.id}/latihan">Latihan lain di pelajaran ini ${ARROW}</a>`, { idPrefix: 'dx', single: true, visible: true, label: `Soal ${i + 1} dari pelajaran ${pad(lesson.no)}` })}
         ${lockedLevels.length ? `<p class="daily-note">${LOCK}<span>Soal dari level ${lockedLevels.map((L) => esc(L.name)).join(' dan ')} ikut muncul setelah level itu terbuka. <a href="#/harga">Lihat paket</a></span></p>` : ''}
       </div>`;
@@ -1942,12 +1953,17 @@
     const showDsNote = () => {
       let id = '';
       try { id = localStorage.getItem(LAB_DS_KEY) || ''; } catch (e) { id = ''; }
-      const ds = DATASETS.byId(id);
+      const ds = global.DATASETS ? global.DATASETS.byId(id) : null;
       dsNote.hidden = !ds;
       if (ds) dsNote.innerHTML = `Berisi dataset <strong>${esc(ds.title)}</strong>. <a href="#/dataset/${ds.id}">Lihat soal latihannya</a>`;
     };
     const clearDsNote = () => { try { localStorage.removeItem(LAB_DS_KEY); } catch (e) { /* abaikan */ } showDsNote(); };
     showDsNote();
+    // Lab berisi dataset tersimpan: tampilkan namanya begitu data dataset termuat.
+    if (!global.DATASETS && (() => { try { return localStorage.getItem(LAB_DS_KEY); } catch (e) { return null; } })()) {
+      const wait = lazyData(['datasets']);
+      if (wait) wait.then(() => { if (dsNote.isConnected) showDsNote(); }).catch(() => {});
+    }
 
     const msg = document.getElementById('lab-msg');
     let msgTimer = null;
@@ -2146,7 +2162,7 @@
   }
 
   function viewDatasets() {
-    const list = DATASETS.list;
+    const list = global.DATASETS.list;
     const total = list.reduce((s, d) => s + d.tasks.length, 0);
     main.innerHTML = `
       <div class="container">
@@ -2193,7 +2209,7 @@
   }
 
   function viewDataset(id) {
-    const d = DATASETS.byId(id);
+    const d = global.DATASETS.byId(id);
     if (!d) return viewNotFound();
     const model = dsSheet(d);
     const PREVIEW = 10;
@@ -2662,11 +2678,39 @@
 
   let firstRender = true;
 
+  let routeSeq = 0;
   function route() {
     // Buang query di dalam hash (mis. "?order_id=" yang ditambahkan gateway pembayaran).
     const hash = location.hash.replace(/^#/, '').replace(/\?.*$/, '') || '/';
     if (hash === 'main') return; // tautan "Langsung ke konten"
     const parts = hash.split('/').filter(Boolean);
+    const seq = ++routeSeq;
+
+    // Halaman pelajaran dan dataset butuh data yang dimuat terpisah: tunggu dulu.
+    const need = parts[0] === 'pelajaran' ? ['slides'] : parts[0] === 'dataset' ? ['datasets'] : [];
+    const wait = lazyData(need);
+    if (wait) {
+      main.setAttribute('aria-busy', 'true');
+      wait.then(() => {
+        if (seq !== routeSeq) return; // sudah pindah halaman
+        main.removeAttribute('aria-busy');
+        route();
+      }, () => {
+        if (seq !== routeSeq) return;
+        main.removeAttribute('aria-busy');
+        runTeardown();
+        main.innerHTML = `
+          <div class="container notfound">
+            <p class="eyebrow">#N/A</p>
+            <h1 class="display" tabindex="-1">Materi belum bisa dimuat</h1>
+            <p>Periksa koneksi internet, lalu coba lagi.</p>
+            <p><button class="btn btn-primary" type="button" data-retry>Coba lagi</button></p>
+          </div>`;
+        main.querySelector('[data-retry]').addEventListener('click', () => location.reload());
+        document.title = `Gagal memuat · ${SITE}`;
+      });
+      return;
+    }
 
     // Berpindah tahapan di pelajaran yang sama: jangan muat ulang halaman.
     if (parts[0] === 'pelajaran' && parts.length === 3 && lessonPage && lessonPage.id === decodeURIComponent(parts[1])) {
@@ -2872,6 +2916,12 @@
     global.addEventListener('hashchange', route);
     route();
     showFlash();
+    // Muat data slide dan dataset di latar belakang saat peramban senggang, supaya
+    // halaman pelajaran terbuka seketika dan tetap tersedia saat offline.
+    const idle = global.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
+    const prefetch = () => idle(() => { const w = lazyData(['slides', 'datasets']); if (w) w.catch(() => {}); });
+    if (document.readyState === 'complete') prefetch();
+    else global.addEventListener('load', prefetch, { once: true });
     let lastSig = JSON.stringify([u && u.id, Auth.plan(), u && u.name]);
     Auth.on(async () => {
       const cur = Auth.user();

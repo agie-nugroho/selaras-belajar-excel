@@ -8,7 +8,9 @@
  * - Permintaan ke domain lain (Supabase) tidak disentuh sama sekali, jadi data
  *   akun tidak pernah disimpan di cache.
  */
-const VERSION = 'selaras-v3';
+const VERSION = 'selaras-v4';
+// Berkas ber-hash lama menumpuk setiap kali situs diperbarui; simpan yang terbaru saja.
+const MAX_ASSETS = 60;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'js/boot.js'];
 
 self.addEventListener('install', (event) => {
@@ -26,9 +28,17 @@ self.addEventListener('activate', (event) => {
 function store(req, res) {
   if (res.ok && res.type === 'basic') {
     const copy = res.clone();
-    caches.open(VERSION).then((c) => c.put(req, copy));
+    caches.open(VERSION).then((c) => c.put(req, copy).then(() => trimAssets(c)));
   }
   return res;
+}
+
+/** Hapus aset ber-hash paling lama bila jumlahnya melewati batas (urutan keys = urutan disimpan). */
+function trimAssets(cache) {
+  return cache.keys().then((keys) => {
+    const assets = keys.filter((k) => new URL(k.url).pathname.includes('/assets/'));
+    return Promise.all(assets.slice(0, Math.max(0, assets.length - MAX_ASSETS)).map((k) => cache.delete(k)));
+  });
 }
 
 self.addEventListener('fetch', (event) => {
