@@ -2717,6 +2717,7 @@
   /* Tema terang/gelap. Pilihan disimpan; tanpa pilihan, ikut pengaturan perangkat. */
   const themeBtn = document.getElementById('theme-toggle');
   const metaTheme = document.querySelector('meta[name="theme-color"]');
+  const metaScheme = document.querySelector('meta[name="color-scheme"]');
   function syncTheme() {
     const dark = document.documentElement.dataset.theme === 'dark';
     if (themeBtn) {
@@ -2724,6 +2725,8 @@
       themeBtn.title = dark ? 'Ganti ke tema terang' : 'Ganti ke tema gelap';
     }
     if (metaTheme) metaTheme.content = dark ? '#0E1512' : '#0B3D2A';
+    // Scrollbar jendela di Chromium mengikuti meta ini, bukan hanya CSS color-scheme.
+    if (metaScheme) metaScheme.content = dark ? 'dark' : 'light';
   }
   function setTheme(t, save) {
     const root = document.documentElement;
@@ -2790,7 +2793,8 @@
     Auth.on(async () => {
       const cur = Auth.user();
       const sig = JSON.stringify([cur && cur.id, Auth.plan(), cur && cur.name]);
-      if (sig === lastSig) { showFlash(); return; }
+      // Pengguna sama (mis. tamu yang menunggu layanan akun siap): cukup isi ulang tombol akun di navigasi.
+      if (sig === lastSig) { acct.renderNav(); showFlash(); return; }
       const sameUser = JSON.parse(lastSig)[0] === (cur && cur.id);
       lastSig = sig;
       if (sameUser) { rerender(); showFlash(); return; } // hanya paket/nama berubah
