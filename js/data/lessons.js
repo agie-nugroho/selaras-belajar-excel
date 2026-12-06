@@ -468,6 +468,82 @@
     },
 
     {
+      id: 'persen-pembulatan',
+      level: 'pemula',
+      title: 'Persentase dan pembulatan',
+      summary: 'Porsi dari total, persen kenaikan, diskon dan PPN, lalu membulatkan angka dengan fungsi yang tepat.',
+      minutes: 18,
+      goals: [
+        'Menghitung porsi dari total dan persen perubahan tanpa tertukar',
+        'Menghitung harga setelah diskon bertingkat dan PPN',
+        'Memilih ROUND, ROUNDUP, ROUNDDOWN, INT, atau MOD sesuai kebutuhan',
+      ],
+      body: `
+<p>Hampir setiap laporan kerja memuat persen: porsi penjualan, kenaikan dibanding bulan lalu, diskon, pajak. Rumusnya pendek, tetapi salah membagi dengan angka yang keliru bisa membuat kesimpulan laporan terbalik.</p>
+
+<h2>Persen adalah angka biasa</h2>
+<p>Bagi Excel, 25% sama dengan 0,25. Format persen hanya mengubah tampilan. Jadi <code>=B2*25%</code> sama persis dengan <code>=B2*0.25</code>.</p>
+<aside class="note note--warn"><p class="note-label">Jebakan format</p><p>Kalau kamu mengetik 25 lalu memberi format persen, tampilannya menjadi 2500%. Ketik langsung <code>25%</code>, atau <code>0.25</code> lalu beri format persen.</p></aside>
+
+<h2>Tiga rumus persen yang paling sering dipakai</h2>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Kebutuhan</th><th>Pola rumus</th><th>Contoh</th></tr></thead>
+<tbody>
+<tr><td>Porsi dari total</td><td>bagian ÷ total</td><td><code>=B2/SUM($B$2:$B$6)</code></td></tr>
+<tr><td>Persen perubahan</td><td>(baru − lama) ÷ lama</td><td><code>=(C2-B2)/B2</code></td></tr>
+<tr><td>Nilai setelah naik/turun</td><td>nilai × (1 ± persen)</td><td><code>=B2*(1-15%)</code></td></tr>
+</tbody></table></div>
+<p>Pada porsi dari total, kunci range total dengan <code>$</code>. Tanpa itu, range ikut bergeser saat rumus disalin ke bawah dan porsinya tidak lagi berjumlah 100%.</p>
+
+<h2>Persen perubahan: bagi dengan angka lama</h2>
+<p>Penjualan Februari 8 juta, Maret 10 juta. Kenaikannya 2 juta, lalu dibagi angka <em>lama</em>:</p>
+<ol class="trace" aria-label="Cara menghitung persen kenaikan">
+<li><code>=(10000000-8000000)/8000000</code><span>Selisih dibagi angka lama</span></li>
+<li><code>=2000000/8000000</code><span>Selisih 2 juta</span></li>
+<li><code>25%</code><span>Hasil setelah diberi format persen</span></li>
+</ol>
+<p>Kesalahan yang sering terjadi adalah membagi dengan angka baru (2 ÷ 10 = 20%). Hasil negatif berarti turun. Kalau angka lama nol, Excel menampilkan <code>#DIV/0!</code>, karena kenaikan dari nol memang tidak punya persen. Cara menanganinya dibahas di pelajaran Menangani error.</p>
+<aside class="note"><p class="note-label">Persen vs poin persen</p><p>Margin naik dari 20% ke 25% adalah kenaikan <strong>5 poin persen</strong>, tetapi kenaikan <strong>25%</strong> dibanding margin lama. Tulis jelas mana yang kamu maksud di laporan.</p></aside>
+
+<h2>Diskon bertingkat dan PPN</h2>
+<p>Harga Rp200.000 diskon 15% menjadi <code>=200000*(1-15%)</code> = Rp170.000. PPN 11% dihitung dari harga setelah diskon: <code>=170000*(1+11%)</code> = Rp188.700.</p>
+<p>Diskon 10% lalu tambahan 5% <strong>tidak sama</strong> dengan diskon 15%. Rumusnya <code>=B2*(1-10%)*(1-5%)</code>, dan pembeli membayar 85,5% dari harga, bukan 85%.</p>
+<p>Kebalikannya juga sering ditanyakan: harga sudah termasuk PPN Rp111.000, berapa harga sebelum pajak? Bagi, jangan kurangi: <code>=111000/(1+11%)</code> = Rp100.000.</p>
+
+<h2>Membulatkan</h2>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Rumus</th><th class="num">Hasil untuk 12.345,678</th><th>Dipakai untuk</th></tr></thead>
+<tbody>
+<tr><td><code>ROUND(A1,2)</code></td><td class="num">12.345,68</td><td>Pembulatan biasa ke 2 desimal</td></tr>
+<tr><td><code>ROUND(A1,-3)</code></td><td class="num">12.000</td><td>Ke ribuan terdekat, misalnya harga jual</td></tr>
+<tr><td><code>ROUNDUP(A1,0)</code></td><td class="num">12.346</td><td>Selalu ke atas: jumlah kardus, jumlah armada</td></tr>
+<tr><td><code>ROUNDDOWN(A1,0)</code></td><td class="num">12.345</td><td>Selalu ke bawah: paket utuh yang bisa dibuat</td></tr>
+<tr><td><code>INT(A1)</code></td><td class="num">12.345</td><td>Bagian bulat dari angka positif</td></tr>
+</tbody></table></div>
+<p>Argumen kedua menentukan posisi pembulatan: 2 berarti dua angka di belakang koma, 0 berarti bilangan bulat, −2 berarti ratusan, −3 berarti ribuan.</p>
+<p><code>MOD</code> memberi sisa bagi. 17 kardus ditata di rak isi 5: <code>=INT(17/5)</code> = 3 rak penuh, dan <code>=MOD(17,5)</code> = 2 kardus tersisa.</p>
+<aside class="note"><p class="note-label">Format tidak sama dengan ROUND</p><p>Format tanpa desimal hanya menyembunyikan desimal. Nilai aslinya tetap ikut dihitung, sehingga total di laporan bisa berbeda Rp1 dari jumlah angka yang tampil. Kalau angka itu akan ditagihkan atau dicetak, bulatkan dengan <code>ROUND</code>.</p></aside>
+`,
+      exercises: (function () {
+        const sales = () => table(['Produk', 'Februari', 'Maret', 'Perubahan', 'Porsi Maret'], [
+          ['Kopi', 8000000, 10000000], ['Teh', 5000000, 4500000], ['Cokelat', 3200000, 4000000], ['Roti', 2500000, 2500000], ['Jus', 1800000, 2700000],
+        ], [null, RP, RP]);
+        const common = { size: [8, 7], widths: [72, 96, 96, 88, 92] };
+        return [
+          Object.assign({ title: 'Persen perubahan', prompt: 'Di <code>D2</code>, hitung persen perubahan penjualan Maret dibanding Februari. Diuji sampai <code>D6</code>.', data: sales(), answer: 'D2', fill: 'D6', answerFormat: PCT, solution: '=(C2-B2)/B2', hint: 'Kurangi angka baru dengan angka lama, lalu bagi dengan angka lama. Jangan lupa tanda kurung.', explain: 'Teh turun 10% sehingga hasilnya negatif. Roti tidak berubah, jadi 0%.' }, common),
+          Object.assign({ title: 'Porsi dari total', prompt: 'Di <code>E2</code>, hitung porsi penjualan Maret tiap produk terhadap total Maret. Diuji sampai <code>E6</code>, jadi pastikan range totalnya dikunci.', data: sales(), answer: 'E2', fill: 'E6', answerFormat: PCT, requires: ['SUM'], solution: '=C2/SUM($C$2:$C$6)', hint: 'Bagi C2 dengan SUM kolom C. Kunci range SUM dengan tanda $.', explain: 'Jumlah semua porsi selalu 100%. Kalau tidak, ada referensi yang ikut bergeser.' }, common),
+          { title: 'Harga akhir dengan PPN', prompt: 'Di <code>D2</code>, hitung harga akhir: harga dipotong diskon, lalu ditambah PPN 11%, dan dibulatkan ke ratusan terdekat. Diuji sampai <code>D5</code>.', data: table(['Barang', 'Harga', 'Diskon', 'Harga Akhir'], [['Sepatu', 349000, 0.15], ['Tas', 275000, 0.1], ['Jaket', 425000, 0.2], ['Topi', 89000, 0]], [null, RP, PCT]), size: [7, 6], widths: [72, 92, 64, 104], answer: 'D2', fill: 'D5', answerFormat: RP, requires: ['ROUND'], solution: '=ROUND(B2*(1-C2)*(1+11%),-2)', hint: 'Harga × (1 − diskon) × (1 + 11%), lalu bungkus dengan ROUND(…,-2).', explain: '−2 membulatkan ke ratusan. Sepatu: 349.000 × 0,85 × 1,11 = 329.296,5 menjadi 329.300.' },
+          { title: 'Kardus yang dibutuhkan', prompt: 'Setiap pesanan dikemas dalam kardus. Di <code>D2</code>, hitung jumlah kardus yang dibutuhkan. Kardus tidak boleh kurang. Diuji sampai <code>D5</code>.', data: table(['Pesanan', 'Unit', 'Isi/Kardus', 'Kardus'], [['PO-101', 130, 24], ['PO-102', 48, 24], ['PO-103', 7, 12], ['PO-104', 250, 40]]), size: [7, 6], widths: [72, 56, 80, 64], answer: 'D2', fill: 'D5', requires: ['ROUNDUP'], solution: '=ROUNDUP(B2/C2,0)', hint: 'Bagi unit dengan isi per kardus, lalu bulatkan selalu ke atas.', explain: '130 ÷ 24 = 5,4. ROUND akan memberi 5 dan 10 unit tidak terkemas, jadi pakai ROUNDUP.' },
+        ];
+      })(),
+      quiz: [
+        { q: 'Penjualan naik dari 40 juta ke 50 juta. Rumus persen kenaikan yang benar?', options: ['=(50-40)/50', '=(50-40)/40', '=50/40', '=40/50-1'], answer: 1, explain: 'Selisih dibagi angka lama: 10 ÷ 40 = 25%.' },
+        { q: 'Harga Rp100.000 diskon 10% lalu diskon tambahan 10%. Harga akhirnya…', options: ['Rp80.000', 'Rp81.000', 'Rp90.000', 'Rp82.000'], answer: 1, explain: '100.000 × 0,9 × 0,9 = 81.000. Diskon bertingkat dikalikan, bukan dijumlahkan.' },
+        { q: 'Kamu perlu menghitung jumlah bus untuk 130 peserta, satu bus 40 kursi. Fungsi yang tepat?', options: ['ROUND', 'ROUNDDOWN', 'ROUNDUP', 'INT'], answer: 2, explain: '130 ÷ 40 = 3,25. Butuh 4 bus, jadi selalu bulatkan ke atas.' },
+        { q: 'Hasil =ROUND(15750,-3) adalah…', options: ['15.000', '15.700', '15.800', '16.000'], answer: 3, explain: '−3 membulatkan ke ribuan terdekat. 15.750 lebih dekat ke 16.000.' },
+      ],
+    },
+    {
       id: 'format-sel',
       level: 'pemula',
       title: 'Format sel dan angka',
@@ -589,6 +665,140 @@
 
     /* ========================== MENENGAH ========================== */
     {
+      id: 'data-besar',
+      level: 'pemula',
+      title: 'Bekerja dengan data besar dan banyak sheet',
+      summary: 'Freeze Panes, navigasi cepat, Find & Replace, nama range, rumus antar-sheet, dan menyiapkan cetak.',
+      minutes: 15,
+      goals: [
+        'Menjaga judul kolom tetap terlihat saat menggulir ribuan baris',
+        'Memilih dan berpindah di data besar tanpa menyeret mouse',
+        'Merujuk sel di sheet lain dan memberi nama pada range',
+      ],
+      body: `
+<p>Data kerja jarang hanya 10 baris. Laporan penjualan bulanan bisa berisi ribuan transaksi, dan satu file sering punya banyak sheet. Pelajaran ini berisi kebiasaan kecil yang membuat data sebesar itu tetap nyaman dikerjakan.</p>
+
+<h2>Freeze Panes: judul tetap di atas</h2>
+<p>Saat menggulir ke baris 800, kamu tidak lagi melihat judul kolom. Klik sel <code>B2</code>, lalu pilih <em>View → Freeze Panes → Freeze Panes</em>. Baris 1 dan kolom A akan selalu terlihat.</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Klik sel ini dulu</th><th>Yang dikunci</th></tr></thead>
+<tbody>
+<tr><td><code>A2</code></td><td>Baris 1 saja (atau pakai <em>Freeze Top Row</em>)</td></tr>
+<tr><td><code>B1</code></td><td>Kolom A saja (atau <em>Freeze First Column</em>)</td></tr>
+<tr><td><code>B2</code></td><td>Baris 1 dan kolom A sekaligus</td></tr>
+<tr><td><code>C3</code></td><td>Baris 1–2 dan kolom A–B</td></tr>
+</tbody></table></div>
+<p>Aturannya: yang dikunci adalah semua baris di atas dan semua kolom di kiri sel yang kamu klik.</p>
+
+<h2>Navigasi dan memilih data dengan cepat</h2>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Tombol</th><th>Kegunaan</th></tr></thead>
+<tbody>
+<tr><td><kbd>Ctrl</kbd> + <kbd>↓</kbd></td><td>Lompat ke baris terakhir data (berhenti di sel kosong)</td></tr>
+<tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>Memilih dari sel aktif sampai ujung data</td></tr>
+<tr><td><kbd>Ctrl</kbd> + <kbd>A</kbd></td><td>Memilih seluruh blok data di sekitar sel aktif</td></tr>
+<tr><td><kbd>Ctrl</kbd> + <kbd>G</kbd> atau <kbd>F5</kbd></td><td>Go To: ketik alamat, lalu Enter</td></tr>
+<tr><td><kbd>Ctrl</kbd> + <kbd>F</kbd> / <kbd>Ctrl</kbd> + <kbd>H</kbd></td><td>Cari / cari dan ganti</td></tr>
+</tbody></table></div>
+<aside class="note note--warn"><p class="note-label">Sel kosong di tengah data</p><p><kbd>Ctrl</kbd> + panah berhenti di sel kosong. Kalau lompatanmu berhenti di baris 214 padahal data sampai 900, berarti ada baris kosong yang perlu diperiksa. Ini juga cara cepat menemukan data yang bolong.</p></aside>
+
+<h2>Find &amp; Replace untuk merapikan massal</h2>
+<p>Tekan <kbd>Ctrl</kbd> + <kbd>H</kbd>, isi <em>Find what</em> dengan "Jkt" dan <em>Replace with</em> dengan "Jakarta", lalu <em>Replace All</em>. Klik <em>Options</em> untuk mencentang <em>Match entire cell contents</em>, supaya "Jkt" di dalam kata lain tidak ikut terganti.</p>
+
+<h2>Rumus antar-sheet</h2>
+<p>Untuk mengambil sel dari sheet lain, tulis nama sheet, tanda seru, lalu alamatnya:</p>
+<pre class="syntax"><code>=Januari!B2
+='Penjualan Jan'!B2
+=SUM(Januari!E2:E500)</code></pre>
+<p>Nama sheet yang mengandung spasi harus diapit tanda petik satu. Cara paling aman: ketik <code>=</code>, klik tab sheet tujuan, klik selnya, lalu tekan Enter. Excel menulis alamatnya untukmu.</p>
+<p>Kalau sheet Januari, Februari, dan Maret punya tata letak yang sama persis, <code>=SUM(Januari:Maret!B2)</code> menjumlahkan B2 dari ketiganya sekaligus.</p>
+
+<h2>Memberi nama pada range</h2>
+<p>Pilih range harga, klik Name Box di kiri atas, ketik <code>TarifPPN</code> atau <code>DaftarHarga</code>, lalu Enter. Setelah itu rumus bisa ditulis <code>=B2*TarifPPN</code>, yang jauh lebih mudah dibaca daripada <code>=B2*Pengaturan!$C$4</code>. Nama juga otomatis absolut, jadi tidak perlu tanda <code>$</code>. Semua nama bisa diubah di <em>Formulas → Name Manager</em>.</p>
+
+<h2>Menyiapkan cetak</h2>
+<ul>
+<li><em>Page Layout → Print Titles → Rows to repeat at top</em>: baris judul tercetak di setiap halaman.</li>
+<li><em>Scale to Fit → Width: 1 page</em>: semua kolom muat di satu lebar kertas.</li>
+<li><em>View → Page Break Preview</em>: geser garis biru untuk mengatur batas halaman.</li>
+</ul>
+`,
+      exercises: [],
+      quiz: [
+        { q: 'Kamu ingin baris 1 dan kolom A tetap terlihat saat menggulir. Sel mana yang diklik sebelum Freeze Panes?', options: ['A1', 'A2', 'B2', 'B1'], answer: 2, explain: 'Freeze Panes mengunci semua baris di atas dan semua kolom di kiri sel aktif.' },
+        { q: 'Penulisan yang benar untuk sel B2 di sheet bernama Penjualan Jan adalah…', options: ['=Penjualan Jan!B2', "='Penjualan Jan'!B2", '=[Penjualan Jan]B2', '="Penjualan Jan"!B2'], answer: 1, explain: 'Nama sheet berspasi diapit tanda petik satu, lalu tanda seru.' },
+        { q: 'Ctrl + ↓ berhenti di baris 214, padahal data sampai baris 900. Kemungkinan penyebabnya?', options: ['File rusak', 'Ada sel kosong di kolom itu', 'Freeze Panes aktif', 'Filter belum dipasang'], answer: 1, explain: 'Ctrl + panah berhenti di batas antara sel berisi dan sel kosong.' },
+      ],
+    },
+    {
+      id: 'cek-hasil',
+      level: 'pemula',
+      title: 'Memeriksa hasil hitungan sendiri',
+      summary: 'Total kontrol, perbandingan dengan tanda =, status bar, dan cara menelusuri rumus supaya angka di laporan bisa dipertanggungjawabkan.',
+      minutes: 15,
+      goals: [
+        'Membuat total kontrol untuk memastikan jumlah baris dan kolom cocok',
+        'Membandingkan dua angka dengan rumus yang menghasilkan TRUE atau FALSE',
+        'Menemukan range yang tidak mencakup semua data',
+      ],
+      body: `
+<p>Rumus yang salah tetap menghasilkan angka, dan angka itu terlihat sama meyakinkannya dengan angka yang benar. Excel tidak memberi peringatan kalau range SUM kurang satu baris atau ada total yang diketik tangan. Karena itu analis yang teliti selalu menyisihkan beberapa menit untuk memeriksa hasilnya sendiri sebelum laporan dikirim.</p>
+
+<h2>Total kontrol: hitung dua kali dengan jalan berbeda</h2>
+<p>Pada tabel yang punya total per baris dan total per kolom, kedua jalan harus berakhir di angka yang sama. Jumlahkan kolom Total, lalu jumlahkan baris Total. Kalau keduanya berbeda, ada yang salah di salah satu sel.</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Cabang</th><th>Jan</th><th>Feb</th><th>Total</th></tr></thead>
+<tbody>
+<tr><td>Bandung</td><td>120</td><td>135</td><td>255</td></tr>
+<tr><td>Bekasi</td><td>98</td><td>104</td><td>202</td></tr>
+<tr><td><strong>Total</strong></td><td>218</td><td>239</td><td>?</td></tr>
+</tbody></table></div>
+<p>Jumlah kolom Total adalah 255 + 202 = 457. Jumlah baris Total adalah 218 + 239 = 457. Cocok. Cara ini disebut <em>cross-footing</em> dan dipakai di akuntansi sejak sebelum ada komputer.</p>
+
+<h2>Membandingkan dua angka dengan tanda =</h2>
+<p>Rumus yang diawali sama dengan lalu berisi perbandingan menghasilkan <code>TRUE</code> atau <code>FALSE</code>:</p>
+<pre class="syntax"><code>=SUM(E2:E5)=SUM(B6:D6)</code></pre>
+<p>Hasil <code>TRUE</code> berarti kedua total cocok. Untuk mengetahui seberapa jauh selisihnya, kurangkan saja: <code>=E2-SUM(B2:D2)</code>. Selisih 0 berarti cocok, angka lain menunjukkan besar kesalahannya.</p>
+<aside class="note note--warn"><p class="note-label">Desimal bisa menipu</p><p>Komputer menyimpan desimal dalam bentuk biner, jadi <code>=0.1+0.2=0.3</code> bisa menghasilkan FALSE. Untuk angka berdesimal, bulatkan dulu kedua sisi: <code>=ROUND(A1,2)=ROUND(B1,2)</code>.</p></aside>
+
+<h2>Hitung cepat lewat status bar</h2>
+<p>Pilih sebuah range, lalu lihat bilah di bagian bawah jendela Excel. Di sana muncul Average, Count, dan Sum dari sel yang dipilih, tanpa perlu menulis rumus. Klik kanan bilah itu untuk menambah Min dan Max.</p>
+<ul>
+<li>Bandingkan Sum di status bar dengan hasil rumus SUM di laporan.</li>
+<li>Kalau Count di status bar lebih kecil dari jumlah baris yang kamu pilih, ada sel kosong atau angka yang tersimpan sebagai teks.</li>
+</ul>
+
+<h2>Menelusuri rumus</h2>
+<p>Kesalahan paling sering bukan salah fungsi, melainkan salah range. Data bertambah sampai baris 50, tetapi rumusnya masih <code>=SUM(B2:B40)</code>. Tiga cara menemukannya:</p>
+<ol>
+<li>Klik sel rumus lalu tekan <kbd>F2</kbd>. Setiap range yang dirujuk diberi bingkai berwarna di lembar.</li>
+<li>Tekan <kbd>Ctrl</kbd> + <kbd>&#96;</kbd> untuk menampilkan rumus di semua sel. Rumus yang tidak sama dengan tetangganya, atau angka yang diketik di tengah kolom rumus, akan terlihat mencolok.</li>
+<li>Pakai <em>Formulas → Trace Precedents</em> untuk menggambar panah ke sel-sel yang dipakai sebuah rumus.</li>
+</ol>
+<aside class="note"><p class="note-label">Kebiasaan sebelum mengirim laporan</p><p>Periksa satu baris secara manual dengan kalkulator, cocokkan total dengan sumber data, dan pastikan tidak ada angka yang diketik di kolom yang seharusnya berisi rumus.</p></aside>
+`,
+      exercises: (function () {
+        const rekap = () => table(['Cabang', 'Jan', 'Feb', 'Mar', 'Total'], [
+          ['Bandung', 120, 135, 128, 383],
+          ['Bekasi', 98, 104, 110, 312],
+          ['Bogor', 143, 150, 139, 423],
+          ['Depok', 87, 92, 95, 274],
+          ['Total', 448, 481, 472],
+        ]);
+        const common = { size: [9, 7], widths: [80, 52, 52, 52, 60, 72, 72] };
+        return [
+          Object.assign({ title: 'Total kontrol', prompt: 'Kolom Total (E) diketik tangan oleh rekan kerja. Di <code>B8</code>, periksa apakah jumlah <code>E2:E5</code> sama dengan jumlah baris Total <code>B6:D6</code>. Hasilnya harus TRUE atau FALSE.', data: putAll(rekap(), [['A8', H('Cocok?')]]), answer: 'B8', solution: '=SUM(E2:E5)=SUM(B6:D6)', requires: ['SUM'], hint: 'Tulis dua SUM yang dipisahkan tanda =.', explain: 'Hasilnya FALSE: 1.392 dibanding 1.401. Ada total baris yang salah ketik. Soal berikutnya mencari barisnya.' }, common),
+          Object.assign({ title: 'Cari baris yang salah', prompt: 'Di <code>F2</code>, periksa apakah Jan + Feb + Mar sama dengan nilai di kolom Total. Diuji sampai <code>F5</code>.', data: putAll(rekap(), [['F1', H('Cek')]]), answer: 'F2', fill: 'F5', solution: '=SUM(B2:D2)=E2', requires: ['SUM'], hint: 'Bandingkan SUM(B2:D2) dengan E2.', explain: 'Bogor bernilai FALSE: totalnya 432, tetapi yang diketik 423. Angka yang tertukar seperti ini sering terjadi saat input manual.' }, common),
+          Object.assign({ title: 'Besar selisihnya', prompt: 'Di <code>G2</code>, hitung selisih kolom Total dikurangi jumlah Jan sampai Mar. Diuji sampai <code>G5</code>.', data: putAll(rekap(), [['G1', H('Selisih')]]), answer: 'G2', fill: 'G5', solution: '=E2-SUM(B2:D2)', requires: ['SUM'], hint: 'E2 dikurangi SUM(B2:D2).', explain: 'Bogor selisih −9. Selisih yang habis dibagi 9 adalah tanda khas dua digit yang tertukar (432 menjadi 423).' }, common),
+        ];
+      })(),
+      quiz: [
+        { q: 'Rumus =SUM(E2:E5)=SUM(B6:D6) menghasilkan…', options: ['Total kedua range', 'TRUE atau FALSE', 'Selisih kedua total', 'Error karena ada dua tanda ='], answer: 1, explain: 'Tanda = kedua adalah operator pembanding, jadi hasilnya nilai logika.' },
+        { q: 'Data bertambah sampai baris 60, tetapi total masih =SUM(B2:B50). Cara tercepat menemukannya?', options: ['Mengetik ulang semua data', 'Klik sel total lalu tekan F2 untuk melihat bingkai range', 'Mengganti font', 'Menghapus baris 51 sampai 60'], answer: 1, explain: 'F2 memperlihatkan range yang dirujuk. Bingkai yang berhenti di baris 50 langsung terlihat.' },
+        { q: 'Selisih total kontrol adalah 27. Dugaan pertama yang masuk akal?', options: ['Ada dua digit yang tertukar saat mengetik', 'Rumus SUM rusak', 'Excel salah hitung', 'Ada baris tersembunyi'], answer: 0, explain: 'Selisih yang habis dibagi 9 sering berasal dari digit tertukar, misalnya 52 diketik 25.' },
+      ],
+    },
+    {
       id: 'logika-if',
       level: 'menengah',
       title: 'Logika: IF, AND, OR, dan IFS',
@@ -656,6 +866,62 @@
       ],
     },
 
+    {
+      id: 'logika-lanjut',
+      level: 'menengah',
+      title: 'Logika lanjutan: SWITCH, NOT, dan aturan bertingkat',
+      summary: 'Menerjemahkan aturan bisnis yang rumit ke rumus yang tetap mudah dibaca dan diperiksa.',
+      minutes: 18,
+      goals: [
+        'Memetakan kode ke nama dengan SWITCH',
+        'Menggabungkan AND, OR, dan NOT dalam satu syarat',
+        'Menghindari kesalahan umum pada syarat rentang dan sel kosong',
+      ],
+      body: `
+<p>Aturan di tempat kerja jarang berupa satu syarat. "Bonus diberikan jika target tercapai dan masa kerja minimal 2 tahun, atau statusnya karyawan tetap" adalah contoh yang umum. Pelajaran ini membahas cara menulis aturan seperti itu tanpa tersesat di tanda kurung.</p>
+
+<h2>SWITCH: mencocokkan nilai persis</h2>
+<p>Kalau syaratnya berupa "sama dengan" untuk beberapa nilai, <code>SWITCH</code> lebih ringkas daripada IF bertingkat:</p>
+<pre class="syntax"><code>=SWITCH(B2, "J","Jakarta", "B","Bandung", "S","Surabaya", "Lainnya")</code></pre>
+<p>Bentuknya: nilai yang diperiksa, lalu pasangan <em>cocok, hasil</em>, dan satu nilai cadangan di akhir. Tanpa cadangan, kode yang tidak terdaftar menghasilkan <code>#N/A</code>.</p>
+<p>SWITCH hanya untuk kecocokan persis. Untuk rentang (≥ 85, ≥ 75, …) tetap pakai IFS. Kalau daftarnya panjang atau sering berubah, simpan di tabel terpisah dan ambil dengan XLOOKUP.</p>
+
+<h2>Menggabungkan AND, OR, dan NOT</h2>
+<p>Pecah aturannya menjadi kalimat pendek sebelum menulis rumus:</p>
+<ol>
+<li>Target tercapai: <code>B2&gt;=C2</code></li>
+<li>Senior <em>atau</em> karyawan tetap: <code>OR(D2&gt;=2, E2="Tetap")</code></li>
+<li>Keduanya harus benar: <code>AND(langkah 1, langkah 2)</code></li>
+</ol>
+<pre class="syntax"><code>=IF(AND(B2&gt;=C2, OR(D2&gt;=2, E2="Tetap")), "Bonus", "-")</code></pre>
+<p><code>NOT</code> membalik hasil. <code>NOT(E2="Kontrak")</code> sama dengan <code>E2&lt;&gt;"Kontrak"</code>. Pakai yang lebih mudah dibaca oleh rekan kerjamu.</p>
+
+<h2>Tiga kesalahan yang paling sering</h2>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Ditulis</th><th>Masalahnya</th><th>Yang benar</th></tr></thead>
+<tbody>
+<tr><td><code>=IF(60&lt;=B2&lt;=80, …)</code></td><td>Excel tidak membaca perbandingan berantai</td><td><code>AND(B2&gt;=60, B2&lt;=80)</code></td></tr>
+<tr><td><code>=IF(B2="Jakarta" OR "Bandung", …)</code></td><td>OR adalah fungsi, bukan kata sambung</td><td><code>OR(B2="Jakarta", B2="Bandung")</code></td></tr>
+<tr><td><code>=IF(B2&lt;50, "Kurang", …)</code></td><td>Sel kosong dianggap 0, jadi ikut "Kurang"</td><td><code>IF(B2="", "", IF(B2&lt;50, …))</code></td></tr>
+</tbody></table></div>
+
+<h2>TRUE dan FALSE bisa dihitung</h2>
+<p>Dalam perhitungan, TRUE bernilai 1 dan FALSE bernilai 0. Karena itu <code>=(B2&gt;=75)*(C2&gt;=80%)</code> menghasilkan 1 hanya jika kedua syarat benar. Pola perkalian ini sama dengan AND, dan menjadi dasar FILTER serta SUMPRODUCT di level Mahir.</p>
+<aside class="note"><p class="note-label">Tulis aturan sebagai tabel</p><p>Untuk aturan yang lebih dari tiga cabang, buat tabel keputusan di samping data: kolom syarat dan kolom hasil. Rumus menjadi pendek, dan orang non-teknis bisa memeriksa aturannya tanpa membaca rumus.</p></aside>
+`,
+      exercises: (function () {
+        return [
+          { title: 'Kode ke nama kota', prompt: 'Di <code>C2</code>, ubah kode cabang menjadi nama kota: J = Jakarta, B = Bandung, S = Surabaya, selain itu "Lainnya". Diuji sampai <code>C7</code>.', data: table(['No Order', 'Kode', 'Kota'], [['A-01', 'J'], ['A-02', 'S'], ['A-03', 'B'], ['A-04', 'M'], ['A-05', 'J'], ['A-06', 'B']]), size: [9, 5], widths: [72, 56, 96], answer: 'C2', fill: 'C7', requires: ['SWITCH'], solution: '=SWITCH(B2,"J","Jakarta","B","Bandung","S","Surabaya","Lainnya")', hint: 'SWITCH(B2, "J","Jakarta", …, "Lainnya")', explain: 'Kode M tidak terdaftar, jadi mendapat nilai cadangan "Lainnya".' },
+          { title: 'Aturan bonus', prompt: 'Bonus diberikan jika penjualan ≥ target <strong>dan</strong> (masa kerja ≥ 2 tahun <strong>atau</strong> status "Tetap"). Di <code>F2</code>, tampilkan "Bonus" atau "-". Diuji sampai <code>F7</code>.', data: table(['Nama', 'Penjualan', 'Target', 'Masa Kerja', 'Status', 'Bonus'], [['Rina', 120, 100, 1, 'Tetap'], ['Dimas', 95, 100, 4, 'Tetap'], ['Sari', 140, 120, 3, 'Kontrak'], ['Bayu', 110, 100, 1, 'Kontrak'], ['Lala', 100, 100, 2, 'Kontrak'], ['Tono', 80, 90, 5, 'Tetap']]), size: [9, 8], widths: [64, 72, 60, 80, 72, 64], answer: 'F2', fill: 'F7', requires: ['AND', 'OR'], solution: '=IF(AND(B2>=C2,OR(D2>=2,E2="Tetap")),"Bonus","-")', hint: 'Tulis OR(…) dulu untuk bagian dalam kurung, lalu masukkan ke AND bersama syarat target.', explain: 'Bayu mencapai target tetapi masa kerjanya 1 tahun dan statusnya Kontrak, jadi tidak dapat bonus. Lala tepat di target dan tepat 2 tahun, jadi dapat.' },
+          { title: 'Abaikan sel kosong', prompt: 'Di <code>C2</code>, tulis "Remedial" jika nilai di bawah 60, "Lulus" jika 60 ke atas, dan biarkan kosong ("") jika nilainya belum diisi. Diuji sampai <code>C7</code>.', data: table(['Nama', 'Nilai', 'Status'], [['Rina', 82], ['Dimas', 55], ['Sari', null], ['Bayu', 60], ['Lala', null], ['Tono', 41]]), size: [9, 5], widths: [64, 56, 88], answer: 'C2', fill: 'C7', solution: '=IF(B2="","",IF(B2<60,"Remedial","Lulus"))', hint: 'Periksa B2="" lebih dulu, baru periksa nilainya.', explain: 'Tanpa pemeriksaan sel kosong, Sari dan Lala akan tercatat Remedial karena sel kosong dianggap 0.' },
+        ];
+      })(),
+      quiz: [
+        { q: 'Hasil =SWITCH("X","A",1,"B",2) adalah…', options: ['0', '#N/A', 'FALSE', '2'], answer: 1, explain: 'Tidak ada yang cocok dan tidak ada nilai cadangan, jadi hasilnya #N/A.' },
+        { q: 'Cara benar menguji apakah A1 di antara 10 dan 20 (inklusif)?', options: ['=10<=A1<=20', '=AND(A1>=10,A1<=20)', '=OR(A1>=10,A1<=20)', '=A1>=10 AND A1<=20'], answer: 1, explain: 'Keduanya harus benar, jadi pakai AND dengan dua perbandingan terpisah.' },
+        { q: 'Jika A1 = 80 dan B1 = 70%, hasil =(A1>=75)*(B1>=80%) adalah…', options: ['1', '0', 'TRUE', '#VALUE!'], answer: 1, explain: 'TRUE × FALSE = 1 × 0 = 0.' },
+      ],
+    },
     {
       id: 'fungsi-kondisional',
       level: 'menengah',
@@ -725,6 +991,132 @@
       ],
     },
 
+    {
+      id: 'ringkasan-statistik',
+      level: 'menengah',
+      title: 'Ringkasan statistik untuk laporan',
+      summary: 'Rata-rata atau median, nilai ekstrem per kelompok, distribusi frekuensi, dan total yang ikut filter.',
+      minutes: 20,
+      goals: [
+        'Memilih antara rata-rata dan median saat ada nilai ekstrem',
+        'Mencari nilai tertinggi dan terendah per kelompok dengan MAXIFS dan MINIFS',
+        'Membuat tabel distribusi frekuensi dengan COUNTIFS',
+      ],
+      body: `
+<p>Laporan yang baik tidak hanya menyebut total. Pembaca juga ingin tahu nilai yang umum, yang paling tinggi, yang paling rendah, dan bagaimana sebarannya. Semua itu bisa dihitung dengan fungsi yang sudah kamu kenal, ditambah beberapa yang baru.</p>
+
+<h2>Rata-rata bisa menyesatkan</h2>
+<p>Lima karyawan bergaji 5, 5, 6, 6, dan 7 juta, lalu satu direktur bergaji 60 juta. Rata-ratanya 14,8 juta, padahal tidak ada satu pun karyawan yang gajinya mendekati angka itu.</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Ukuran</th><th>Rumus</th><th class="num">Hasil</th><th>Artinya</th></tr></thead>
+<tbody>
+<tr><td>Rata-rata</td><td><code>AVERAGE</code></td><td class="num">14,8 juta</td><td>Total dibagi jumlah data. Tertarik oleh nilai ekstrem.</td></tr>
+<tr><td>Median</td><td><code>MEDIAN</code></td><td class="num">6 juta</td><td>Nilai tengah setelah diurutkan. Tahan terhadap nilai ekstrem.</td></tr>
+</tbody></table></div>
+<p>Untuk gaji, harga rumah, nilai transaksi, dan waktu tunggu, median biasanya lebih jujur menggambarkan "yang umum". Laporkan keduanya kalau selisihnya besar, karena selisih itu sendiri adalah temuan: ada nilai ekstrem yang perlu diperiksa.</p>
+
+<h2>Tertinggi dan terendah per kelompok</h2>
+<pre class="syntax"><code>=MAXIFS(D2:D500, B2:B500, "Bandung")
+=MINIFS(D2:D500, B2:B500, "Bandung", C2:C500, "Kopi")
+=AVERAGEIFS(D2:D500, B2:B500, "Bandung")</code></pre>
+<p>Polanya sama dengan SUMIFS: range yang dihitung lebih dulu, lalu pasangan range syarat dan syaratnya. Kalau tidak ada data yang cocok, MAXIFS dan MINIFS menghasilkan 0, bukan error. Periksa dengan COUNTIFS bila hasil 0 terasa aneh.</p>
+
+<h2>Distribusi frekuensi</h2>
+<p>Pertanyaan seperti "berapa transaksi di bawah 50 ribu, 50–100 ribu, dan di atas 100 ribu?" dijawab dengan tabel kelompok (sering disebut <em>bin</em>). Tulis batas bawah dan batas atas tiap kelompok, lalu hitung dengan COUNTIFS:</p>
+<pre class="syntax"><code>=COUNTIFS($B$2:$B$500, "&gt;="&amp;E2, $B$2:$B$500, "&lt;"&amp;F2)</code></pre>
+<p>Pakai <code>&gt;=</code> untuk batas bawah dan <code>&lt;</code> untuk batas atas, supaya nilai yang tepat di batas hanya masuk ke satu kelompok. Jumlah semua kelompok harus sama dengan jumlah data. Kalau tidak, ada nilai yang tidak tertangkap batasmu.</p>
+
+<h2>Total yang ikut filter: SUBTOTAL</h2>
+<p><code>SUM</code> tetap menjumlah baris yang disembunyikan filter. <code>SUBTOTAL</code> hanya menghitung baris yang terlihat:</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Rumus</th><th>Hasil</th></tr></thead>
+<tbody>
+<tr><td><code>=SUBTOTAL(9, D2:D500)</code></td><td>Jumlah baris yang terlihat</td></tr>
+<tr><td><code>=SUBTOTAL(1, D2:D500)</code></td><td>Rata-rata baris yang terlihat</td></tr>
+<tr><td><code>=SUBTOTAL(3, D2:D500)</code></td><td>Jumlah sel terisi yang terlihat</td></tr>
+</tbody></table></div>
+
+<aside class="note"><p class="note-label">Di Excel tersedia juga</p><p><code>STDEV.S</code> (simpangan baku), <code>PERCENTILE.INC</code>, <code>QUARTILE.INC</code>, dan <code>MODE.SNGL</code>. Fungsi ini belum bisa dicoba di lembar situs ini, tetapi cara pakainya sama: <code>=PERCENTILE.INC(B2:B500, 0.9)</code> memberi nilai yang lebih tinggi dari 90% data.</p></aside>
+`,
+      exercises: (function () {
+        const trx = () => table(['ID', 'Cabang', 'Nilai'], [
+          ['T01', 'Bandung', 45000], ['T02', 'Jakarta', 128000], ['T03', 'Bandung', 76000], ['T04', 'Surabaya', 52000], ['T05', 'Jakarta', 39000], ['T06', 'Bandung', 210000],
+          ['T07', 'Surabaya', 98000], ['T08', 'Jakarta', 64000], ['T09', 'Bandung', 30000], ['T10', 'Jakarta', 150000], ['T11', 'Surabaya', 47000], ['T12', 'Bandung', 88000],
+        ], [null, null, RP]);
+        return [
+          { title: 'Median nilai transaksi', prompt: 'Di <code>F2</code>, hitung median nilai transaksi. Bandingkan dengan rata-ratanya di <code>F3</code> yang sudah tersedia.', data: putAll(trx(), [['E2', H('Median')], ['E3', H('Rata-rata')], ['F3', { v: '=AVERAGE(C2:C13)', f: RP }]]), size: [15, 7], widths: [48, 80, 88, 24, 80, 96], answer: 'F2', answerFormat: RP, requires: ['MEDIAN'], solution: '=MEDIAN(C2:C13)', hint: 'MEDIAN(range_nilai)', explain: 'Rata-rata lebih tinggi dari median karena satu transaksi 210 ribu menarik rata-rata ke atas.' },
+          { title: 'Transaksi terbesar per cabang', prompt: 'Di <code>F2</code>, tampilkan nilai transaksi tertinggi untuk cabang yang tertulis di <code>E2</code>. Diuji sampai <code>F4</code>.', data: putAll(trx(), [['E1', H('Cabang')], ['F1', H('Tertinggi')], ['E2', 'Bandung'], ['E3', 'Jakarta'], ['E4', 'Surabaya']]), size: [15, 7], widths: [48, 80, 88, 24, 80, 96], answer: 'F2', fill: 'F4', answerFormat: RP, requires: ['MAXIFS'], solution: '=MAXIFS($C$2:$C$13,$B$2:$B$13,E2)', hint: 'MAXIFS(range_nilai, range_cabang, E2). Kunci kedua range dengan $.', explain: 'Merujuk E2 sebagai syarat membuat rumus yang sama bisa dipakai untuk semua cabang.' },
+          { title: 'Distribusi frekuensi', prompt: 'Di <code>G2</code>, hitung jumlah transaksi yang nilainya ≥ batas bawah (kolom E) dan &lt; batas atas (kolom F). Diuji sampai <code>G5</code>.', data: putAll(trx(), [['E1', H('Dari')], ['F1', H('Sampai')], ['G1', H('Jumlah')], ['E2', { v: 0, f: RP }], ['F2', { v: 50000, f: RP }], ['E3', { v: 50000, f: RP }], ['F3', { v: 100000, f: RP }], ['E4', { v: 100000, f: RP }], ['F4', { v: 200000, f: RP }], ['E5', { v: 200000, f: RP }], ['F5', { v: 1000000, f: RP }]]), size: [15, 8], widths: [48, 80, 88, 24, 80, 80, 64], answer: 'G2', fill: 'G5', requires: ['COUNTIFS'], solution: '=COUNTIFS($C$2:$C$13,">="&E2,$C$2:$C$13,"<"&F2)', hint: 'Dua syarat pada range yang sama: ">="&E2 dan "<"&F2.', explain: 'Totalnya 12, sama dengan jumlah transaksi. Seandainya ada transaksi tepat 50.000, ia hanya masuk kelompok kedua karena batas atas memakai tanda <.' },
+        ];
+      })(),
+      quiz: [
+        { q: 'Data waktu tunggu (menit): 5, 6, 6, 7, 95. Ukuran yang paling mewakili waktu tunggu umum adalah…', options: ['Rata-rata (23,8)', 'Median (6)', 'Maksimum (95)', 'Total (119)'], answer: 1, explain: 'Satu nilai ekstrem (95) menarik rata-rata jauh ke atas. Median tetap 6.' },
+        { q: 'MAXIFS tidak menemukan data yang cocok. Hasilnya…', options: ['#N/A', '0', 'Kosong', '#VALUE!'], answer: 1, explain: 'MAXIFS dan MINIFS mengembalikan 0 jika tidak ada data yang memenuhi syarat.' },
+        { q: 'Data difilter hanya menampilkan Bandung. Rumus yang menjumlah baris terlihat saja adalah…', options: ['=SUM(D2:D500)', '=SUBTOTAL(9,D2:D500)', '=SUMIF(D2:D500,">0")', '=COUNT(D2:D500)'], answer: 1, explain: 'SUBTOTAL dengan kode 9 hanya menjumlah baris yang terlihat.' },
+      ],
+    },
+    {
+      id: 'statistik-sebaran',
+      level: 'menengah',
+      title: 'Sebaran data: simpangan baku, kuartil, dan pencilan',
+      summary: 'Mengukur seberapa beragam data dengan STDEV.S dan kuartil, lalu menandai pencilan dengan aturan IQR tanpa asal menghapus.',
+      minutes: 22,
+      goals: [
+        'Menjelaskan arti simpangan baku dan memilih STDEV.S atau STDEV.P',
+        'Menghitung kuartil, persentil, dan rentang antarkuartil (IQR)',
+        'Menandai pencilan dengan aturan 1,5 × IQR',
+      ],
+      body: `
+<p>Dua toko punya rata-rata waktu antar 30 menit. Di toko pertama hampir semua pesanan tiba di menit 28 sampai 32. Di toko kedua ada yang 10 menit dan ada yang 60 menit. Rata-ratanya sama, pengalaman pelanggannya sangat berbeda. Ukuran sebaran menjawab pertanyaan yang tidak bisa dijawab rata-rata: seberapa konsisten datanya.</p>
+
+<h2>Simpangan baku</h2>
+<p>Simpangan baku (<em>standard deviation</em>) kira-kira adalah jarak rata-rata setiap data ke nilai rata-ratanya. Satuannya sama dengan datanya, jadi simpangan baku 4 menit pada data waktu antar mudah dibayangkan.</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Fungsi</th><th>Dipakai saat</th></tr></thead>
+<tbody>
+<tr><td><code>STDEV.S</code></td><td>Datanya sampel, misalnya 200 pesanan dari ribuan pesanan bulan ini. Ini pilihan yang paling sering tepat.</td></tr>
+<tr><td><code>STDEV.P</code></td><td>Datanya mencakup seluruh populasi, misalnya nilai semua karyawan di satu divisi.</td></tr>
+</tbody></table></div>
+<p><code>STDEV</code> tanpa akhiran adalah nama lama dari <code>STDEV.S</code>. Untuk membandingkan sebaran dua kelompok yang skalanya berbeda, bagi simpangan baku dengan rata-ratanya. Hasilnya disebut koefisien variasi: <code>=STDEV.S(B2:B200)/AVERAGE(B2:B200)</code>.</p>
+
+<h2>Kuartil dan persentil</h2>
+<p>Kuartil membagi data yang sudah diurutkan menjadi empat bagian sama banyak:</p>
+<pre class="syntax"><code>=QUARTILE.INC(range, 1)   Q1: 25% data berada di bawahnya
+=QUARTILE.INC(range, 2)   Q2: sama dengan MEDIAN
+=QUARTILE.INC(range, 3)   Q3: 75% data berada di bawahnya</code></pre>
+<p>Persentil lebih bebas: <code>=PERCENTILE.INC(B2:B200, 0.9)</code> memberi batas 10% pesanan paling lama. Angka seperti ini sering dipakai sebagai target layanan, misalnya "90% pesanan tiba di bawah 40 menit".</p>
+<p>Selisih Q3 dan Q1 disebut rentang antarkuartil (IQR). IQR menunjukkan lebar 50% data di bagian tengah dan tidak terpengaruh nilai ekstrem.</p>
+
+<h2>Menandai pencilan dengan aturan IQR</h2>
+<p>Pencilan (<em>outlier</em>) adalah nilai yang jauh dari kebanyakan data. Aturan yang umum dipakai:</p>
+<ol class="trace" aria-label="Batas pencilan">
+<li><code>Batas bawah</code><span>Q1 − 1,5 × IQR</span></li>
+<li><code>Batas atas</code><span>Q3 + 1,5 × IQR</span></li>
+<li><code>Di luar batas</code><span>ditandai sebagai pencilan</span></li>
+</ol>
+<pre class="syntax"><code>=IF(B2&gt;$F$3+1.5*($F$3-$F$2), "Pencilan", "Normal")</code></pre>
+<p>Dengan Q1 di <code>F2</code> dan Q3 di <code>F3</code>, rumusnya pendek dan mudah diperiksa.</p>
+<aside class="note note--warn"><p class="note-label">Tandai, jangan langsung hapus</p><p>Pesanan 95 menit bisa jadi salah input jam, bisa juga pesanan yang memang terlambat karena hujan. Yang pertama boleh diperbaiki. Yang kedua justru informasi penting bagi manajer. Periksa dulu penyebabnya, lalu tulis keputusanmu di catatan analisis.</p></aside>
+
+<h2>Nilai yang paling sering muncul</h2>
+<p><code>=MODE.SNGL(C2:C200)</code> memberi angka yang paling sering muncul, misalnya jumlah item per pesanan yang paling umum. Untuk data kategori seperti nama produk, pakai <code>COUNTIF</code> per kategori lalu cari yang terbesar.</p>
+`,
+      exercises: (function () {
+        const durasi = [32, 28, 35, 41, 30, 29, 33, 95, 31, 36, 27, 34];
+        const base = () => table(['Pesanan', 'Durasi (mnt)', 'Status'], durasi.map((v, i) => [`ORD-${String(i + 1).padStart(2, '0')}`, v]));
+        const common = { size: [15, 7], widths: [72, 92, 80, 24, 110, 72] };
+        return [
+          Object.assign({ title: 'Simpangan baku', prompt: 'Data berisi 12 pesanan yang diambil acak dari pesanan bulan ini. Di <code>F2</code>, hitung simpangan baku durasi antar.', data: putAll(base(), [['E2', 'Simpangan baku']]), answer: 'F2', answerFormat: '0.0', solution: '=STDEV.S(B2:B13)', requires: ['STDEV.S'], hint: 'Datanya sampel, jadi pakai STDEV.S.', explain: 'Sekitar 18,5 menit, besar sekali untuk rata-rata 37,6 menit. Penyebabnya satu pesanan 95 menit. Tanpa pesanan itu simpangan bakunya hanya sekitar 4,1 menit.' }, common),
+          Object.assign({ title: 'Rentang antarkuartil', prompt: 'Di <code>F4</code>, hitung IQR, yaitu kuartil ketiga dikurangi kuartil pertama.', data: putAll(base(), [['E4', 'IQR']]), answer: 'F4', answerFormat: '0.00', solution: '=QUARTILE.INC(B2:B13,3)-QUARTILE.INC(B2:B13,1)', requires: ['QUARTILE.INC'], hint: 'QUARTILE.INC(B2:B13,3) dikurangi QUARTILE.INC(B2:B13,1).', explain: 'Q1 = 29,75 dan Q3 = 35,25, jadi IQR = 5,5 menit. Separuh pesanan di bagian tengah hanya berbeda 5,5 menit satu sama lain.' }, common),
+          Object.assign({ title: 'Tandai pencilan', prompt: 'Q1 ada di <code>F2</code> dan Q3 di <code>F3</code>. Di <code>C2</code>, tulis "Pencilan" jika durasi lebih besar dari Q3 + 1,5 × IQR, selain itu "Normal". Diuji sampai <code>C13</code>.', data: putAll(base(), [['E2', 'Q1'], ['F2', 29.75], ['E3', 'Q3'], ['F3', 35.25]]), answer: 'C2', fill: 'C13', solution: '=IF(B2>$F$3+1.5*($F$3-$F$2),"Pencilan","Normal")', requires: ['IF'], hint: 'Batas atasnya $F$3+1.5*($F$3-$F$2). Kunci dengan $ supaya tidak bergeser saat disalin.', explain: 'Batas atas 43,5 menit. Hanya ORD-08 (95 menit) yang melewatinya. ORD-04 (41 menit) memang lebih lama, tetapi masih wajar.' }, common),
+        ];
+      })(),
+      quiz: [
+        { q: 'Kamu punya data 300 pesanan dari total 12.000 pesanan tahun ini. Fungsi simpangan baku yang tepat?', options: ['STDEV.P', 'STDEV.S', 'AVERAGE', 'MODE.SNGL'], answer: 1, explain: 'Datanya sampel dari populasi yang lebih besar, jadi STDEV.S.' },
+        { q: 'Q1 = 20 dan Q3 = 30. Berapa batas atas pencilan menurut aturan 1,5 × IQR?', options: ['45', '35', '30', '50'], answer: 0, explain: 'IQR = 10. Batas atas = 30 + 1,5 × 10 = 45.' },
+        { q: 'Satu nilai ditandai pencilan. Tindakan pertama yang paling tepat?', options: ['Langsung menghapusnya', 'Mengganti dengan rata-rata', 'Memeriksa penyebabnya: salah input atau kejadian nyata', 'Mengabaikan seluruh kolom'], answer: 2, explain: 'Pencilan bisa berupa kesalahan data atau informasi penting. Keputusannya bergantung pada penyebabnya.' },
+      ],
+    },
     {
       id: 'fungsi-teks',
       level: 'menengah',
@@ -801,6 +1193,73 @@
     },
 
     {
+      id: 'membersihkan-data',
+      level: 'menengah',
+      title: 'Membersihkan data mentah',
+      summary: 'Angka yang tersimpan sebagai teks, tanggal yang tidak terbaca, data ganda, dan sel kosong: cara menemukan dan memperbaikinya.',
+      minutes: 22,
+      goals: [
+        'Mengenali angka dan tanggal yang tersimpan sebagai teks',
+        'Mengubah teks seperti "Rp 125.000" dan "05/03/2026" menjadi nilai yang bisa dihitung',
+        'Menandai data ganda tanpa langsung menghapusnya',
+      ],
+      body: `
+<p>Data dari sistem lain, formulir online, atau rekap manual hampir tidak pernah langsung siap dianalisis. Sebagian besar waktu analis habis di tahap ini. Kabar baiknya, masalahnya cenderung berulang, jadi cara memperbaikinya juga bisa diulang.</p>
+
+<h2>Periksa dulu sebelum mengubah</h2>
+<p>Sebelum memperbaiki apa pun, jawab beberapa pertanyaan ini. Semuanya bisa dijawab dengan rumus pendek:</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Pertanyaan</th><th>Cara memeriksa</th></tr></thead>
+<tbody>
+<tr><td>Berapa sel kosong di kolom ini?</td><td><code>=COUNTBLANK(D2:D500)</code></td></tr>
+<tr><td>Apakah semua isi kolom angka benar-benar angka?</td><td>Bandingkan <code>=COUNT(D2:D500)</code> dengan <code>=COUNTA(D2:D500)</code></td></tr>
+<tr><td>Ada berapa nilai berbeda di kolom kategori?</td><td><code>=UNIQUE(C2:C500)</code>, lalu periksa ejaan yang mirip</td></tr>
+<tr><td>Apakah ada ID yang muncul dua kali?</td><td><code>=COUNTIF($A$2:$A$500,A2)</code> di kolom bantu</td></tr>
+</tbody></table></div>
+<p>Kalau <code>COUNT</code> lebih kecil dari <code>COUNTA</code>, ada sel yang terlihat seperti angka tetapi tersimpan sebagai teks. Tandanya: rata kiri, segitiga hijau kecil di pojok sel, dan tidak ikut dijumlah oleh SUM.</p>
+
+<h2>Angka yang tersimpan sebagai teks</h2>
+<p>Hasil ekspor sering menulis harga seperti <code>Rp 125.000</code>. Bagi Excel ini teks biasa. Buang bagian yang bukan angka dengan <code>SUBSTITUTE</code>, lalu ubah dengan <code>VALUE</code>:</p>
+<ol class="trace" aria-label="Mengubah Rp 125.000 menjadi angka">
+<li><code>SUBSTITUTE(B2,"Rp ","")</code><span>"125.000"</span></li>
+<li><code>SUBSTITUTE(…,".","")</code><span>"125000", masih teks</span></li>
+<li><code>VALUE(…)</code><span>125000, sekarang angka</span></li>
+</ol>
+<aside class="note note--warn"><p class="note-label">Titik dan koma</p><p>Di format Indonesia titik adalah pemisah ribuan dan koma adalah desimal. Di format Inggris sebaliknya. Data dari sistem luar negeri bisa membuat 1.250 terbaca sebagai satu koma dua lima. Selalu periksa beberapa baris hasil konversi dengan angka aslinya.</p></aside>
+
+<h2>Tanggal yang tidak terbaca</h2>
+<p>Tanggal <code>05/03/2026</code> bisa terbaca 5 Maret atau 3 Mei, tergantung pengaturan komputer. Kalau tersimpan sebagai teks, susun ulang dengan <code>DATE</code> supaya tidak ada tebakan:</p>
+<pre class="syntax"><code>=DATE(RIGHT(B2,4), MID(B2,4,2), LEFT(B2,2))</code></pre>
+<p><code>RIGHT</code> mengambil tahun, <code>MID</code> mengambil bulan dari karakter ke-4, <code>LEFT</code> mengambil tanggal. Hasilnya tanggal sungguhan yang bisa diurutkan, difilter, dan dihitung selisihnya.</p>
+
+<h2>Data ganda</h2>
+<p>Jangan langsung menghapus baris yang terlihat sama. Dua transaksi dengan nilai sama di hari yang sama bisa saja memang dua pembelian. Tandai dulu, lalu periksa:</p>
+<pre class="syntax"><code>=IF(COUNTIF($A$2:$A$500, A2)&gt;1, "Ganda", "Unik")</code></pre>
+<p>Kalau yang ingin dipertahankan hanya kemunculan pertama, persempit range-nya sampai baris itu sendiri: <code>=COUNTIF($A$2:A2, A2)</code>. Hasil 1 berarti kemunculan pertama, 2 ke atas berarti pengulangan. Setelah yakin, Excel punya <em>Data → Remove Duplicates</em>.</p>
+
+<h2>Sel kosong</h2>
+<p>Sel kosong punya arti yang berbeda-beda. "Diskon" kosong mungkin berarti 0, sedangkan "Kota" kosong berarti tidak diketahui. Jangan isi semuanya dengan 0. Pilih per kolom, lalu catat keputusanmu:</p>
+<ul>
+<li>Isi dengan nilai yang masuk akal: <code>=IF(D2="", 0, D2)</code> untuk diskon.</li>
+<li>Beri label: <code>=IF(C2="", "Tidak diketahui", C2)</code> untuk kategori.</li>
+<li>Biarkan kosong dan sebutkan di laporan berapa baris yang tidak lengkap.</li>
+</ul>
+<aside class="note"><p class="note-label">Jangan timpa data asli</p><p>Kerjakan pembersihan di kolom baru atau sheet baru. Data mentah tetap utuh, sehingga setiap langkah bisa diperiksa ulang. Ini juga yang dilakukan Power Query secara otomatis.</p></aside>
+`,
+      exercises: (function () {
+        return [
+          { title: 'Harga teks menjadi angka', prompt: 'Kolom B berisi harga dari hasil ekspor, misalnya "Rp 125.000". Di <code>C2</code>, ubah menjadi angka. Diuji sampai <code>C7</code>.', data: table(['Produk', 'Harga (teks)', 'Harga'], [['Kemeja', 'Rp 125.000'], ['Celana', 'Rp 189.500'], ['Kaos', 'Rp 79.000'], ['Jaket', 'Rp 349.000'], ['Topi', 'Rp 45.000'], ['Sabuk', 'Rp 1.250.000']]), size: [9, 5], widths: [72, 104, 96], answer: 'C2', fill: 'C7', answerFormat: RP, requires: ['VALUE', 'SUBSTITUTE'], solution: '=VALUE(SUBSTITUTE(SUBSTITUTE(B2,"Rp ",""),".",""))', hint: 'Buang "Rp " dan semua titik dengan dua SUBSTITUTE, lalu bungkus dengan VALUE.', explain: 'Sabuk Rp 1.250.000 punya dua titik. SUBSTITUTE mengganti semuanya sekaligus.' },
+          { title: 'Tanggal teks menjadi tanggal', prompt: 'Kolom B berisi tanggal dalam bentuk teks hari/bulan/tahun. Di <code>C2</code>, ubah menjadi tanggal sungguhan. Diuji sampai <code>C6</code>.', data: table(['ID', 'Tanggal (teks)', 'Tanggal'], [['F-01', '05/03/2026'], ['F-02', '28/02/2026'], ['F-03', '11/12/2025'], ['F-04', '01/04/2026'], ['F-05', '30/01/2026']]), size: [8, 5], widths: [56, 104, 96], answer: 'C2', fill: 'C6', answerFormat: DT, requires: ['DATE'], solution: '=DATE(RIGHT(B2,4),MID(B2,4,2),LEFT(B2,2))', hint: 'DATE(tahun, bulan, hari). Tahun = RIGHT(B2,4), bulan = MID(B2,4,2), hari = LEFT(B2,2).', explain: 'Tanggal 28/02 tidak mungkin dibaca sebagai bulan ke-28, jadi data seperti ini sering membuat Excel gagal mengenali tanggal.' },
+          { title: 'Tandai data ganda', prompt: 'Di <code>D2</code>, tulis "Ganda" jika No Pesanan muncul lebih dari sekali di kolom A, selain itu "Unik". Diuji sampai <code>D9</code>.', data: table(['No Pesanan', 'Pelanggan', 'Total', 'Cek'], [['ORD-1041', 'Rina', 215000], ['ORD-1042', 'Dimas', 98000], ['ORD-1043', 'Sari', 145000], ['ORD-1042', 'Dimas', 98000], ['ORD-1044', 'Bayu', 310000], ['ORD-1045', 'Lala', 76000], ['ORD-1041', 'Rina', 215000], ['ORD-1046', 'Tono', 120000]], [null, null, RP]), size: [11, 6], widths: [88, 72, 80, 64], answer: 'D2', fill: 'D9', requires: ['COUNTIF'], solution: '=IF(COUNTIF($A$2:$A$9,A2)>1,"Ganda","Unik")', hint: 'COUNTIF menghitung berapa kali A2 muncul di seluruh kolom A. Kunci range-nya.', explain: 'Empat baris tertandai Ganda: dua pasang pesanan yang tercatat dua kali.' },
+        ];
+      })(),
+      quiz: [
+        { q: 'COUNTA(D2:D100) = 99, tetapi COUNT(D2:D100) = 93. Artinya…', options: ['Ada 6 sel kosong', 'Ada 6 sel berisi teks, mungkin angka yang tersimpan sebagai teks', 'Ada 6 data ganda', 'Rumusnya salah'], answer: 1, explain: 'COUNTA menghitung semua sel terisi, COUNT hanya angka. Selisihnya adalah sel berisi teks.' },
+        { q: 'Kamu ingin menandai kemunculan kedua dan seterusnya saja. Rumus di baris 2 yang tepat?', options: ['=COUNTIF($A$2:$A$500,A2)', '=COUNTIF($A$2:A2,A2)', '=COUNTIF(A2,A2)', '=COUNTA($A$2:A2)'], answer: 1, explain: 'Range yang tumbuh $A$2:A2 hanya menghitung sampai baris itu, jadi kemunculan pertama selalu bernilai 1.' },
+        { q: 'Kolom "Kota" punya 40 sel kosong. Tindakan yang paling tepat?', options: ['Isi dengan 0', 'Hapus semua barisnya', 'Beri label seperti "Tidak diketahui" dan sebutkan jumlahnya di laporan', 'Isi dengan kota yang paling sering muncul tanpa catatan'], answer: 2, explain: 'Kategori kosong bukan angka 0. Menghapus baris bisa membuang data penjualan yang sah.' },
+      ],
+    },
+    {
       id: 'tanggal-waktu',
       level: 'menengah',
       title: 'Bekerja dengan tanggal',
@@ -867,6 +1326,123 @@
       ],
     },
 
+    {
+      id: 'jadwal-tenggat',
+      level: 'menengah',
+      title: 'Tenggat, SLA, dan umur piutang',
+      summary: 'Menghitung tenggat berdasarkan hari kerja dan libur, keterlambatan, serta mengelompokkan tagihan berdasarkan umurnya.',
+      minutes: 18,
+      goals: [
+        'Menentukan tanggal tenggat dengan WORKDAY dan daftar libur',
+        'Menghitung keterlambatan yang tidak pernah negatif',
+        'Membuat laporan umur piutang (aging) dengan IFS',
+      ],
+      body: `
+<p>Tim layanan pelanggan punya target "tiket selesai dalam 3 hari kerja". Tim keuangan perlu tahu tagihan mana yang sudah telat lebih dari 30 hari. Keduanya adalah hitungan tanggal yang muncul setiap minggu di kantor.</p>
+
+<h2>Tenggat berdasarkan hari kerja</h2>
+<p><code>WORKDAY</code> maju sejumlah hari kerja dari tanggal awal, melewati Sabtu, Minggu, dan tanggal libur yang kamu daftarkan:</p>
+<pre class="syntax"><code>=WORKDAY(tanggal_mulai, jumlah_hari_kerja, [daftar_libur])</code></pre>
+<p>Tiket masuk Jumat dengan SLA 3 hari kerja: <code>=WORKDAY(B2, 3)</code> memberi Rabu, bukan Senin. Kalau Senin itu libur, masukkan tanggalnya ke daftar libur dan hasilnya bergeser ke Kamis.</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Kebutuhan</th><th>Rumus</th></tr></thead>
+<tbody>
+<tr><td>Tanggal setelah N hari kerja</td><td><code>=WORKDAY(B2, 3, $H$2:$H$10)</code></td></tr>
+<tr><td>Jumlah hari kerja di antara dua tanggal</td><td><code>=NETWORKDAYS(B2, C2, $H$2:$H$10)</code></td></tr>
+<tr><td>Tanggal setelah N hari kalender</td><td><code>=B2 + 30</code></td></tr>
+<tr><td>Jatuh tempo akhir bulan berikutnya</td><td><code>=EOMONTH(B2, 1)</code></td></tr>
+</tbody></table></div>
+<aside class="note"><p class="note-label">Simpan daftar libur di satu tempat</p><p>Tulis tanggal libur kantor dan cuti bersama di satu sheet, lalu beri nama range, misalnya <code>Libur</code>. Semua rumus memakai <code>=WORKDAY(B2, 3, Libur)</code>, dan setiap tahun kamu cukup memperbarui satu daftar.</p></aside>
+
+<h2>Keterlambatan yang tidak negatif</h2>
+<p>Keterlambatan = tanggal laporan − jatuh tempo. Tagihan yang belum jatuh tempo menghasilkan angka negatif, padahal maksudnya "belum telat". Bungkus dengan <code>MAX</code>:</p>
+<pre class="syntax"><code>=MAX(0, $H$1 - C2)</code></pre>
+<p>Tanggal laporan ditulis di satu sel (<code>$H$1</code>), bukan <code>TODAY()</code>. Dengan begitu laporan per 31 Maret tetap menunjukkan angka yang sama saat dibuka lagi bulan depan.</p>
+
+<h2>Laporan umur piutang</h2>
+<p>Tim keuangan biasanya mengelompokkan tagihan berdasarkan lama keterlambatan. Pola IFS dari pelajaran logika cocok di sini. Urutkan syarat dari yang paling kecil:</p>
+<pre class="syntax"><code>=IFS(E2=0, "Lancar", E2&lt;=30, "1-30 hari", E2&lt;=60, "31-60 hari", TRUE, "&gt;60 hari")</code></pre>
+<p>Setelah tiap tagihan punya kategori, ringkasannya cukup dengan <code>SUMIF</code>: total nilai tagihan per kategori. Angka di kelompok "&gt;60 hari" biasanya yang paling dulu ditanyakan atasan.</p>
+<ol class="trace" aria-label="Contoh perhitungan umur piutang">
+<li><code>Jatuh tempo 10/02/2026</code><span>Tanggal laporan 31/03/2026</span></li>
+<li><code>=MAX(0, 31/03 − 10/02)</code><span>49 hari</span></li>
+<li><code>IFS(…)</code><span>"31-60 hari"</span></li>
+</ol>
+`,
+      exercises: (function () {
+        const libur = [['F1', H('Libur kantor')], ['F2', { v: d('2026-04-03'), f: DT }], ['F3', { v: d('2026-04-06'), f: DT }]];
+        return [
+          { title: 'Tenggat SLA tiket', prompt: 'Setiap tiket harus selesai dalam jumlah hari kerja di kolom C. Di <code>D2</code>, hitung tanggal tenggatnya dengan memperhitungkan libur di <code>F2:F3</code>. Diuji sampai <code>D6</code>.', data: putAll(table(['Tiket', 'Masuk', 'SLA (hari)', 'Tenggat'], [['TK-301', d('2026-03-30'), 3], ['TK-302', d('2026-04-01'), 2], ['TK-303', d('2026-04-02'), 1], ['TK-304', d('2026-03-27'), 5], ['TK-305', d('2026-04-07'), 3]], [null, DT, null]), libur), size: [8, 7], widths: [64, 96, 72, 96, 24, 104], answer: 'D2', fill: 'D6', answerFormat: DT, requires: ['WORKDAY'], solution: '=WORKDAY(B2,C2,$F$2:$F$3)', hint: 'WORKDAY(tanggal masuk, SLA, daftar libur). Kunci range libur dengan $.', explain: 'TK-303 masuk Kamis 2 April dengan SLA 1 hari. Jumat 3 April libur, Sabtu dan Minggu dilewati, Senin 6 April juga libur, jadi tenggatnya Selasa 7 April.' },
+          { title: 'Hari keterlambatan', prompt: 'Tanggal laporan ada di <code>H1</code>. Di <code>D2</code>, hitung berapa hari tagihan sudah lewat jatuh tempo. Tagihan yang belum jatuh tempo harus bernilai 0. Diuji sampai <code>D7</code>.', data: putAll(table(['Faktur', 'Nilai', 'Jatuh Tempo', 'Telat (hari)'], [['INV-501', 4500000, d('2026-03-20')], ['INV-502', 12750000, d('2026-02-10')], ['INV-503', 2300000, d('2026-04-15')], ['INV-504', 8900000, d('2025-12-28')], ['INV-505', 650000, d('2026-03-31')], ['INV-506', 3100000, d('2026-01-25')]], [null, RP, DT]), [['G1', H('Per tanggal')], ['H1', { v: d('2026-03-31'), f: DT }]]), size: [9, 9], widths: [72, 96, 96, 88, 24, 24, 88, 96], answer: 'D2', fill: 'D7', requires: ['MAX'], solution: '=MAX(0,$H$1-C2)', hint: 'Tanggal laporan dikurangi jatuh tempo, lalu ambil yang lebih besar antara hasil itu dan 0.', explain: 'INV-503 baru jatuh tempo 15 April, jadi tanpa MAX hasilnya −15.' },
+          { title: 'Kategori umur piutang', prompt: 'Di <code>E2</code>, kelompokkan tagihan: 0 hari = "Lancar", 1–30 = "1-30 hari", 31–60 = "31-60 hari", di atas 60 = "&gt;60 hari". Diuji sampai <code>E7</code>.', data: table(['Faktur', 'Nilai', 'Jatuh Tempo', 'Telat (hari)', 'Kategori'], [['INV-501', 4500000, d('2026-03-20'), 11], ['INV-502', 12750000, d('2026-02-10'), 49], ['INV-503', 2300000, d('2026-04-15'), 0], ['INV-504', 8900000, d('2025-12-28'), 93], ['INV-505', 650000, d('2026-03-31'), 0], ['INV-506', 3100000, d('2026-01-25'), 65]], [null, RP, DT]), size: [9, 7], widths: [72, 96, 96, 88, 96], answer: 'E2', fill: 'E7', requires: ['IFS'], solution: '=IFS(D2=0,"Lancar",D2<=30,"1-30 hari",D2<=60,"31-60 hari",TRUE,">60 hari")', hint: 'IFS(D2=0,"Lancar", D2<=30,"1-30 hari", D2<=60,"31-60 hari", TRUE,">60 hari")', explain: 'Karena IFS berhenti di syarat pertama yang benar, D2<=60 hanya tercapai oleh nilai yang sudah lebih dari 30.' },
+        ];
+      })(),
+      quiz: [
+        { q: 'Tiket masuk Jumat, SLA 2 hari kerja, tanpa libur. Tenggatnya hari…', options: ['Minggu', 'Senin', 'Selasa', 'Rabu'], answer: 2, explain: 'Sabtu dan Minggu dilewati. Hari kerja pertama Senin, kedua Selasa.' },
+        { q: 'Mengapa tanggal laporan sebaiknya ditulis di satu sel, bukan memakai TODAY()?', options: ['TODAY() lebih lambat', 'Supaya laporan per tanggal tertentu tidak berubah saat dibuka di hari lain', 'TODAY() tidak bisa dikurangi', 'Supaya bisa diformat'], answer: 1, explain: 'TODAY() berubah setiap hari, sehingga angka laporan lama ikut berubah.' },
+        { q: 'Jatuh tempo 20 April, tanggal laporan 31 Maret. Hasil =MAX(0,laporan−jatuh_tempo) adalah…', options: ['−20', '0', '20', '#NUM!'], answer: 1, explain: 'Selisihnya −20, dan MAX memilih 0 karena tagihan belum telat.' },
+      ],
+    },
+    {
+      id: 'rekap-bulanan',
+      level: 'menengah',
+      title: 'Rekap bulanan dari data transaksi harian',
+      summary: 'Mengubah ratusan baris transaksi harian menjadi total per bulan dengan SUMIFS dan rentang tanggal, lengkap dengan rata-rata per hari.',
+      minutes: 18,
+      goals: [
+        'Menjumlah per bulan dengan SUMIFS dan dua syarat tanggal',
+        'Membuat kolom bantu bulan dengan EOMONTH',
+        'Menghitung rata-rata harian yang adil antarbulan',
+      ],
+      body: `
+<p>Sistem kasir menyimpan setiap transaksi dengan tanggalnya. Atasan bertanya: "Berapa penjualan Januari, Februari, dan Maret?" Data mentahnya tidak punya kolom bulan, jadi kita perlu cara menjumlah berdasarkan rentang tanggal. Pola ini muncul di hampir semua laporan berkala.</p>
+
+<h2>SUMIFS dengan rentang tanggal</h2>
+<p>Tulis tanggal 1 setiap bulan di tabel ringkasan, misalnya <code>01/01/2026</code> di <code>F2</code>. Total bulan itu adalah transaksi yang tanggalnya mulai tanggal 1 dan sebelum tanggal 1 bulan berikutnya:</p>
+<pre class="syntax"><code>=SUMIFS($C$2:$C$500, $A$2:$A$500, "&gt;="&amp;F2, $A$2:$A$500, "&lt;"&amp;EDATE(F2,1))</code></pre>
+<ol class="trace" aria-label="Cara kerja syarat tanggal">
+<li><code>"&gt;="&amp;F2</code><span>mulai 1 Januari</span></li>
+<li><code>"&lt;"&amp;EDATE(F2,1)</code><span>sebelum 1 Februari</span></li>
+<li><code>SUMIFS</code><span>jumlahkan baris yang memenuhi keduanya</span></li>
+</ol>
+<aside class="note"><p class="note-label">Kenapa "&lt;" bulan berikutnya, bukan "&lt;=" akhir bulan?</p><p>Kalau kolom tanggal ikut menyimpan jam, transaksi 31 Januari pukul 14.00 bernilai lebih besar dari 31 Januari pukul 00.00 dan tidak ikut terhitung oleh <code>"&lt;="&amp;EOMONTH(F2,0)</code>. Batas "sebelum tanggal 1 bulan berikutnya" aman untuk keduanya.</p></aside>
+
+<h2>Kolom bantu bulan</h2>
+<p>Cara lain adalah menambah kolom yang berisi tanggal 1 dari bulan transaksi:</p>
+<pre class="syntax"><code>=EOMONTH(A2,-1)+1</code></pre>
+<p><code>EOMONTH(A2,-1)</code> memberi akhir bulan sebelumnya, ditambah 1 menjadi tanggal 1 bulan ini. Setelah kolom ini ada, total per bulan cukup memakai <code>SUMIF</code>, dan PivotTable juga bisa mengelompokkannya. Kolom bantu berguna kalau laporannya banyak, karena syarat tanggal tidak perlu ditulis berulang kali.</p>
+<p>Alternatifnya <code>=TEXT(A2,"yyyy-mm")</code>, yang menghasilkan teks seperti 2026-03. Teks ini mudah dibaca dan tetap terurut benar, tetapi tidak bisa dipakai untuk hitungan tanggal.</p>
+
+<h2>Rata-rata per hari yang adil</h2>
+<p>Februari punya 28 hari, Maret 31 hari. Membandingkan total bulanan secara langsung membuat Februari terlihat lebih buruk. Bagi total dengan jumlah hari di bulan itu:</p>
+<pre class="syntax"><code>=G2/DAY(EOMONTH(F2,0))</code></pre>
+<p><code>DAY</code> dari tanggal terakhir bulan adalah jumlah hari bulan itu. Untuk toko yang tutup di akhir pekan, ganti penyebutnya dengan <code>NETWORKDAYS(F2, EOMONTH(F2,0))</code>.</p>
+
+<h2>Total sejak awal tahun</h2>
+<p>Laporan bulanan sering mencantumkan total sejak awal tahun (<em>year to date</em>). Syarat awalnya tanggal 1 Januari, syarat akhirnya sebelum bulan berikutnya:</p>
+<pre class="syntax"><code>=SUMIFS($C$2:$C$500, $A$2:$A$500, "&gt;="&amp;DATE(YEAR(F2),1,1), $A$2:$A$500, "&lt;"&amp;EDATE(F2,1))</code></pre>
+`,
+      exercises: (function () {
+        const trx = [
+          ['2026-01-04', 'Bandung', 1250000], ['2026-01-11', 'Bekasi', 980000], ['2026-01-19', 'Bandung', 1430000], ['2026-01-30', 'Depok', 760000],
+          ['2026-02-02', 'Bekasi', 1120000], ['2026-02-14', 'Bandung', 1580000], ['2026-02-21', 'Depok', 690000], ['2026-02-28', 'Bekasi', 1040000],
+          ['2026-03-01', 'Bandung', 1310000], ['2026-03-09', 'Depok', 820000], ['2026-03-18', 'Bekasi', 1260000], ['2026-03-31', 'Bandung', 1650000],
+        ];
+        const base = () => table(['Tanggal', 'Cabang', 'Nilai'], trx.map(([t, c, v]) => [d(t), c, v]), [DT, null, RP]);
+        const bulan = [['F1', H('Bulan')], ['F2', { v: d('2026-01-01'), f: 'mmm yyyy' }], ['F3', { v: d('2026-02-01'), f: 'mmm yyyy' }], ['F4', { v: d('2026-03-01'), f: 'mmm yyyy' }]];
+        const common = { size: [15, 9], widths: [88, 76, 88, 92, 24, 80, 92, 88] };
+        return [
+          Object.assign({ title: 'Total per bulan', prompt: 'Di <code>G2</code>, jumlahkan Nilai transaksi untuk bulan di <code>F2</code> dengan SUMIFS dan dua syarat tanggal. Diuji sampai <code>G4</code>.', data: putAll(base(), [...bulan, ['G1', H('Total')]]), answer: 'G2', fill: 'G4', answerFormat: RP, solution: '=SUMIFS($C$2:$C$13,$A$2:$A$13,">="&F2,$A$2:$A$13,"<"&EDATE(F2,1))', requires: ['SUMIFS', 'EDATE'], hint: 'Syarat pertama ">="&F2, syarat kedua "<"&EDATE(F2,1). Kunci range data dengan $.', explain: 'Januari 4.420.000, Februari 4.430.000, Maret 5.040.000. Transaksi 31 Maret ikut terhitung karena batasnya sebelum 1 April.' }, common),
+          Object.assign({ title: 'Kolom bantu bulan', prompt: 'Di <code>D2</code>, tulis tanggal 1 dari bulan transaksi di <code>A2</code>. Diuji sampai <code>D13</code>.', data: putAll(base(), [['D1', H('Bulan')]]), answer: 'D2', fill: 'D13', answerFormat: DT, solution: '=EOMONTH(A2,-1)+1', requires: ['EOMONTH'], hint: 'Akhir bulan sebelumnya ditambah satu hari.', explain: 'Semua transaksi Februari sekarang punya nilai 01/02/2026 yang sama, sehingga mudah dijumlah dengan SUMIF atau dikelompokkan PivotTable.' }, common),
+          Object.assign({ title: 'Rata-rata per hari', prompt: 'Total bulanan sudah ada di kolom G. Di <code>H2</code>, hitung rata-rata penjualan per hari kalender untuk bulan itu. Diuji sampai <code>H4</code>.', data: putAll(base(), [...bulan, ['G1', H('Total')], ['G2', { v: 4420000, f: RP }], ['G3', { v: 4430000, f: RP }], ['G4', { v: 5040000, f: RP }], ['H1', H('Per hari')]]), answer: 'H2', fill: 'H4', answerFormat: RP, solution: '=G2/DAY(EOMONTH(F2,0))', requires: ['DAY', 'EOMONTH'], hint: 'Jumlah hari dalam sebulan = DAY(EOMONTH(F2,0)).', explain: 'Total Februari hampir sama dengan Januari, tetapi per harinya lebih tinggi (sekitar 158 ribu dibanding 143 ribu) karena Februari hanya 28 hari.' }, common),
+        ];
+      })(),
+      quiz: [
+        { q: 'F2 berisi 01/03/2026. Syarat tanggal yang tepat untuk transaksi bulan Maret?', options: ['">="&F2 dan "<"&EDATE(F2,1)', '"="&F2', '">"&F2 dan "<"&EOMONTH(F2,0)', '"<="&F2'], answer: 0, explain: 'Mulai 1 Maret dan sebelum 1 April. Pilihan ketiga melewatkan 1 Maret dan 31 Maret.' },
+        { q: '=EOMONTH(A2,-1)+1 dengan A2 = 17/05/2026 menghasilkan…', options: ['31/05/2026', '01/05/2026', '30/04/2026', '01/06/2026'], answer: 1, explain: 'EOMONTH(A2,-1) = 30/04/2026, ditambah 1 menjadi 01/05/2026.' },
+        { q: 'Kenapa total Februari sebaiknya dibandingkan dalam bentuk rata-rata per hari?', options: ['Karena Februari selalu libur', 'Karena jumlah harinya lebih sedikit, sehingga totalnya tidak sebanding', 'Karena SUMIFS tidak bisa menghitung Februari', 'Tidak perlu, total sudah cukup'], answer: 1, explain: '28 hari dibanding 31 hari membuat total bulanan tidak setara.' },
+      ],
+    },
     {
       id: 'vlookup',
       level: 'menengah',
@@ -1326,6 +1902,176 @@
     },
 
     {
+      id: 'membentuk-array',
+      level: 'mahir',
+      title: 'Membentuk hasil: TAKE, DROP, CHOOSECOLS, VSTACK',
+      summary: 'Memotong, memilih kolom, dan menumpuk hasil dynamic array supaya laporan langsung berbentuk seperti yang diminta.',
+      minutes: 18,
+      goals: [
+        'Mengambil N baris teratas atau membuang baris judul dengan TAKE dan DROP',
+        'Memilih dan mengatur ulang kolom dengan CHOOSECOLS',
+        'Menumpuk dan menjejerkan range dengan VSTACK dan HSTACK',
+      ],
+      body: `
+<p>FILTER dan SORT menghasilkan semua kolom dari data sumber. Laporan biasanya hanya butuh beberapa kolom, dengan urutan tertentu, dan mungkin hanya lima baris teratas. Fungsi-fungsi di pelajaran ini membentuk ulang hasil array tanpa kolom bantu. Semuanya tersedia di Microsoft 365 dan Excel versi web.</p>
+
+<h2>TAKE dan DROP</h2>
+<pre class="syntax"><code>=TAKE(array, baris, [kolom])
+=DROP(array, baris, [kolom])</code></pre>
+<p><code>TAKE</code> mengambil sejumlah baris dari atas, atau dari bawah bila angkanya negatif. <code>DROP</code> melakukan kebalikannya: membuang baris lalu mengembalikan sisanya.</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Kebutuhan</th><th>Rumus</th></tr></thead>
+<tbody>
+<tr><td>3 transaksi terbesar</td><td><code>=TAKE(SORT(A2:E11,5,-1),3)</code></td></tr>
+<tr><td>5 baris terakhir (data terbaru)</td><td><code>=TAKE(A2:E500,-5)</code></td></tr>
+<tr><td>Data tanpa baris judul</td><td><code>=DROP(A1:E500,1)</code></td></tr>
+<tr><td>Dua kolom pertama saja</td><td><code>=TAKE(A2:E11,,2)</code></td></tr>
+</tbody></table></div>
+<p>Pola <code>INDEX(SORTBY(...),SEQUENCE(3))</code> yang akan kamu temui di pelajaran peringkat bisa ditulis lebih pendek dengan <code>TAKE</code>, dan TAKE langsung mengambil semua kolom.</p>
+
+<h2>CHOOSECOLS</h2>
+<p><code>=CHOOSECOLS(array, 3, 5)</code> mengambil kolom ke-3 dan ke-5 saja, dalam urutan yang kamu tulis. Angka negatif dihitung dari kanan, jadi <code>-1</code> selalu kolom terakhir. Gabungkan dengan FILTER untuk laporan yang ringkas:</p>
+<pre class="syntax"><code>=CHOOSECOLS(FILTER(A2:E11, B2:B11="Jakarta"), 3, 5)</code></pre>
+<p>Hasilnya hanya Produk dan Penjualan untuk Jakarta. Pasangannya, <code>CHOOSEROWS</code>, memilih baris berdasarkan nomor.</p>
+
+<h2>VSTACK dan HSTACK</h2>
+<p><code>VSTACK</code> menumpuk beberapa range ke bawah, misalnya data Januari dan Februari yang ada di dua tempat. <code>HSTACK</code> menjejerkan range ke samping. Keduanya juga berguna untuk membuat tabel ringkasan dalam satu rumus:</p>
+<pre class="syntax"><code>=HSTACK(UNIQUE(B2:B11), SUMIF(B2:B11, UNIQUE(B2:B11), E2:E11))</code></pre>
+<p>Kolom kiri berisi daftar kota, kolom kanan berisi total penjualan tiap kota. Saat data bertambah, tabel ini ikut bertambah sendiri.</p>
+<aside class="note note--warn"><p class="note-label">Range yang tidak sama lebar</p><p>Bila range yang ditumpuk VSTACK berbeda jumlah kolomnya, sel yang kurang diisi <code>#N/A</code>. Samakan dulu kolomnya dengan CHOOSECOLS, atau bungkus dengan <code>IFNA(..., "")</code>.</p></aside>
+
+<h2>Kalau Excel-mu belum punya fungsi ini</h2>
+<p>Excel 2019 dan 2021 belum mengenal TAKE, DROP, CHOOSECOLS, dan VSTACK. Kirim laporan ke rekan yang memakai versi lama, dan mereka akan melihat <code>#NAME?</code>. Pilihannya: pakai <code>INDEX</code> dan <code>SEQUENCE</code> (Excel 2021), salin hasil sebagai nilai sebelum dikirim, atau pastikan semua orang memakai Microsoft 365.</p>
+`,
+      exercises: (function () {
+        const common = { size: [14, 13], widths: SALES_WIDTHS.concat([80, 76, 52, 96]) };
+        return [
+          Object.assign({ title: 'Tiga transaksi terbesar', prompt: 'Di <code>G2</code>, tampilkan 3 baris transaksi dengan Penjualan terbesar, lengkap semua kolomnya.', data: salesTable(), answer: 'G2', solution: '=TAKE(SORT(A2:E11,5,-1),3)', requires: ['TAKE', 'SORT'], hint: 'Urutkan dulu dengan SORT(A2:E11,5,-1), lalu ambil 3 baris dengan TAKE.', explain: 'SORT mengurutkan dari yang terbesar, TAKE memotong tiga baris teratas. Hasilnya: Bandung 1.530.000, Surabaya 1.350.000, Jakarta 1.190.000.' }, common),
+          Object.assign({ title: 'Kolom pilihan untuk Jakarta', prompt: 'Di <code>G2</code>, tampilkan hanya kolom Produk dan Penjualan untuk transaksi di Jakarta.', data: salesTable(), answer: 'G2', solution: '=CHOOSECOLS(FILTER(A2:E11,B2:B11="Jakarta"),3,5)', requires: ['CHOOSECOLS', 'FILTER'], hint: 'FILTER(A2:E11,B2:B11="Jakarta") lalu pilih kolom 3 dan 5.', explain: 'FILTER memilih baris, CHOOSECOLS memilih kolom. Empat transaksi Jakarta tampil dalam dua kolom.' }, common),
+          Object.assign({ title: 'Ringkasan per kota dalam satu rumus', prompt: 'Di <code>G2</code>, buat tabel dua kolom: daftar kota unik di kiri dan total Penjualan tiap kota di kanan.', data: salesTable(), answer: 'G2', solution: '=HSTACK(UNIQUE(B2:B11),SUMIF(B2:B11,UNIQUE(B2:B11),E2:E11))', requires: ['HSTACK', 'UNIQUE', 'SUMIF'], hint: 'HSTACK(UNIQUE(B2:B11), SUMIF(B2:B11, UNIQUE(B2:B11), E2:E11)).', explain: 'SUMIF menerima daftar kota sebagai kriteria dan mengembalikan satu total untuk tiap kota, lalu HSTACK menjejerkannya dengan nama kotanya.' }, common),
+        ];
+      })(),
+      quiz: [
+        { q: '=TAKE(A2:E500,-5) menghasilkan…', options: ['5 baris pertama', '5 baris terakhir', 'Semua baris kecuali 5', 'Error karena angka negatif'], answer: 1, explain: 'Angka negatif di TAKE dihitung dari bawah.' },
+        { q: 'Kamu ingin data tanpa baris judul dari A1:E500. Rumus yang tepat?', options: ['=TAKE(A1:E500,1)', '=DROP(A1:E500,1)', '=CHOOSECOLS(A1:E500,1)', '=VSTACK(A1:E500)'], answer: 1, explain: 'DROP membuang baris pertama dan mengembalikan sisanya.' },
+        { q: 'Rekan yang memakai Excel 2019 membuka filemu dan melihat #NAME? di sel berisi TAKE. Penyebabnya?', options: ['Rumusnya salah ketik', 'Versi Excel-nya belum mengenal fungsi TAKE', 'Datanya terlalu besar', 'Filenya rusak'], answer: 1, explain: 'TAKE hanya ada di Microsoft 365 dan Excel web. Versi lama tidak mengenalnya.' },
+      ],
+    },
+    {
+      id: 'peringkat-topn',
+      level: 'mahir',
+      title: 'Peringkat dan daftar Top N',
+      summary: 'Memberi peringkat, peringkat di dalam kelompok, dan menampilkan N teratas yang ikut berubah saat data berubah.',
+      minutes: 18,
+      goals: [
+        'Membuat peringkat dengan COUNTIF dan memahami nilai seri',
+        'Membuat peringkat per kelompok dengan COUNTIFS',
+        'Menampilkan daftar Top N dengan SORTBY dan TAKE',
+      ],
+      body: `
+<p>"Siapa lima sales terbaik bulan ini?" dan "produk mana yang paling laku di tiap cabang?" adalah pertanyaan yang hampir selalu muncul di rapat. Mengurutkan manual memang bisa, tetapi hasilnya harus diulang setiap data berubah. Rumus membuatnya otomatis.</p>
+
+<h2>Peringkat dengan COUNTIF</h2>
+<p>Excel punya <code>RANK.EQ</code>, tetapi cara yang paling mudah dipahami adalah menghitung: peringkatku = jumlah orang yang nilainya lebih tinggi dariku, ditambah 1.</p>
+<pre class="syntax"><code>=COUNTIF($B$2:$B$20, "&gt;"&amp;B2) + 1</code></pre>
+<p>Kalau dua orang sama-sama 90 dan hanya satu orang di atas mereka, keduanya mendapat peringkat 2 dan peringkat berikutnya 4. Ini sama dengan perilaku <code>RANK.EQ</code> di Excel. Untuk peringkat dari nilai terkecil (misalnya waktu tercepat), ganti <code>"&gt;"</code> menjadi <code>"&lt;"</code>.</p>
+<aside class="note"><p class="note-label">Di Excel</p><p><code>=RANK.EQ(B2, $B$2:$B$20)</code> memberi hasil yang sama. Fungsi ini belum tersedia di lembar situs ini, jadi latihan memakai COUNTIF.</p></aside>
+
+<h2>Peringkat di dalam kelompok</h2>
+<p>Untuk peringkat per cabang, tambahkan syarat: hanya bandingkan dengan baris dari cabang yang sama.</p>
+<pre class="syntax"><code>=COUNTIFS($A$2:$A$20, A2, $C$2:$C$20, "&gt;"&amp;C2) + 1</code></pre>
+<p>Setiap cabang sekarang punya juara 1 sendiri. Pola ini juga dipakai untuk "transaksi ke berapa pelanggan ini" atau "produk terlaris nomor berapa di kategorinya".</p>
+
+<h2>Daftar Top N yang selalu mutakhir</h2>
+<p>Urutkan seluruh daftar dari besar ke kecil dengan <code>SORTBY</code>, lalu ambil N baris pertama:</p>
+<pre class="syntax"><code>=INDEX(SORTBY(A2:A20, B2:B20, -1), SEQUENCE(5))
+=TAKE(SORTBY(A2:B20, B2:B20, -1), 5)</code></pre>
+<p>Baris pertama berjalan di semua versi Excel yang mendukung dynamic array. <code>TAKE</code> lebih ringkas tetapi hanya ada di Microsoft 365 versi terbaru dan belum tersedia di lembar situs ini.</p>
+<ol class="trace" aria-label="Cara INDEX SORTBY SEQUENCE bekerja">
+<li><code>SORTBY(A2:A20, B2:B20, -1)</code><span>Semua nama, diurutkan dari nilai tertinggi</span></li>
+<li><code>SEQUENCE(5)</code><span>{1;2;3;4;5}</span></li>
+<li><code>INDEX(…, {1;2;3;4;5})</code><span>Lima nama teratas, tumpah ke bawah</span></li>
+</ol>
+<aside class="note note--warn"><p class="note-label">Nilai seri di batas</p><p>Top 5 bisa menyembunyikan orang ke-6 yang nilainya sama dengan orang ke-5. Kalau ini penting, misalnya untuk pemberian hadiah, pakai FILTER dengan peringkat: <code>=FILTER(A2:A20, D2:D20&lt;=5)</code>.</p></aside>
+`,
+      exercises: (function () {
+        const sales = () => table(['Sales', 'Penjualan', 'Peringkat'], [['Rina', 48500000], ['Dimas', 52300000], ['Sari', 39800000], ['Bayu', 52300000], ['Lala', 61000000], ['Tono', 27400000], ['Wulan', 44100000], ['Fajar', 39800000]], [null, RP]);
+        return [
+          { title: 'Peringkat sales', prompt: 'Di <code>C2</code>, hitung peringkat penjualan (1 = tertinggi). Nilai yang sama mendapat peringkat yang sama. Diuji sampai <code>C9</code>.', data: sales(), size: [11, 6], widths: [64, 104, 80], answer: 'C2', fill: 'C9', requires: ['COUNTIF'], solution: '=COUNTIF($B$2:$B$9,">"&B2)+1', hint: 'Hitung berapa penjualan yang lebih besar dari B2, lalu tambah 1.', explain: 'Dimas dan Bayu sama-sama peringkat 2, jadi tidak ada peringkat 3.' },
+          { title: 'Peringkat per cabang', prompt: 'Di <code>D2</code>, hitung peringkat penjualan <strong>di dalam cabangnya sendiri</strong>. Diuji sampai <code>D10</code>.', data: table(['Cabang', 'Sales', 'Penjualan', 'Peringkat'], [['Bandung', 'Rina', 48500000], ['Jakarta', 'Dimas', 52300000], ['Bandung', 'Sari', 39800000], ['Jakarta', 'Bayu', 66700000], ['Surabaya', 'Lala', 61000000], ['Bandung', 'Tono', 57400000], ['Surabaya', 'Wulan', 44100000], ['Jakarta', 'Fajar', 39800000], ['Surabaya', 'Gita', 50200000]], [null, null, RP]), size: [12, 6], widths: [80, 64, 104, 80], answer: 'D2', fill: 'D10', requires: ['COUNTIFS'], solution: '=COUNTIFS($A$2:$A$10,A2,$C$2:$C$10,">"&C2)+1', hint: 'COUNTIFS dengan dua syarat: cabang sama dengan A2, dan penjualan lebih besar dari C2.', explain: 'Setiap cabang punya peringkat 1 sampai 3 sendiri.' },
+          { title: 'Tiga besar', prompt: 'Di <code>E2</code>, tampilkan nama 3 sales dengan penjualan tertinggi, berurutan dari yang terbesar. Hasilnya tumpah ke <code>E2:E4</code>.', data: putAll(table(['Sales', 'Penjualan'], [['Rina', 48500000], ['Dimas', 52300000], ['Sari', 39800000], ['Bayu', 58900000], ['Lala', 61000000], ['Tono', 27400000], ['Wulan', 44100000], ['Fajar', 35600000]], [null, RP]), [['E1', H('Top 3')]]), size: [11, 6], widths: [64, 104, 24, 24, 80], answer: 'E2', requires: ['SORTBY', 'SEQUENCE'], solution: '=INDEX(SORTBY(A2:A9,B2:B9,-1),SEQUENCE(3))', hint: 'INDEX(SORTBY(nama, penjualan, -1), SEQUENCE(3))', explain: 'Ubah angka penjualan Tono menjadi 70 juta, dan daftar Top 3 langsung berubah tanpa perlu mengurutkan ulang.' },
+        ];
+      })(),
+      quiz: [
+        { q: 'Nilai: 90, 85, 85, 70. Dengan =COUNTIF(range,">"&B2)+1, peringkat nilai 70 adalah…', options: ['3', '4', '2', '5'], answer: 1, explain: 'Ada 3 nilai yang lebih besar dari 70, jadi peringkatnya 3 + 1 = 4.' },
+        { q: 'Kamu ingin peringkat waktu lari tercepat (detik terkecil = 1). Bagian yang diubah adalah…', options: ['+1 menjadi −1', '">" menjadi "<"', 'COUNTIF menjadi SUMIF', 'Range tidak dikunci'], answer: 1, explain: 'Hitung berapa waktu yang lebih kecil, karena yang lebih kecil lebih cepat.' },
+        { q: 'Mengapa daftar Top 5 dengan rumus lebih baik daripada mengurutkan manual?', options: ['Lebih cepat dicetak', 'Ikut berubah otomatis saat data berubah', 'Tidak butuh data', 'Menghapus nilai seri'], answer: 1, explain: 'Rumus dihitung ulang setiap data berubah, jadi daftar tidak pernah basi.' },
+      ],
+    },
+    {
+      id: 'analisis-pareto',
+      level: 'mahir',
+      title: 'Analisis Pareto dan klasifikasi ABC',
+      summary: 'Menemukan sedikit produk atau pelanggan yang menyumbang sebagian besar nilai, dengan RANK.EQ, porsi kumulatif, dan LARGE.',
+      minutes: 20,
+      goals: [
+        'Memberi peringkat dengan RANK.EQ',
+        'Menghitung porsi kumulatif dan mengelompokkan item ke kelas A, B, C',
+        'Mengukur kontribusi N item teratas dengan LARGE',
+      ],
+      body: `
+<p>Di banyak bisnis, sebagian kecil produk menghasilkan sebagian besar penjualan. Pola ini sering disebut prinsip 80/20 atau Pareto. Angka 80/20 bukan hukum, melainkan pengamatan yang perlu dicek di datamu sendiri. Kadang hasilnya 70/30, kadang 90/10. Analisis Pareto membantu menentukan produk mana yang stoknya harus selalu aman dan pelanggan mana yang perlu perhatian khusus.</p>
+
+<h2>Peringkat dengan RANK.EQ</h2>
+<pre class="syntax"><code>=RANK.EQ(angka, range, [urutan])</code></pre>
+<p>Urutan 0 atau dikosongkan memberi peringkat 1 untuk nilai terbesar. Hasilnya sama dengan pola <code>COUNTIF(range,"&gt;"&amp;angka)+1</code> dari pelajaran peringkat. <code>RANK.EQ</code> lebih mudah dibaca, sedangkan pola COUNTIFS lebih fleksibel untuk peringkat per kelompok. <code>RANK</code> adalah nama lamanya.</p>
+
+<h2>Porsi kumulatif</h2>
+<p>Urutkan item dari nilai terbesar, lalu hitung berapa persen total yang sudah terkumpul sampai baris itu:</p>
+<pre class="syntax"><code>=SUM($B$2:B2)/SUM($B$2:$B$11)</code></pre>
+<p>Bagian atas range terkunci (<code>$B$2</code>), bagian bawah ikut turun (<code>B2</code>, lalu <code>B3</code>, dan seterusnya). Ini total berjalan dari pelajaran analisis tren, dibagi total keseluruhan.</p>
+
+<h2>Kelas A, B, C</h2>
+<p>Dari porsi kumulatif, item dikelompokkan. Batas yang umum dipakai:</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Kelas</th><th>Porsi kumulatif</th><th>Perlakuan</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>sampai 80%</td><td>Stok tidak boleh kosong, dipantau mingguan</td></tr>
+<tr><td>B</td><td>di atas 80% sampai 95%</td><td>Dipantau bulanan</td></tr>
+<tr><td>C</td><td>di atas 95%</td><td>Kandidat dikurangi atau dipesan sesuai permintaan</td></tr>
+</tbody></table></div>
+<pre class="syntax"><code>=IFS(C2&lt;=80%, "A", C2&lt;=95%, "B", TRUE, "C")</code></pre>
+<p>Batas 80% dan 95% bisa disesuaikan dengan kebijakan perusahaan. Tulis batasnya di sel terpisah supaya mudah diubah.</p>
+
+<h2>Kontribusi N item teratas</h2>
+<p>Tanpa mengurutkan data, <code>LARGE</code> mengambil nilai terbesar ke-k. Dengan <code>SEQUENCE</code>, LARGE mengambil beberapa sekaligus:</p>
+<pre class="syntax"><code>=SUM(LARGE(B2:B11, SEQUENCE(3))) / SUM(B2:B11)</code></pre>
+<p>Kalimat untuk laporan: "3 dari 10 produk menyumbang 62% penjualan." Kalimat seperti ini lebih mudah ditindaklanjuti daripada tabel panjang. <code>SMALL</code> adalah pasangannya untuk nilai terkecil.</p>
+<aside class="note"><p class="note-label">Ukur dengan nilai yang tepat</p><p>Pareto berdasarkan jumlah unit dan berdasarkan rupiah bisa memberi daftar berbeda. Produk murah yang laku keras unggul di unit, produk mahal unggul di rupiah. Pilih ukuran sesuai keputusan yang mau diambil, misalnya laba untuk keputusan harga dan unit untuk keputusan gudang.</p></aside>
+`,
+      exercises: (function () {
+        const produk = [['Kopi Susu', 18400000], ['Americano', 6200000], ['Croissant', 3100000], ['Latte', 12600000], ['Teh Tarik', 4800000], ['Matcha', 9300000], ['Roti Bakar', 2400000], ['Cokelat', 5700000], ['Air Mineral', 900000], ['Donat', 1600000]];
+        const sorted = produk.slice().sort((a, b) => b[1] - a[1]);
+        const acak = () => table(['Produk', 'Penjualan', 'Peringkat'], produk, [null, RP]);
+        const urut = (extra) => table(['Produk', 'Penjualan', 'Kumulatif', 'Kelas'], sorted.map((r, i) => (extra ? [r[0], r[1], extra[i]] : r)), [null, RP, PCT]);
+        const cum = [];
+        const total = sorted.reduce((s, r) => s + r[1], 0);
+        sorted.reduce((s, r, i) => { cum[i] = (s + r[1]) / total; return s + r[1]; }, 0);
+        const common = { size: [13, 7], widths: [96, 96, 80, 56, 24, 120, 72] };
+        return [
+          Object.assign({ title: 'Peringkat penjualan', prompt: 'Di <code>C2</code>, beri peringkat Penjualan setiap produk dengan RANK.EQ, peringkat 1 untuk yang terbesar. Diuji sampai <code>C11</code>.', data: acak(), answer: 'C2', fill: 'C11', solution: '=RANK.EQ(B2,$B$2:$B$11)', requires: ['RANK.EQ'], hint: 'RANK.EQ(B2, $B$2:$B$11). Kunci range-nya.', explain: 'Kopi Susu peringkat 1, Latte 2, Matcha 3. Air Mineral di peringkat 10.' }, common),
+          Object.assign({ title: 'Porsi kumulatif', prompt: 'Data sudah diurutkan dari penjualan terbesar. Di <code>C2</code>, hitung porsi kumulatif penjualan sampai baris itu terhadap total. Diuji sampai <code>C11</code>.', data: urut(), answer: 'C2', fill: 'C11', answerFormat: PCT, solution: '=SUM($B$2:B2)/SUM($B$2:$B$11)', requires: ['SUM'], hint: 'Total berjalan SUM($B$2:B2) dibagi total keseluruhan SUM($B$2:$B$11).', explain: 'Tiga produk teratas sudah mencapai 62%, empat produk teratas 72%, dan produk kelima membuat porsinya melewati 80%.' }, common),
+          Object.assign({ title: 'Kelas ABC', prompt: 'Porsi kumulatif ada di kolom C. Di <code>D2</code>, tulis "A" jika porsi kumulatif paling banyak 80%, "B" jika paling banyak 95%, selain itu "C". Diuji sampai <code>D11</code>.', data: urut(cum), answer: 'D2', fill: 'D11', solution: '=IFS(C2<=80%,"A",C2<=95%,"B",TRUE,"C")', requires: ['IFS'], hint: 'IFS dengan syarat dari yang paling kecil: C2<=80%, lalu C2<=95%, lalu TRUE.', explain: 'Empat produk masuk kelas A, tiga produk kelas B, dan tiga produk kelas C.' }, common),
+          Object.assign({ title: 'Kontribusi 3 teratas', prompt: 'Data belum diurutkan. Di <code>F2</code>, hitung porsi total penjualan dari 3 produk terlaris memakai LARGE.', data: putAll(acak(), [['E2', 'Porsi 3 teratas']]), answer: 'F2', answerFormat: '0.0%', solution: '=SUM(LARGE(B2:B11,SEQUENCE(3)))/SUM(B2:B11)', requires: ['LARGE'], hint: 'LARGE(B2:B11, SEQUENCE(3)) memberi tiga nilai terbesar. Jumlahkan, lalu bagi total.', explain: 'Sekitar 62,0%. Tiga dari sepuluh produk menyumbang hampir dua pertiga penjualan.' }, common),
+        ];
+      })(),
+      quiz: [
+        { q: '=RANK.EQ(B2,$B$2:$B$11) memberi peringkat 1 untuk…', options: ['Nilai terkecil', 'Nilai terbesar', 'Baris pertama', 'Nilai yang paling sering muncul'], answer: 1, explain: 'Tanpa argumen urutan, RANK.EQ mengurutkan dari yang terbesar.' },
+        { q: 'Kenapa rumus porsi kumulatif memakai $B$2:B2?', options: ['Supaya awal range tetap dan akhirnya ikut turun saat disalin', 'Supaya hasilnya persen', 'Karena SUM membutuhkan tanda $', 'Supaya baris 2 tidak ikut dihitung'], answer: 0, explain: 'Range yang tumbuh ini menghasilkan total berjalan.' },
+        { q: 'Analisis berdasarkan unit dan berdasarkan rupiah memberi daftar kelas A yang berbeda. Sikap yang tepat?', options: ['Salah satunya pasti keliru', 'Pilih ukuran sesuai keputusan yang mau diambil', 'Rata-ratakan keduanya', 'Selalu pakai unit'], answer: 1, explain: 'Keputusan gudang cocok dengan unit, keputusan pendapatan cocok dengan rupiah atau laba.' },
+      ],
+    },
+    {
       id: 'sumproduct',
       level: 'mahir',
       title: 'SUMPRODUCT dan logika array',
@@ -1410,6 +2156,180 @@
       ],
     },
 
+    {
+      id: 'analisis-tren',
+      level: 'mahir',
+      title: 'Analisis tren dan pertumbuhan',
+      summary: 'Total berjalan, pertumbuhan bulan ke bulan, rata-rata bergerak, dan cara membaca tren tanpa tertipu musim.',
+      minutes: 20,
+      goals: [
+        'Membuat total berjalan dan rata-rata bergerak',
+        'Menghitung pertumbuhan bulan ke bulan dan tahun ke tahun',
+        'Membedakan tren sungguhan dari pola musiman',
+      ],
+      body: `
+<p>Angka satu bulan jarang berarti apa-apa tanpa pembanding. Penjualan Maret 120 juta: bagus atau buruk? Jawabannya tergantung bulan-bulan sebelumnya, target, dan Maret tahun lalu. Pelajaran ini membahas cara menghitung pembanding-pembanding itu.</p>
+
+<h2>Total berjalan</h2>
+<p>Total berjalan (kumulatif) menjawab "sampai bulan ini, sudah berapa?". Kuncinya adalah range yang awalnya dikunci dan ujungnya ikut bergeser:</p>
+<pre class="syntax"><code>=SUM($B$2:B2)</code></pre>
+<p>Disalin ke bawah, baris 5 menjadi <code>=SUM($B$2:B5)</code>. Bandingkan hasilnya dengan target tahunan untuk melihat apakah pencapaian sudah sesuai jalur.</p>
+
+<h2>Pertumbuhan dari periode sebelumnya</h2>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Ukuran</th><th>Rumus (data bulanan di kolom B)</th><th>Menjawab</th></tr></thead>
+<tbody>
+<tr><td>Bulan ke bulan (MoM)</td><td><code>=(B3-B2)/B2</code>, mulai baris 3</td><td>Naik atau turun dibanding bulan lalu?</td></tr>
+<tr><td>Tahun ke tahun (YoY)</td><td><code>=(B14-B2)/B2</code>, 12 baris di atasnya</td><td>Dibanding bulan yang sama tahun lalu?</td></tr>
+<tr><td>Rata-rata bergerak 3 bulan</td><td><code>=AVERAGE(B2:B4)</code>, mulai baris 4</td><td>Ke mana arah umumnya?</td></tr>
+</tbody></table></div>
+<p>Bulan pertama tidak punya pertumbuhan MoM karena tidak ada bulan sebelumnya. Biarkan kosong, jangan diisi 0%, karena 0% berarti "tidak berubah".</p>
+
+<h2>Rata-rata bergerak meredam naik-turun</h2>
+<p>Penjualan bulanan sering naik-turun karena hal kecil: jumlah hari kerja, promo, cuaca. Rata-rata bergerak 3 bulan menghaluskan gejolak itu, sehingga arah utamanya lebih mudah dilihat. Di grafik, tampilkan data asli sebagai garis tipis dan rata-rata bergerak sebagai garis tebal.</p>
+
+<h2>Hati-hati dengan musim</h2>
+<p>Penjualan baju lebaran melonjak menjelang Idulfitri, penjualan alat tulis naik di awal tahun ajaran. Kenaikan 40% dibanding bulan lalu bisa jadi hanya pola musim yang terulang setiap tahun. Karena itu, untuk bisnis yang musiman, perbandingan tahun ke tahun lebih jujur daripada bulan ke bulan.</p>
+<aside class="note note--warn"><p class="note-label">Persen besar dari angka kecil</p><p>Produk baru yang naik dari 2 unit ke 6 unit tumbuh 200%, tetapi tambahannya hanya 4 unit. Tampilkan angka absolutnya di samping persen supaya pembaca tidak salah menilai.</p></aside>
+
+<h2>Rangkuman tren dalam satu angka</h2>
+<p>Untuk menyebut "rata-rata pertumbuhan per bulan" selama beberapa bulan, jangan rata-ratakan persen MoM. Pakai pertumbuhan majemuk (CAGR bulanan):</p>
+<pre class="syntax"><code>=(B13/B2)^(1/11) - 1</code></pre>
+<p>11 adalah jumlah selang dari bulan pertama ke bulan ke-12. Angka ini menjawab: kalau tumbuh dengan laju tetap, berapa persen per bulan supaya sampai di angka akhir.</p>
+`,
+      exercises: (function () {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const vals = [182, 175, 214, 198, 236, 251, 229, 244, 268, 259, 287, 342].map((v) => v * 1000000);
+        const data = () => table(['Bulan', 'Penjualan', 'Kumulatif', 'MoM', 'Rata-rata 3 bln'], months.map((m, i) => [m, vals[i]]), [null, RP]);
+        const common = { size: [15, 7], widths: [56, 104, 112, 64, 112] };
+        return [
+          Object.assign({ title: 'Total berjalan', prompt: 'Di <code>C2</code>, hitung total penjualan kumulatif sampai bulan itu. Diuji sampai <code>C13</code>.', data: data(), answer: 'C2', fill: 'C13', answerFormat: RP, requires: ['SUM'], solution: '=SUM($B$2:B2)', hint: 'SUM dengan awal range dikunci ($B$2) dan ujung range tidak dikunci (B2).', explain: 'C13 sama dengan total setahun.' }, common),
+          Object.assign({ title: 'Pertumbuhan bulan ke bulan', prompt: 'Mulai <code>D3</code>, hitung persen pertumbuhan penjualan dibanding bulan sebelumnya. Januari dibiarkan kosong. Diuji sampai <code>D13</code>.', data: data(), answer: 'D3', fill: 'D13', answerFormat: PCT, solution: '=(B3-B2)/B2', hint: '(bulan ini − bulan lalu) ÷ bulan lalu', explain: 'Februari, April, Juli, dan Oktober negatif. Tanpa rata-rata bergerak, penurunan ini bisa terlihat mengkhawatirkan.' }, common),
+          Object.assign({ title: 'Rata-rata bergerak 3 bulan', prompt: 'Mulai <code>E4</code>, hitung rata-rata penjualan 3 bulan terakhir (bulan itu dan dua bulan sebelumnya). Diuji sampai <code>E13</code>.', data: data(), answer: 'E4', fill: 'E13', answerFormat: RP, requires: ['AVERAGE'], solution: '=AVERAGE(B2:B4)', hint: 'Di E4, rata-ratakan B2:B4. Jangan kunci range-nya supaya ikut bergeser.', explain: 'Rata-rata bergerak naik setiap bulan, artinya trennya naik meski ada bulan yang turun.' }, common),
+        ];
+      })(),
+      quiz: [
+        { q: 'Rumus total berjalan yang benar di C2, lalu disalin ke bawah?', options: ['=SUM(B2:B2)', '=SUM($B$2:B2)', '=SUM($B$2:$B$2)', '=SUM(B$2:$B2)'], answer: 1, explain: 'Awal range dikunci, ujungnya ikut bergeser, sehingga range-nya tumbuh.' },
+        { q: 'Toko baju mencatat kenaikan 60% di bulan menjelang Idulfitri. Pembanding yang paling adil adalah…', options: ['Bulan sebelumnya', 'Bulan yang sama tahun lalu', 'Rata-rata semua bulan', 'Bulan terendah'], answer: 1, explain: 'Perbandingan tahun ke tahun menghilangkan pengaruh musim yang terulang.' },
+        { q: 'Mengapa sel MoM untuk bulan pertama sebaiknya dikosongkan, bukan 0%?', options: ['Supaya grafik lebih rapi', '0% berarti tidak berubah, padahal datanya tidak ada', 'Excel tidak bisa menghitungnya', 'Supaya total benar'], answer: 1, explain: 'Tidak ada data pembanding bukan berarti tidak ada perubahan.' },
+      ],
+    },
+    {
+      id: 'korelasi-regresi',
+      level: 'mahir',
+      title: 'Korelasi dan garis tren',
+      summary: 'Mengukur kekuatan hubungan dua angka dengan CORREL, membaca kemiringan dengan SLOPE, dan membuat perkiraan sederhana dengan FORECAST.LINEAR.',
+      minutes: 22,
+      goals: [
+        'Menghitung dan menafsirkan koefisien korelasi',
+        'Menjelaskan arti SLOPE dan INTERCEPT dalam bahasa bisnis',
+        'Membuat perkiraan dengan FORECAST.LINEAR dan mengenali batasnya',
+      ],
+      body: `
+<p>Tim pemasaran bertanya: "Kalau biaya iklan dinaikkan, apakah penjualan ikut naik, dan kira-kira berapa?" Pertanyaan ini punya dua bagian. Pertama, seberapa kuat hubungan keduanya. Kedua, seberapa besar perubahan penjualan untuk setiap tambahan biaya iklan. Excel punya fungsi untuk keduanya.</p>
+
+<h2>Lihat dulu grafiknya</h2>
+<p>Sebelum menghitung, buat scatter chart dengan biaya iklan di sumbu X dan penjualan di sumbu Y. Titik-titik yang membentuk pola miring ke kanan atas menunjukkan hubungan positif. Titik yang menyebar tanpa pola berarti hubungannya lemah. Grafik juga memperlihatkan pencilan dan pola melengkung yang tidak tertangkap oleh satu angka.</p>
+
+<h2>Koefisien korelasi</h2>
+<pre class="syntax"><code>=CORREL(A2:A11, B2:B11)</code></pre>
+<p>Hasilnya antara −1 dan 1. Mendekati 1 berarti keduanya naik bersama, mendekati −1 berarti yang satu naik saat yang lain turun, dan sekitar 0 berarti tidak ada hubungan garis lurus.</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Nilai |r|</th><th>Panduan kasar</th></tr></thead>
+<tbody>
+<tr><td>di bawah 0,3</td><td>Lemah</td></tr>
+<tr><td>0,3 sampai 0,7</td><td>Sedang</td></tr>
+<tr><td>di atas 0,7</td><td>Kuat</td></tr>
+</tbody></table></div>
+<aside class="note note--warn"><p class="note-label">Korelasi bukan sebab-akibat</p><p>Iklan dan penjualan sama-sama naik di bulan Ramadan. Korelasinya tinggi, tetapi sebagian kenaikan penjualan datang dari musim, bukan dari iklan. Untuk menyimpulkan sebab-akibat diperlukan percobaan, misalnya menaikkan iklan hanya di sebagian kota lalu membandingkan hasilnya.</p></aside>
+
+<h2>Garis tren: SLOPE dan INTERCEPT</h2>
+<p>Garis lurus yang paling dekat dengan titik-titik data ditulis sebagai <em>penjualan = intercept + slope × iklan</em>.</p>
+<pre class="syntax"><code>=SLOPE(B2:B11, A2:A11)       kemiringan
+=INTERCEPT(B2:B11, A2:A11)   titik potong</code></pre>
+<p>Urutan argumennya selalu Y dulu, lalu X. Slope 6,2 berarti setiap tambahan 1 juta biaya iklan berkaitan dengan tambahan sekitar 6,2 juta penjualan dalam data ini. Kata "berkaitan" sengaja dipakai, bukan "menyebabkan".</p>
+<p>Kuadrat dari korelasi, <code>=CORREL(A2:A11,B2:B11)^2</code>, disebut R². Nilai 0,95 berarti 95% variasi penjualan bisa dijelaskan oleh garis tren. Angka ini juga tampil saat kamu menambahkan trendline di grafik Excel dan mencentang <em>Display R-squared</em>.</p>
+
+<h2>Membuat perkiraan</h2>
+<pre class="syntax"><code>=FORECAST.LINEAR(x_baru, y_dikenal, x_dikenal)</code></pre>
+<p><code>=FORECAST.LINEAR(15, B2:B11, A2:A11)</code> memperkirakan penjualan bila biaya iklan 15 juta. Hasilnya sama dengan intercept + slope × 15.</p>
+<p>Perkiraan ini masuk akal selama x baru masih dekat dengan rentang data. Data iklan hanya sampai 13 juta, jadi perkiraan untuk 15 juta masih wajar. Perkiraan untuk 100 juta tidak bisa dipercaya, karena di titik tertentu tambahan iklan biasanya tidak lagi menambah penjualan sebanyak sebelumnya.</p>
+`,
+      exercises: (function () {
+        const iklan = [5, 8, 6, 10, 12, 7, 9, 11, 4, 13];
+        const jual = [52, 70, 58, 85, 96, 63, 78, 90, 47, 101];
+        const base = () => table(['Iklan (jt)', 'Penjualan (jt)'], iklan.map((v, i) => [v, jual[i]]));
+        const common = { size: [13, 6], widths: [80, 104, 24, 150, 80] };
+        return [
+          Object.assign({ title: 'Kekuatan hubungan', prompt: 'Data berisi biaya iklan dan penjualan selama 10 minggu. Di <code>E2</code>, hitung koefisien korelasi keduanya.', data: putAll(base(), [['D2', 'Korelasi']]), answer: 'E2', answerFormat: '0.000', solution: '=CORREL(A2:A11,B2:B11)', requires: ['CORREL'], hint: 'CORREL(A2:A11, B2:B11).', explain: 'Sekitar 0,999, sangat kuat. Data nyata jarang serapi ini. Tetap ingat bahwa korelasi belum membuktikan iklan sebagai penyebabnya.' }, common),
+          Object.assign({ title: 'Kemiringan garis tren', prompt: 'Di <code>E3</code>, hitung tambahan penjualan untuk setiap tambahan 1 juta biaya iklan menurut garis tren.', data: putAll(base(), [['D3', 'Slope']]), answer: 'E3', answerFormat: '0.00', solution: '=SLOPE(B2:B11,A2:A11)', requires: ['SLOPE'], hint: 'SLOPE(y, x): penjualan dulu, lalu iklan.', explain: 'Sekitar 6,23. Dalam data ini, setiap tambahan 1 juta iklan berkaitan dengan tambahan sekitar 6 juta penjualan.' }, common),
+          Object.assign({ title: 'Perkiraan penjualan', prompt: 'Di <code>E4</code>, perkirakan penjualan bila biaya iklan 15 juta dengan FORECAST.LINEAR.', data: putAll(base(), [['D4', 'Perkiraan (iklan 15)']]), answer: 'E4', answerFormat: '0.0', solution: '=FORECAST.LINEAR(15,B2:B11,A2:A11)', requires: ['FORECAST.LINEAR'], hint: 'FORECAST.LINEAR(15, B2:B11, A2:A11).', explain: 'Sekitar 114,5 juta. 15 juta sedikit di luar data (maksimal 13 juta), jadi perkiraannya masih wajar tetapi perlu dipantau.' }, common),
+        ];
+      })(),
+      quiz: [
+        { q: 'CORREL menghasilkan −0,85. Artinya…', options: ['Hubungan lemah', 'Hubungan kuat: yang satu naik, yang lain cenderung turun', 'Datanya salah', 'Tidak ada hubungan'], answer: 1, explain: 'Nilai mutlak 0,85 kuat, dan tanda negatif berarti arahnya berlawanan.' },
+        { q: 'Urutan argumen SLOPE yang benar?', options: ['SLOPE(x, y)', 'SLOPE(y, x)', 'Bebas', 'SLOPE(x)'], answer: 1, explain: 'SLOPE, INTERCEPT, dan FORECAST.LINEAR selalu menerima Y yang dikenal sebelum X yang dikenal.' },
+        { q: 'Data iklan berkisar 4–13 juta. Perkiraan mana yang paling tidak bisa dipercaya?', options: ['Iklan 6 juta', 'Iklan 12 juta', 'Iklan 14 juta', 'Iklan 80 juta'], answer: 3, explain: '80 juta jauh di luar rentang data. Hubungan garis lurus belum tentu berlaku di sana.' },
+      ],
+    },
+    {
+      id: 'fungsi-keuangan',
+      level: 'mahir',
+      title: 'Fungsi keuangan: cicilan, tabungan, NPV, dan IRR',
+      summary: 'Menghitung cicilan pinjaman dengan PMT, nilai tabungan dengan FV, serta menilai kelayakan proyek dengan NPV dan IRR.',
+      minutes: 24,
+      goals: [
+        'Menyamakan satuan bunga dan periode sebelum memakai fungsi keuangan',
+        'Menghitung cicilan dan nilai tabungan dengan PMT dan FV',
+        'Menilai proyek investasi dengan NPV dan IRR',
+      ],
+      body: `
+<p>Uang 10 juta hari ini lebih berharga daripada 10 juta tahun depan, karena hari ini uang itu bisa ditabung atau diinvestasikan. Gagasan ini disebut nilai waktu uang dan menjadi dasar semua fungsi keuangan di Excel. Analis data sering memakainya untuk simulasi cicilan, perencanaan anggaran, dan menilai apakah sebuah proyek layak dijalankan.</p>
+
+<h2>Dua aturan sebelum mulai</h2>
+<ol>
+<li><strong>Samakan satuan.</strong> Bunga 9% per tahun dengan cicilan bulanan berarti bunga per periode <code>9%/12</code> dan jumlah periode dalam bulan, misalnya 36.</li>
+<li><strong>Perhatikan tanda.</strong> Uang yang keluar dari kantongmu bertanda negatif, uang yang masuk bertanda positif. Pinjaman yang kamu terima ditulis negatif di rumus PMT supaya cicilannya tampil positif.</li>
+</ol>
+
+<h2>Cicilan dengan PMT</h2>
+<pre class="syntax"><code>=PMT(bunga_per_periode, jumlah_periode, nilai_pinjaman)</code></pre>
+<p>Pinjaman 120 juta, bunga 9% per tahun, tenor 36 bulan: <code>=PMT(9%/12, 36, -120000000)</code> memberi cicilan sekitar 3,82 juta per bulan. Kalikan dengan 36 untuk total pembayaran, lalu kurangi pokok untuk mengetahui total bunga.</p>
+<aside class="note note--warn"><p class="note-label">Bunga flat dan bunga efektif</p><p>PMT memakai bunga efektif: bunga dihitung dari sisa pokok yang terus berkurang. Banyak kredit kendaraan di Indonesia memakai bunga flat, yang dihitung dari pokok awal sepanjang tenor. Cicilan flat = (pokok + pokok × bunga per tahun × jumlah tahun) ÷ jumlah bulan. Bunga flat 9% jauh lebih mahal daripada bunga efektif 9%. Selalu tanyakan jenis bunganya.</p></aside>
+
+<h2>Tabungan dengan FV</h2>
+<pre class="syntax"><code>=FV(bunga_per_periode, jumlah_periode, setoran_per_periode)</code></pre>
+<p>Menabung 1 juta setiap bulan selama 2 tahun dengan imbal hasil 6% per tahun: <code>=FV(6%/12, 24, -1000000)</code>, sekitar 25,4 juta. Setorannya negatif karena uang keluar dari kantongmu ke tabungan. <code>PV</code> menjawab kebalikannya: berapa nilai hari ini dari serangkaian pembayaran di masa depan.</p>
+
+<h2>Menilai proyek dengan NPV</h2>
+<p>Proyek mesin baru butuh 500 juta di tahun 0 dan menghasilkan arus kas setiap tahun selama 5 tahun. NPV mengubah semua arus kas masa depan ke nilai hari ini dengan tingkat diskonto, misalnya biaya modal perusahaan 10%:</p>
+<pre class="syntax"><code>=NPV(10%, B3:B7) + B2</code></pre>
+<p><code>NPV</code> di Excel menganggap arus kas pertama terjadi di akhir periode 1. Karena itu investasi awal di tahun 0 (<code>B2</code>, bernilai negatif) ditambahkan di luar fungsi, tidak dimasukkan ke dalam range. NPV positif berarti proyek menghasilkan lebih dari biaya modalnya.</p>
+
+<h2>IRR: imbal hasil proyek</h2>
+<pre class="syntax"><code>=IRR(B2:B7)</code></pre>
+<p>IRR adalah tingkat diskonto yang membuat NPV tepat nol. Berbeda dengan NPV, range IRR mencakup investasi awal. Proyek dengan IRR 15% dan biaya modal 10% menghasilkan lebih dari yang dibutuhkan. IRR mudah dikomunikasikan karena berbentuk persen, tetapi untuk membandingkan proyek yang ukurannya sangat berbeda, NPV lebih bisa diandalkan.</p>
+`,
+      exercises: (function () {
+        const pinjaman = () => table(['Keterangan', 'Nilai'], [['Pokok pinjaman', 120000000], ['Bunga per tahun', 0.09], ['Tenor (bulan)', 36], [null, null], ['Cicilan per bulan']], [null, RP]);
+        const fixPct = (data, addr) => put(data, addr, { v: 0.09, f: PCT });
+        const tabungan = () => putAll(table(['Keterangan', 'Nilai'], [['Setoran per bulan', 1000000], ['Imbal hasil per tahun', 0.06], ['Lama (bulan)', 24], [null, null], ['Saldo akhir']], [null, RP]), [['B3', { v: 0.06, f: PCT }]]);
+        const kas = [-500000000, 120000000, 150000000, 150000000, 160000000, 170000000];
+        const proyek = () => putAll(table(['Tahun', 'Arus kas'], kas.map((v, i) => [i, v]), [null, RP]), [['D1', H('Keterangan')], ['E1', H('Nilai')], ['D2', 'Biaya modal'], ['E2', { v: 0.1, f: PCT }]]);
+        const common = { size: [10, 6], widths: [140, 120, 24, 110, 110] };
+        return [
+          Object.assign({ title: 'Cicilan bulanan', prompt: 'Di <code>B6</code>, hitung cicilan bulanan pinjaman dengan PMT. Bunga di <code>B3</code> adalah bunga per tahun, cicilannya bulanan.', data: fixPct(pinjaman(), 'B3'), answer: 'B6', answerFormat: RP, solution: '=PMT(B3/12,B4,-B2)', requires: ['PMT'], hint: 'Bunga per bulan B3/12, jumlah periode B4, dan pokok -B2 supaya hasilnya positif.', explain: 'Sekitar 3.815.968 per bulan. Totalnya selama 36 bulan sekitar 137,4 juta, jadi bunganya sekitar 17,4 juta.' }, common),
+          Object.assign({ title: 'Saldo tabungan', prompt: 'Di <code>B6</code>, hitung saldo tabungan setelah 24 bulan dengan FV. Imbal hasil di <code>B3</code> per tahun, setorannya setiap bulan.', data: tabungan(), answer: 'B6', answerFormat: RP, solution: '=FV(B3/12,B4,-B2)', requires: ['FV'], hint: 'FV(B3/12, B4, -B2).', explain: 'Sekitar 25.431.955. Total setoran 24 juta, sisanya sekitar 1,4 juta adalah hasil pengembangan.' }, common),
+          Object.assign({ title: 'NPV proyek', prompt: 'Investasi awal tahun 0 ada di <code>B2</code>, arus kas tahun 1 sampai 5 di <code>B3:B7</code>, biaya modal di <code>E2</code>. Di <code>E4</code>, hitung NPV proyek.', data: putAll(proyek(), [['D4', 'NPV']]), answer: 'E4', answerFormat: RP, solution: '=NPV(E2,B3:B7)+B2', requires: ['NPV'], hint: 'NPV hanya untuk tahun 1 sampai 5, lalu tambahkan B2 di luar fungsi.', explain: 'Sekitar 60,6 juta, positif. Dengan biaya modal 10%, proyek ini layak dipertimbangkan.' }, common),
+          Object.assign({ title: 'IRR proyek', prompt: 'Di <code>E5</code>, hitung IRR proyek dari semua arus kas, termasuk investasi awal.', data: putAll(proyek(), [['D5', 'IRR']]), answer: 'E5', answerFormat: '0.0%', solution: '=IRR(B2:B7)', requires: ['IRR'], hint: 'IRR(B2:B7), mulai dari tahun 0.', explain: 'Sekitar 14,4%, lebih tinggi dari biaya modal 10%. Kesimpulannya sejalan dengan NPV yang positif.' }, common),
+        ];
+      })(),
+      quiz: [
+        { q: 'Bunga 12% per tahun, cicilan bulanan selama 2 tahun. Argumen PMT yang tepat?', options: ['PMT(12%, 2, ...)', 'PMT(12%/12, 24, ...)', 'PMT(12%, 24, ...)', 'PMT(1%, 2, ...)'], answer: 1, explain: 'Bunga dan periode harus dalam satuan yang sama: bulanan.' },
+        { q: 'Kenapa investasi awal tahun 0 ditambahkan di luar fungsi NPV?', options: ['NPV tidak menerima angka negatif', 'NPV menganggap arus kas pertama terjadi di akhir periode 1', 'Supaya hasilnya persen', 'Tidak ada alasannya'], answer: 1, explain: 'Kalau dimasukkan ke range, investasi awal ikut didiskon satu periode.' },
+        { q: 'Proyek punya IRR 8% dan biaya modal perusahaan 10%. Artinya…', options: ['Proyek menghasilkan lebih dari biaya modalnya', 'Proyek menghasilkan kurang dari biaya modalnya, sehingga NPV-nya negatif', 'NPV pasti nol', 'IRR tidak bisa dibandingkan dengan biaya modal'], answer: 1, explain: 'Bila IRR di bawah biaya modal, NPV pada biaya modal itu negatif.' },
+      ],
+    },
     {
       id: 'error-handling',
       level: 'mahir',
@@ -1656,6 +2576,81 @@ Di sel     : =KOMISI(B2, C2)</code></pre>
         { q: 'Di mana langkah-langkah transformasi Power Query tercatat?', options: ['Formula Bar', 'Applied Steps', 'Name Manager', 'Status Bar'], answer: 1, explain: 'Setiap langkah ada di panel Applied Steps dan bisa diubah kapan saja.' },
         { q: 'Tabel punya kolom Jan, Feb, Mar, …, Des. Transformasi untuk mengubahnya menjadi kolom Bulan dan Nilai adalah…', options: ['Append', 'Merge', 'Unpivot Columns', 'Split Column'], answer: 2, explain: 'Unpivot mengubah kolom-kolom menjadi baris.' },
         { q: 'Apa yang dilakukan saat data bulan baru tersedia, jika dashboard dibangun dengan Power Query?', options: ['Membuat ulang semua grafik', 'Mengganti atau menambah file sumber, lalu Refresh All', 'Menyalin data secara manual', 'Membuat PivotTable baru'], answer: 1, explain: 'Langkah transformasi dijalankan ulang secara otomatis.' },
+      ],
+    },
+    {
+      id: 'studi-kasus',
+      level: 'mahir',
+      title: 'Studi kasus: dari pertanyaan bisnis ke rekomendasi',
+      summary: 'Menggabungkan semua yang sudah dipelajari untuk menjawab satu pertanyaan bisnis secara utuh dan jujur.',
+      minutes: 25,
+      goals: [
+        'Mengubah pertanyaan atasan menjadi pertanyaan yang bisa dijawab dengan data',
+        'Menyusun tabel ringkasan yang menjawab pertanyaan itu',
+        'Menulis temuan dan rekomendasi tanpa melebih-lebihkan',
+      ],
+      body: `
+<p>Kamu sudah mengenal puluhan fungsi. Di pekerjaan, yang dinilai bukan banyaknya rumus, melainkan apakah pertanyaan atasan terjawab dengan benar. Pelajaran ini menjalankan satu analisis dari awal sampai akhir.</p>
+
+<h2>Situasinya</h2>
+<p>Kamu analis di toko online. Manajer operasional berkata: <em>"Banyak keluhan soal pengiriman. Kurir mana yang harus kita kurangi?"</em></p>
+
+<h2>Langkah 1: perjelas pertanyaannya</h2>
+<p>"Banyak keluhan" dan "kurir mana" belum bisa langsung dihitung. Ubah menjadi pertanyaan yang terukur:</p>
+<ol>
+<li>Berapa rata-rata lama pengiriman tiap kurir?</li>
+<li>Berapa persen pesanan tiap kurir yang terlambat (lebih dari 3 hari)?</li>
+<li>Berapa rata-rata rating pelanggan untuk tiap kurir?</li>
+<li>Apakah jumlah pesanan tiap kurir cukup banyak untuk dibandingkan?</li>
+</ol>
+
+<h2>Langkah 2: periksa datanya</h2>
+<p>Sebelum menghitung, pakai cara dari pelajaran Membersihkan data: periksa sel kosong di kolom lama kirim, pesanan ganda, dan nama kurir yang ejaannya berbeda ("JNE" vs "jne "). Pesanan yang dibatalkan juga tidak punya lama kirim, jadi keluarkan dari hitungan dan sebutkan jumlahnya.</p>
+
+<h2>Langkah 3: buat tabel ringkasan</h2>
+<p>Tulis daftar kurir di satu kolom (bisa dengan <code>=UNIQUE(…)</code>), lalu isi metrik di sebelahnya:</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Metrik</th><th>Rumus</th></tr></thead>
+<tbody>
+<tr><td>Jumlah pesanan</td><td><code>=COUNTIF(Kurir, F2)</code></td></tr>
+<tr><td>Rata-rata lama kirim</td><td><code>=AVERAGEIF(Kurir, F2, LamaKirim)</code></td></tr>
+<tr><td>% terlambat</td><td><code>=COUNTIFS(Kurir, F2, LamaKirim, "&gt;3") / COUNTIF(Kurir, F2)</code></td></tr>
+<tr><td>Rata-rata rating</td><td><code>=AVERAGEIF(Kurir, F2, Rating)</code></td></tr>
+</tbody></table></div>
+<p>Satu tabel kecil ini menjawab keempat pertanyaan sekaligus, dan bisa langsung menjadi grafik batang.</p>
+
+<h2>Langkah 4: tulis temuan dengan jujur</h2>
+<p>Setiap temuan menjawab: apa yang terjadi, seberapa besar, dan apa batasannya. Contoh:</p>
+<aside class="note"><p class="note-label">Contoh temuan</p><p>"Kurir C terlambat pada 4 dari 5 pesanannya, tertinggi di antara tiga kurir, dan rating rata-ratanya paling rendah. Namun Kurir C hanya mengantar 5 dari 15 pesanan bulan ini, sehingga angka ini perlu dipantau satu bulan lagi sebelum dijadikan dasar keputusan."</p></aside>
+
+<h2>Korelasi bukan sebab-akibat</h2>
+<p>Pesanan Kurir C mungkin terlambat karena kebanyakan tujuannya ke luar Jawa, bukan karena kurirnya lambat. Sebelum menyimpulkan, bandingkan kurir pada tujuan yang sama. Dalam laporan, bedakan antara yang <strong>terlihat di data</strong> dan yang <strong>masih dugaan</strong>.</p>
+
+<h2>Langkah 5: rekomendasi yang bisa dijalankan</h2>
+<ul>
+<li>Terukur: "Alihkan pesanan tujuan Jawa dari Kurir C ke Kurir A selama satu bulan."</li>
+<li>Bisa diperiksa: "Bandingkan persen terlambat dan rating sebelum dan sesudah."</li>
+<li>Menyebut batasan: data hanya satu bulan, dan lama kirim belum dipisah per tujuan.</li>
+</ul>
+<p>Untuk berlatih dengan data yang lebih besar, buka dataset <a href="#/dataset/pesanan-online">Pesanan Toko Online</a>. Isinya 500 pesanan dengan kolom kurir, tanggal kirim, tanggal terima, status, dan rating. Lama kirim dihitung dari selisih kedua tanggal, lalu analisis ini bisa diulang pada data seukuran data kerja.</p>
+`,
+      exercises: (function () {
+        const orders = () => putAll(table(['Pesanan', 'Kurir', 'Lama Kirim', 'Rating'], [
+          ['P-01', 'Kurir A', 2, 5], ['P-02', 'Kurir B', 3, 4], ['P-03', 'Kurir C', 5, 2], ['P-04', 'Kurir A', 1, 5], ['P-05', 'Kurir B', 4, 3],
+          ['P-06', 'Kurir C', 6, 2], ['P-07', 'Kurir A', 3, 4], ['P-08', 'Kurir B', 2, 5], ['P-09', 'Kurir C', 4, 3], ['P-10', 'Kurir A', 2, 4],
+          ['P-11', 'Kurir B', 5, 3], ['P-12', 'Kurir C', 3, 4], ['P-13', 'Kurir A', 4, 3], ['P-14', 'Kurir B', 2, 4], ['P-15', 'Kurir C', 7, 1],
+        ]), [['F1', H('Kurir')], ['G1', H('Rata-rata Kirim')], ['H1', H('% Terlambat')], ['I1', H('Rating')], ['F2', 'Kurir A'], ['F3', 'Kurir B'], ['F4', 'Kurir C']]);
+        const common = { size: [18, 10], widths: [56, 72, 80, 56, 24, 72, 112, 96, 64] };
+        return [
+          Object.assign({ title: 'Rata-rata lama kirim', prompt: 'Di <code>G2</code>, hitung rata-rata lama kirim (hari) untuk kurir di <code>F2</code>. Diuji sampai <code>G4</code>.', data: orders(), answer: 'G2', fill: 'G4', answerFormat: '0.0', requires: ['AVERAGEIF'], solution: '=AVERAGEIF($B$2:$B$16,F2,$C$2:$C$16)', hint: 'AVERAGEIF(range_kurir, F2, range_lama_kirim). Kunci kedua range.', explain: 'Kurir C rata-rata 5 hari, sekitar dua kali lipat Kurir A.' }, common),
+          Object.assign({ title: 'Persen pesanan terlambat', prompt: 'Pesanan dianggap terlambat jika lama kirim lebih dari 3 hari. Di <code>H2</code>, hitung persen pesanan terlambat untuk kurir di <code>F2</code>. Diuji sampai <code>H4</code>.', data: orders(), answer: 'H2', fill: 'H4', answerFormat: PCT, requires: ['COUNTIFS', 'COUNTIF'], solution: '=COUNTIFS($B$2:$B$16,F2,$C$2:$C$16,">3")/COUNTIF($B$2:$B$16,F2)', hint: 'Jumlah pesanan kurir itu yang lama kirimnya ">3", dibagi jumlah semua pesanan kurir itu.', explain: 'Kurir C terlambat di 4 dari 5 pesanan (80%). Ingat batasannya: hanya 5 pesanan.' }, common),
+          Object.assign({ title: 'Rata-rata rating', prompt: 'Di <code>I2</code>, hitung rata-rata rating pelanggan untuk kurir di <code>F2</code>. Diuji sampai <code>I4</code>.', data: orders(), answer: 'I2', fill: 'I4', answerFormat: '0.0', requires: ['AVERAGEIF'], solution: '=AVERAGEIF($B$2:$B$16,F2,$D$2:$D$16)', hint: 'Sama seperti rata-rata lama kirim, tetapi range yang dirata-rata adalah kolom D.', explain: 'Kurir dengan pengiriman paling lama juga punya rating terendah. Itu hubungan yang terlihat di data, belum tentu sebab-akibat.' }, common),
+        ];
+      })(),
+      quiz: [
+        { q: 'Manajer bertanya "kurir mana yang jelek?". Langkah pertama yang tepat adalah…', options: ['Langsung membuat grafik', 'Mengubahnya menjadi metrik terukur seperti % terlambat dan rating', 'Menghapus data yang aneh', 'Memilih kurir dengan pesanan paling sedikit'], answer: 1, explain: 'Pertanyaan yang belum terukur tidak bisa dijawab dengan data.' },
+        { q: 'Kurir C terlambat 80%, tetapi hanya mengantar 5 pesanan. Cara melaporkannya yang paling jujur?', options: ['Kurir C pasti kurir terburuk', 'Sebutkan 80% bersama jumlah pesanannya, dan bahwa sampelnya kecil', 'Jangan dilaporkan', 'Bulatkan menjadi 100%'], answer: 1, explain: 'Persentase dari sampel kecil mudah berubah. Pembaca perlu tahu dasarnya.' },
+        { q: 'Kurir yang lambat juga ratingnya rendah. Kesimpulan yang tepat adalah…', options: ['Lambatnya kurir pasti penyebab rating rendah', 'Keduanya berhubungan, tetapi penyebabnya perlu diperiksa, misalnya tujuan pengiriman', 'Rating tidak berguna', 'Data salah'], answer: 1, explain: 'Hubungan di data belum membuktikan sebab-akibat.' },
       ],
     },
   ];

@@ -125,6 +125,24 @@
     doneCount() { return lessons.filter((l) => this.isDone(l.id)).length; },
   };
 
+  /** Catatan pribadi per pelajaran. Disimpan terpisah dari progres, hanya di peramban ini. */
+  const notes = {
+    key() { return store.uid ? `xlbelajar:notes:u:${store.uid}` : 'xlbelajar:notes'; },
+    all() {
+      try {
+        const v = JSON.parse(localStorage.getItem(this.key()) || '{}');
+        return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+      } catch (e) { return {}; }
+    },
+    get(id) { const v = this.all()[id]; return typeof v === 'string' ? v : ''; },
+    set(id, text) {
+      const all = this.all();
+      if (text.trim()) all[id] = text.slice(0, 4000); else delete all[id];
+      try { localStorage.setItem(this.key(), JSON.stringify(all)); return true; } catch (e) { return false; }
+    },
+    has(id) { return !!this.get(id).trim(); },
+  };
+
   /* ---------- XP ---------- */
 
   const Points = global.Points;
@@ -543,6 +561,7 @@
     const resume = next && started
       ? `<p class="bh-resume"><span>${next.resume ? 'Terakhir dibuka' : 'Berikutnya'}</span> <a href="#/pelajaran/${next.lesson.id}">${pad(next.lesson.no)} · ${esc(next.lesson.title)}</a></p>`
       : (!next ? '<p class="bh-resume">Semua pelajaran sudah selesai. Lab dan Referensi tetap bisa dipakai untuk berlatih.</p>' : '');
+    const daily = '<p class="bh-resume"><span>Latihan harian</span> <a href="#/latihan-harian">Satu soal acak untuk hari ini</a></p>';
 
     const total = lessons.length;
     const exCount = lessons.reduce((a, l) => a + l.exercises.length, 0);
@@ -581,7 +600,7 @@
               ${primary}
               <a class="btn btn-outline-light btn-lg" href="#/kurikulum">Lihat kurikulum</a>
             </div>
-            ${resume}
+            ${resume}${daily}
           </div>
           <figure class="bh-demo" aria-label="Demo rumus yang dihitung langsung">
             <div class="bh-demo-card">
@@ -748,6 +767,22 @@
   /* Halaman: Kurikulum                                                  */
   /* ------------------------------------------------------------------ */
 
+  /** Kondisi pencarian Kurikulum, bertahan selama sesi. */
+  const currState = { q: '', filter: 'all' };
+  const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  const searchCache = new Map();
+  /** Teks yang bisa dicari untuk satu pelajaran: judul, ringkasan, sub-judul, dan nama fungsi yang dibahas. */
+  function searchText(l) {
+    if (searchCache.has(l.id)) return searchCache.get(l.id);
+    const fns = new Set();
+    const src = [l.body, ...l.exercises.map((e) => e.solution || '')].join(' ');
+    for (const m of src.matchAll(/\b([A-Z][A-Z0-9]*(?:\.[A-Z0-9]+)*)\(/g)) if (XL.FUNCTIONS[m[1]]) fns.add(m[1]);
+    const heads = [...l.body.matchAll(/<h2>(.*?)<\/h2>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
+    const t = norm([l.title, l.summary, ...heads, ...fns, ...(l.goals || [])].join(' '));
+    searchCache.set(l.id, t);
+    return t;
+  }
+
   function viewCurriculum() {
     const body = levels.map((lv, k) => {
       const p = levelProgress(lv.id);
@@ -758,7 +793,7 @@
         if ((SLIDES[l.id] || []).length) meta.push(`${SLIDES[l.id].length} slide`);
         if (l.exercises.length) meta.push(`${l.exercises.length} latihan`);
         if (l.quiz.length) meta.push(`${l.quiz.length} kuis`);
-        return `<li class="path-item${done ? ' is-done' : ''}${store.data.last === l.id && !done ? ' is-current' : ''}${open ? '' : ' is-locked-lesson'}">
+        return `<li class="path-item${done ? ' is-done' : ''}${store.data.last === l.id && !done ? ' is-current' : ''}${open ? '' : ' is-locked-lesson'}" data-search="${esc(searchText(l))}" data-done="${done ? 1 : 0}" data-note="${notes.has(l.id) ? 1 : 0}">
           <a class="path-link" href="#/pelajaran/${l.id}">
             <span class="path-node" aria-hidden="true">${done ? CHECK : pad(l.no)}</span>
             <span class="path-body">
@@ -789,10 +824,54 @@
           <p class="eyebrow">Kurikulum</p>
           <h1 class="display" tabindex="-1">${lessons.length} pelajaran, dari sel pertama <em>sampai dashboard.</em></h1>
           <p class="lede">Setiap pelajaran berjalan dalam urutan yang sama: <strong>Modul</strong>, <strong>Materi</strong>, <strong>Latihan</strong>, lalu <strong>Kuis</strong>. Titik di kanan setiap pelajaran menunjukkan langkah yang sudah kamu selesaikan.</p>
+          <p class="curr-daily"><a class="btn btn-ghost btn-sm" href="#/latihan-harian">Coba latihan harian ${ARROW}</a><span>Satu soal acak dari pelajaran yang terbuka untukmu, ganti setiap hari.</span></p>
         </div>
       </header>
-      <div class="container curr">${body}</div>`;
+      <div class="container">
+        <div class="ref-tools curr-tools">
+          <div class="ref-bar">
+            <label class="visually-hidden" for="curr-q">Cari pelajaran</label>
+            <input class="search" id="curr-q" type="search" autocomplete="off" spellcheck="false" placeholder="Cari topik atau fungsi, mis. VLOOKUP">
+            <span class="ref-count" aria-live="polite"></span>
+          </div>
+          <div class="ref-cats" role="group" aria-label="Tampilkan">
+            ${[['all', 'Semua'], ['todo', 'Belum selesai'], ['done', 'Selesai'], ['note', 'Ada catatan']].map(([k, n]) => `<button type="button" class="ref-cat" data-filter="${k}" aria-pressed="${currState.filter === k}">${n}</button>`).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="container curr">${body}<p class="curr-empty" hidden>Tidak ada pelajaran yang cocok. Coba kata lain, misalnya nama fungsi seperti <code>SUMIF</code>.</p></div>`;
     observeReveal(main);
+
+    const q = main.querySelector('#curr-q');
+    const count = main.querySelector('.curr-tools .ref-count');
+    const empty = main.querySelector('.curr-empty');
+    const items = [...main.querySelectorAll('.path-item')];
+    const sections = [...main.querySelectorAll('.curr-level')];
+    q.value = currState.q;
+    function applyFilter() {
+      const words = norm(currState.q).split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const li of items) {
+        const f = currState.filter;
+        const okState = f === 'all' || (f === 'done' && li.dataset.done === '1') || (f === 'todo' && li.dataset.done === '0') || (f === 'note' && li.dataset.note === '1');
+        const ok = okState && words.every((w) => li.dataset.search.includes(w));
+        li.hidden = !ok;
+        if (ok) shown++;
+      }
+      for (const sec of sections) sec.hidden = !sec.querySelector('.path-item:not([hidden])');
+      empty.hidden = shown > 0;
+      const filtered = currState.filter !== 'all' || words.length;
+      count.textContent = filtered ? `${shown} dari ${items.length} pelajaran` : `${items.length} pelajaran`;
+      main.querySelectorAll('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === currState.filter)));
+    }
+    q.addEventListener('input', () => { currState.q = q.value; applyFilter(); });
+    main.querySelector('.curr-tools .ref-cats').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-filter]');
+      if (!b) return;
+      currState.filter = b.dataset.filter;
+      applyFilter();
+    });
+    applyFilter();
     return 'Kurikulum';
   }
 
@@ -817,6 +896,33 @@
   }
 
   let lessonPage = null; // { id, show(step) } untuk pelajaran yang sedang terbuka
+
+  /** Markup satu soal latihan. Dipakai di halaman pelajaran dan Latihan Harian. */
+  function exerciseHTML(ex, i, total, nextHtml, opts = {}) {
+    const id = opts.idPrefix || 'ex';
+    const tabbed = total > 1 && !opts.single;
+    return `
+          <article class="exercise" id="${id}-${i}" data-ex="${i}" ${tabbed ? `role="tabpanel" aria-labelledby="${id}t-${i}"` : `aria-labelledby="${id}-${i}-t"`}${opts.visible ? '' : ' hidden'}>
+            <div class="ex-head"><span class="ex-no">${opts.label || `Soal ${i + 1}/${total}`}</span><h3 class="ex-title" id="${id}-${i}-t">${esc(ex.title)}</h3><span class="ex-badge">${CHECK} Benar</span></div>
+            <p class="ex-prompt">${ex.prompt}</p>
+            <div class="ex-sheet"></div>
+            <div class="ex-bar">
+              <p class="ex-where">Jawaban di <span class="mono">${ex.fill ? `${ex.answer}:${ex.fill}` : ex.answer}</span></p>
+              <div class="ex-actions">
+                ${ex.fill ? `<button class="btn btn-ghost" type="button" data-act="filldown">Salin rumus sampai ${ex.fill}</button>` : ''}
+                <button class="btn btn-primary" type="button" data-act="check" aria-describedby="${id}-${i}-fb">Periksa</button>
+              </div>
+            </div>
+            <div class="ex-tools">
+              <button class="btn btn-quiet btn-sm" type="button" data-act="hint">Petunjuk</button>
+              <button class="btn btn-quiet btn-sm" type="button" data-act="solution">Lihat jawaban</button>
+              <button class="btn btn-quiet btn-sm" type="button" data-act="undo">Batalkan</button>
+              <button class="btn btn-quiet btn-sm" type="button" data-act="reset">Mulai ulang</button>
+            </div>
+            <div class="feedback" id="${id}-${i}-fb" role="status" aria-live="polite"></div>
+            <div class="ex-next">${nextHtml || ''}</div>
+          </article>`;
+  }
 
   function viewLesson(id, stepReq) {
     const lesson = lessons.find((l) => l.id === id);
@@ -889,29 +995,9 @@
           <li><span>3</span>Tekan Periksa. Kalau rumus perlu disalin ke bawah, cukup isi sel pertama.</li>
         </ol>
         ${lesson.exercises.length > 1 ? `<div class="ex-tabs" role="tablist" aria-label="Pilih soal">${lesson.exercises.map((ex, i) => `<button type="button" role="tab" id="ext-${i}" aria-controls="ex-${i}" data-ex-tab="${i}"><span class="ex-tab-n">${i + 1}</span><span class="ex-tab-t">${esc(ex.title)}</span>${CHECK}</button>`).join('')}</div>` : ''}
-        ${lesson.exercises.map((ex, i) => `
-          <article class="exercise" id="ex-${i}" data-ex="${i}" ${lesson.exercises.length > 1 ? `role="tabpanel" aria-labelledby="ext-${i}"` : `aria-labelledby="ex-${i}-t"`} hidden>
-            <div class="ex-head"><span class="ex-no">Soal ${i + 1}/${lesson.exercises.length}</span><h3 class="ex-title" id="ex-${i}-t">${esc(ex.title)}</h3><span class="ex-badge">${CHECK} Benar</span></div>
-            <p class="ex-prompt">${ex.prompt}</p>
-            <div class="ex-sheet"></div>
-            <div class="ex-bar">
-              <p class="ex-where">Jawaban di <span class="mono">${ex.fill ? `${ex.answer}:${ex.fill}` : ex.answer}</span></p>
-              <div class="ex-actions">
-                ${ex.fill ? `<button class="btn btn-ghost" type="button" data-act="filldown">Salin rumus sampai ${ex.fill}</button>` : ''}
-                <button class="btn btn-primary" type="button" data-act="check" aria-describedby="ex-${i}-fb">Periksa</button>
-              </div>
-            </div>
-            <div class="ex-tools">
-              <button class="btn btn-quiet btn-sm" type="button" data-act="hint">Petunjuk</button>
-              <button class="btn btn-quiet btn-sm" type="button" data-act="solution">Lihat jawaban</button>
-              <button class="btn btn-quiet btn-sm" type="button" data-act="undo">Batalkan</button>
-              <button class="btn btn-quiet btn-sm" type="button" data-act="reset">Mulai ulang</button>
-            </div>
-            <div class="feedback" id="ex-${i}-fb" role="status" aria-live="polite"></div>
-            <div class="ex-next">${i < lesson.exercises.length - 1
-              ? `<button class="btn btn-ghost btn-sm" type="button" data-ex-go="${i + 1}">Soal berikutnya ${ARROW}</button>`
-              : goNext('latihan')}</div>
-          </article>`).join('')}
+        ${lesson.exercises.map((ex, i) => exerciseHTML(ex, i, lesson.exercises.length, i < lesson.exercises.length - 1
+          ? `<button class="btn btn-ghost btn-sm" type="button" data-ex-go="${i + 1}">Soal berikutnya ${ARROW}</button>`
+          : goNext('latihan'))).join('')}
       </section>` : '';
 
     const kuisPanel = steps.includes('kuis') ? `
@@ -970,6 +1056,14 @@
           ${latihanPanel}
           ${kuisPanel}
           <div class="complete" data-complete></div>
+          <section class="notes" aria-labelledby="notes-t">
+            <div class="notes-head">
+              <h2 id="notes-t">Catatan pribadi</h2>
+              <span class="notes-status" aria-live="polite"></span>
+            </div>
+            <label class="notes-desc" for="notes-input">Tulis rumus atau hal yang ingin kamu ingat dari pelajaran ini. Tersimpan otomatis di peramban ini.</label>
+            <textarea id="notes-input" class="notes-input" rows="4" maxlength="4000" placeholder="Contoh: SUMIF(range, kriteria, sum_range). Ingat kunci range dengan $ sebelum disalin."></textarea>
+          </section>
           <nav class="pager" aria-label="Pelajaran lain">
             ${prev ? `<a href="#/pelajaran/${prev.id}"><span>${ARROW_L} Sebelumnya</span><strong>${esc(prev.title)}</strong></a>` : '<span></span>'}
             ${next ? `<a class="next" href="#/pelajaran/${next.id}"><span>Berikutnya ${ARROW}</span><strong>${esc(next.title)}</strong></a>` : ''}
@@ -984,6 +1078,24 @@
     let current = null;
     let autoBlocked = false;
     const inited = {};
+
+    /* ----- Catatan pribadi ----- */
+    const notesInput = main.querySelector('#notes-input');
+    const notesStatus = main.querySelector('.notes-status');
+    notesInput.value = notes.get(lesson.id);
+    let notesTimer = null;
+    const saveNotes = () => {
+      clearTimeout(notesTimer);
+      notesTimer = null;
+      notesStatus.textContent = notes.set(lesson.id, notesInput.value) ? 'Tersimpan' : 'Gagal menyimpan: penyimpanan peramban penuh atau dimatikan';
+    };
+    notesInput.addEventListener('input', () => {
+      notesStatus.textContent = 'Menyimpan…';
+      clearTimeout(notesTimer);
+      notesTimer = setTimeout(saveNotes, 500);
+    });
+    notesInput.addEventListener('blur', () => { if (notesTimer) saveNotes(); });
+    onLeave(() => { if (notesTimer) saveNotes(); });
 
     // Tutup daftar pelajaran saat klik di luar.
     const onDocClick = (e) => { if (switchEl.open && !switchEl.contains(e.target)) switchEl.open = false; };
@@ -1554,7 +1666,96 @@
     ];
   }
 
-  function viewLab() {
+  /** Ukuran Lab mengikuti isi: selalu ada ruang kosong untuk kolom bantu di kanan dan bawah data. */
+  const LAB_MAX_ROWS = 1200;
+  const LAB_MAX_COLS = 40;
+  function labSize(list) {
+    let maxR = -1;
+    let maxC = -1;
+    (Array.isArray(list) ? list : []).forEach((item) => {
+      const m = Array.isArray(item) && /^(\d+):(\d+)$/.exec(item[0]);
+      if (!m) return;
+      maxR = Math.max(maxR, Number(m[1]));
+      maxC = Math.max(maxC, Number(m[2]));
+    });
+    return {
+      rows: Math.min(LAB_MAX_ROWS, Math.max(40, maxR + 21)),
+      cols: Math.min(LAB_MAX_COLS, Math.max(16, maxC + 11)),
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Halaman: Latihan harian                                             */
+  /* ------------------------------------------------------------------ */
+
+  const DAILY_KEY = 'xlbelajar:daily';
+  /** Semua soal latihan dari level yang terbuka untuk pengguna saat ini. */
+  function dailyPool() {
+    const out = [];
+    for (const l of lessons) {
+      if (Auth && !Auth.canAccessLevel(l.level)) continue;
+      l.exercises.forEach((ex, i) => out.push({ lesson: l, ex, i, key: `${l.id}:${i}` }));
+    }
+    return out;
+  }
+  function dailyHash(t) {
+    let h = 2166136261;
+    for (let k = 0; k < t.length; k++) { h ^= t.charCodeAt(k); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  /** Soal hari ini: tetap sama sepanjang hari, diutamakan yang belum pernah dijawab benar. */
+  function dailyPick(pool, forceNew) {
+    const today = Gamify.dayKey();
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(DAILY_KEY) || 'null'); } catch (e) { saved = null; }
+    const found = saved && saved.day === today && pool.find((p) => p.key === saved.key);
+    if (found && !forceNew) return found;
+    const open = pool.filter((p) => !store.solved(p.lesson.id, p.i));
+    const from = (open.length ? open : pool).filter((p) => !found || p.key !== found.key);
+    const list = from.length ? from : pool;
+    const pick = forceNew
+      ? list[Math.floor(Math.random() * list.length)]
+      : list[dailyHash(today + (store.uid || '')) % list.length];
+    try { localStorage.setItem(DAILY_KEY, JSON.stringify({ day: today, key: pick.key })); } catch (e) { /* abaikan */ }
+    return pick;
+  }
+
+  function viewDaily(forceNew) {
+    const pool = dailyPool();
+    if (!pool.length) return viewNotFound();
+    const pick = dailyPick(pool, forceNew);
+    const { lesson, ex, i } = pick;
+    const lv = levelOf(lesson.level);
+    const solvedCount = () => pool.filter((p) => store.solved(p.lesson.id, p.i)).length;
+    const lockedLevels = levels.filter((L) => Auth && !Auth.canAccessLevel(L.id));
+    main.innerHTML = `
+      <div class="container daily">
+        <header class="page-head">
+          <p class="eyebrow">Latihan harian</p>
+          <h1 class="display" tabindex="-1">Satu soal, <em>setiap hari.</em></h1>
+          <p class="lede">Soal diambil dari pelajaran yang terbuka untukmu dan diutamakan yang belum pernah kamu jawab benar. Soalnya tetap sama sampai besok, kecuali kamu memilih soal lain.</p>
+        </header>
+        <div class="daily-meta">
+          <p class="daily-from"><span>Dari pelajaran</span> <a href="#/pelajaran/${lesson.id}/materi">${pad(lesson.no)} · ${esc(lesson.title)}</a> <span class="daily-lv">Level ${lv.num} · ${esc(lv.name)}</span></p>
+          <p class="daily-stat" aria-live="polite"></p>
+          <button class="btn btn-ghost btn-sm" type="button" data-daily-new>Soal lain</button>
+        </div>
+        ${exerciseHTML(ex, i, 1, `<a class="btn btn-ghost btn-sm" href="#/pelajaran/${lesson.id}/latihan">Latihan lain di pelajaran ini ${ARROW}</a>`, { idPrefix: 'dx', single: true, visible: true, label: `Soal ${i + 1} dari pelajaran ${pad(lesson.no)}` })}
+        ${lockedLevels.length ? `<p class="daily-note">${LOCK}<span>Soal dari level ${lockedLevels.map((L) => esc(L.name)).join(' dan ')} ikut muncul setelah level itu terbuka. <a href="#/harga">Lihat paket</a></span></p>` : ''}
+      </div>`;
+    const stat = main.querySelector('.daily-stat');
+    const renderStat = () => { stat.textContent = `${solvedCount()} dari ${pool.length} soal yang terbuka sudah kamu jawab benar`; };
+    renderStat();
+    setupExercise(lesson, ex, i, main.querySelector('.exercise'), () => { renderStat(); updateNavProgress(); });
+    main.querySelector('[data-daily-new]').addEventListener('click', () => {
+      runTeardown();
+      viewDaily(true);
+      main.querySelector('h1').focus({ preventScroll: true });
+    });
+    return 'Latihan harian';
+  }
+
+  function viewLab(notice) {
     main.innerHTML = `
       <div class="container">
         <header class="lab-head">
@@ -1597,11 +1798,10 @@
         </div>
       </div>`;
 
-    const ROWS = 40;
-    const COLS = 16;
-    const model = new XL.SheetModel(ROWS, COLS);
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(LAB_KEY) || 'null'); } catch (e) { saved = null; }
+    const { rows: ROWS, cols: COLS } = labSize(saved);
+    const model = new XL.SheetModel(ROWS, COLS);
     if (Array.isArray(saved) && saved.length) model.restore(saved);
     else model.load(sampleData());
 
@@ -1736,32 +1936,45 @@
       const file = fileInput.files && fileInput.files[0];
       fileInput.value = '';
       if (!file) return;
-      if (file.size > 200 * 1024) { say('Berkas terlalu besar. Batas impor 200 KB.'); return; }
+      if (file.size > 2 * 1024 * 1024) { say('Berkas terlalu besar. Batas impor 2 MB.'); return; }
       if (!/\.csv$/i.test(file.name) && file.type && !/csv|text\/plain/.test(file.type)) { say('Pilih berkas berformat .csv.'); return; }
       file.text().then((raw) => {
         const text = raw.replace(/^\uFEFF/, '');
         const rows = parseCSV(text);
         if (!rows.length) { say('Berkas CSV kosong.'); return; }
         if (!global.confirm('Ganti isi lembar dengan isi berkas CSV? Isi saat ini akan hilang.')) return;
+        const cells = [];
+        let cut = false;
+        rows.forEach((row, r) => row.forEach((val, c) => {
+          if (r >= LAB_MAX_ROWS - 20 || c >= LAB_MAX_COLS - 10) { cut = true; return; }
+          const v = String(val).slice(0, 2000).replace(/^'(?=[=+\-@])/, '');
+          if (v === '') return;
+          const parsed = XL.interpretInput(v);
+          cells.push({ r, c, raw: parsed.raw, f: parsed.f || null, s: r === 0 ? 'h' : null });
+        }));
+        const cutNote = cut ? `, tetapi hanya ${LAB_MAX_ROWS - 20} baris × ${LAB_MAX_COLS - 10} kolom pertama yang dimuat` : '';
+        const need = labSize(cells.map((x) => [`${x.r}:${x.c}`]));
+        if (need.rows > ROWS || need.cols > COLS) {
+          // Data lebih besar dari lembar sekarang: simpan lalu bangun ulang lembar dengan ukuran baru.
+          try {
+            localStorage.setItem(LAB_KEY, JSON.stringify(cells.map((x) => [`${x.r}:${x.c}`, x.raw, x.f, x.s])));
+            localStorage.removeItem(LAB_DS_KEY);
+          } catch (e) { say('Data terlalu besar untuk disimpan di peramban ini.'); return; }
+          viewLab(`CSV dimuat: ${rows.length} baris${cutNote}.`);
+          return;
+        }
         const changes = [];
         for (const k of model.cells.keys()) {
           const [r, c] = k.split(':').map(Number);
           changes.push({ r, c, raw: '', f: null, s: null });
         }
-        let cut = false;
-        rows.forEach((row, r) => row.forEach((val, c) => {
-          if (r >= ROWS || c >= COLS) { cut = true; return; }
-          const v = String(val).slice(0, 2000).replace(/^'(?=[=+\-@])/, '');
-          if (v === '') return;
-          const parsed = XL.interpretInput(v);
-          changes.push({ r, c, raw: parsed.raw, f: parsed.f || null, s: null });
-        }));
-        view.apply(changes);
+        view.apply(changes.concat(cells));
         view.select(0, 0);
         clearDsNote();
-        say(`CSV dimuat${cut ? `, tetapi hanya ${ROWS} baris × ${COLS} kolom pertama yang muat` : ''}. Tekan Ctrl+Z untuk membatalkan.`);
+        say(`CSV dimuat${cutNote}. Tekan Ctrl+Z untuk membatalkan.`);
       }).catch(() => say('Berkas tidak bisa dibaca.'));
     });
+    if (notice) say(notice);
     return 'Lab';
   }
 
@@ -1781,7 +1994,7 @@
     return [...seen];
   }
 
-  /** Isi lembar dataset: baris judul + 30 baris data, dengan format yang sama seperti di Lab. */
+  /** Isi lembar dataset: baris judul + seluruh baris data, dengan format yang sama seperti di Lab. */
   function dsSheet(d) {
     const fmt = { rupiah: '#,##0', persen: '0%' };
     const data = [d.columns.map((c) => ({ v: c.name, s: 'h' }))];
@@ -1792,7 +2005,7 @@
       if (fmt[type]) return { v, f: fmt[type] };
       return v;
     })));
-    const model = new XL.SheetModel(40, 16).load(data);
+    const model = new XL.SheetModel(data.length, d.columns.length).load(data);
     model.recalc();
     return model;
   }
@@ -1805,7 +2018,7 @@
         <header class="page-head">
           <p class="eyebrow">Dataset</p>
           <h1 class="display" tabindex="-1">Data untuk latihan mandiri</h1>
-          <p class="lede">${list.length} dataset dari bidang yang berbeda, masing-masing 30 baris, dengan total ${total} soal dari Pemula sampai Mahir. Buka di Lab untuk langsung mengerjakan di sini, atau unduh CSV-nya untuk dikerjakan di Excel.</p>
+          <p class="lede">${list.length} dataset dari bidang yang berbeda, masing-masing ${Math.min(...list.map((d) => d.rows.length))}–${Math.max(...list.map((d) => d.rows.length))} baris seperti data kerja sungguhan, dengan total ${total} soal dari Pemula sampai Mahir. Buka di Lab untuk langsung mengerjakan di sini, atau unduh CSV-nya untuk dikerjakan di Excel.</p>
         </header>
         <div class="ds-filter" role="group" aria-label="Saring menurut tingkat"></div>
         <ul class="ds-grid" role="list"></ul>
@@ -1848,10 +2061,16 @@
     const d = DATASETS.byId(id);
     if (!d) return viewNotFound();
     const model = dsSheet(d);
-    const PREVIEW = 8;
+    const PREVIEW = 10;
+    const STEP = 100;
     const cellText = (r, c) => esc(model.displayText(r, c));
     const isNum = (j) => d.columns[j].type !== 'teks';
-    const bodyRows = d.rows.map((row, i) => `<tr${i >= PREVIEW ? ' class="ds-more" hidden' : ''}><th scope="row" class="num">${i + 2}</th>${row.map((_, j) => `<td${isNum(j) ? ' class="num"' : ''}>${cellText(i + 1, j)}</td>`).join('')}</tr>`).join('');
+    const rowHtml = (from, to) => d.rows.slice(from, to).map((row, k) => {
+      const i = from + k;
+      return `<tr><th scope="row" class="num">${i + 2}</th>${row.map((_, j) => `<td${isNum(j) ? ' class="num"' : ''}>${cellText(i + 1, j)}</td>`).join('')}</tr>`;
+    }).join('');
+    const blanks = d.columns.map((c, j) => d.rows.filter((r) => r[j] === '' || r[j] === null).length);
+    const blankNote = blanks.some(Boolean) ? `Sel kosong: ${d.columns.filter((c, j) => blanks[j]).map((c) => `${esc(c.name)} (${blanks[d.columns.indexOf(c)]})`).join(', ')}. Kosongnya disengaja dan punya arti, lihat kamus data.` : 'Tidak ada sel kosong.';
     const levelCount = (l) => d.tasks.filter((t) => t.level === l).length;
 
     main.innerHTML = `
@@ -1899,14 +2118,19 @@
         <section class="ds-block" aria-labelledby="ds-prev">
           <div class="ds-block-head">
             <h2 id="ds-prev">Pratinjau data</h2>
-            <button type="button" class="btn btn-quiet btn-sm" id="ds-all" aria-expanded="false">Tampilkan ${d.rows.length} baris</button>
+            <p class="ds-count" id="ds-count" aria-live="polite"></p>
           </div>
           <div class="table-wrap ds-preview" tabindex="0" role="region" aria-labelledby="ds-prev">
             <table class="data">
               <thead><tr><th scope="col" class="num">Baris</th>${d.columns.map((c, j) => `<th scope="col"${isNum(j) ? ' class="num"' : ''}><span class="ds-col">${colLetter(j)}</span>${esc(c.name)}</th>`).join('')}</tr></thead>
-              <tbody>${bodyRows}</tbody>
+              <tbody id="ds-body">${rowHtml(0, PREVIEW)}</tbody>
             </table>
           </div>
+          <div class="ds-more-bar">
+            <button type="button" class="btn btn-ghost btn-sm" id="ds-more">Tampilkan ${STEP} baris lagi</button>
+            <button type="button" class="btn btn-quiet btn-sm" id="ds-less" hidden>Ringkas lagi</button>
+          </div>
+          <p class="ds-note">${blankNote} Untuk melihat semua baris sekaligus, buka di Lab atau unduh CSV.</p>
         </section>
 
         <section class="ds-block" aria-labelledby="ds-tasks">
@@ -1931,12 +2155,32 @@
     const msg = document.getElementById('ds-msg');
     const say = (text, kind = 'info') => { msg.className = `feedback feedback--${kind}`; msg.textContent = text; };
 
-    const allBtn = document.getElementById('ds-all');
-    allBtn.addEventListener('click', () => {
-      const open = allBtn.getAttribute('aria-expanded') !== 'true';
-      main.querySelectorAll('.ds-more').forEach((tr) => { tr.hidden = !open; });
-      allBtn.setAttribute('aria-expanded', String(open));
-      allBtn.textContent = open ? `Tampilkan ${PREVIEW} baris` : `Tampilkan ${d.rows.length} baris`;
+    // Pratinjau bertahap: ratusan baris sekaligus membuat halaman berat di ponsel.
+    const body = document.getElementById('ds-body');
+    const moreBtn = document.getElementById('ds-more');
+    const lessBtn = document.getElementById('ds-less');
+    const countEl = document.getElementById('ds-count');
+    let shown = Math.min(PREVIEW, d.rows.length);
+    const sync = () => {
+      countEl.textContent = `Menampilkan ${shown} dari ${d.rows.length} baris`;
+      moreBtn.hidden = shown >= d.rows.length;
+      moreBtn.textContent = `Tampilkan ${Math.min(STEP, d.rows.length - shown)} baris lagi`;
+      lessBtn.hidden = shown <= PREVIEW;
+    };
+    sync();
+    moreBtn.addEventListener('click', () => {
+      const next = Math.min(d.rows.length, shown + STEP);
+      body.insertAdjacentHTML('beforeend', rowHtml(shown, next));
+      shown = next;
+      sync();
+      if (moreBtn.hidden) lessBtn.focus();
+    });
+    lessBtn.addEventListener('click', () => {
+      while (body.rows.length > PREVIEW) body.deleteRow(-1);
+      shown = Math.min(PREVIEW, d.rows.length);
+      sync();
+      moreBtn.focus();
+      document.getElementById('ds-prev').scrollIntoView({ block: 'start' });
     });
 
     document.getElementById('ds-lab').addEventListener('click', () => {
@@ -2308,6 +2552,7 @@
       if (lessonPage && STEP_INFO[parts[2]]) title = `${STEP_INFO[parts[2]].name} · ${title}`;
     }
     else if (parts[0] === 'lab' && parts.length === 1) { title = viewLab(); navKey = 'lab'; markStudyDay(); }
+    else if (parts[0] === 'latihan-harian' && parts.length === 1) { title = viewDaily(); navKey = 'kurikulum'; markStudyDay(); }
     else if (parts[0] === 'referensi' && parts.length === 1) { title = viewReference(); navKey = 'referensi'; }
     else if (parts[0] === 'dataset' && parts.length === 1) { title = viewDatasets(); navKey = 'dataset'; }
     else if (parts[0] === 'dataset' && parts.length === 2) { title = viewDataset(decodeURIComponent(parts[1])); navKey = 'dataset'; }
@@ -2469,11 +2714,18 @@
     global.scrollTo(0, Math.min(y, document.documentElement.scrollHeight));
   }
 
+  /** Pesan dari proses akun (mis. email terkonfirmasi, akun dihapus) sebagai notifikasi. */
+  function showFlash() {
+    const msg = Auth.takeFlash && Auth.takeFlash();
+    if (msg) notify(`${badgeIcon('star')}<div><strong>${esc(msg)}</strong></div>`, 'info');
+  }
+
   async function boot() {
     store.load();
     main.setAttribute('aria-busy', 'true');
-    // Tunggu sesi dipulihkan (maks. 4 detik) agar halaman berbayar tidak sempat tampil terkunci.
-    await Promise.race([Auth.ready, new Promise((r) => setTimeout(r, 4000))]);
+    // Tamu tanpa sesi tersimpan: langsung tampil, tidak perlu menunggu layanan akun.
+    // Bila ada sesi, tunggu sebentar (maks. 4 detik) agar halaman berbayar tidak sempat tampil terkunci.
+    if (Auth.maybeSignedIn()) await Promise.race([Auth.ready, new Promise((r) => setTimeout(r, 4000))]);
     const u = Auth.user();
     await store.switchUser(u ? u.id : null);
     // XP dari server dimuat di latar belakang supaya halaman tidak menunggu jaringan.
@@ -2481,18 +2733,21 @@
     main.removeAttribute('aria-busy');
     global.addEventListener('hashchange', route);
     route();
+    showFlash();
     let lastSig = JSON.stringify([u && u.id, Auth.plan(), u && u.name]);
     Auth.on(async () => {
       const cur = Auth.user();
       const sig = JSON.stringify([cur && cur.id, Auth.plan(), cur && cur.name]);
-      if (sig === lastSig) return;
+      if (sig === lastSig) { showFlash(); return; }
+      const sameUser = JSON.parse(lastSig)[0] === (cur && cur.id);
       lastSig = sig;
+      if (sameUser) { rerender(); showFlash(); return; } // hanya paket/nama berubah
       achReady = false;
       await store.switchUser(cur ? cur.id : null);
-      await syncPoints();
-      checkAchievements();
-      achReady = true;
       rerender();
+      showFlash();
+      // XP dimuat setelah halaman tampil; angka XP di navigasi menyusul.
+      syncPoints().then(() => { checkAchievements(); achReady = true; });
     });
   }
 

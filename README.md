@@ -1,12 +1,16 @@
 # Selaras — Belajar Excel, sel demi sel
 
-Platform belajar Microsoft Excel berbahasa Indonesia: 23 pelajaran dari Pemula sampai Mahir. Setiap pelajaran punya empat langkah: modul animasi, materi, latihan rumus yang diperiksa langsung, dan kuis.
+Platform belajar Microsoft Excel berbahasa Indonesia: 39 pelajaran dari Pemula sampai Mahir. Setiap pelajaran punya empat langkah: modul animasi, materi, latihan rumus yang diperiksa langsung, dan kuis.
 
 ## Fitur
 
 - **Lembar kerja interaktif mirip Excel**: mesin rumus sendiri (tanpa `eval`), referensi relatif/absolut, fill handle, salin–tempel, undo/redo, ubah ukuran kolom dan baris.
+- **Kurikulum yang bisa dicari**: cari pelajaran berdasarkan judul, topik, atau nama fungsi, lalu saring yang belum selesai, sudah selesai, atau punya catatan.
+- **Latihan harian**: satu soal acak per hari dari level yang sudah terbuka, dengan tombol untuk meminta soal lain.
+- **Catatan pribadi** di setiap pelajaran, tersimpan otomatis di peramban.
+- **Referensi fungsi**: 116 fungsi dengan sintaks dan contoh, termasuk statistik (STDEV, QUARTILE, CORREL), keuangan (PMT, FV, NPV, IRR), dan array dinamis (TAKE, VSTACK, CHOOSECOLS).
 - **Lab**: lembar bebas untuk mencoba rumus, dengan impor dan ekspor CSV.
-- **Dataset latihan**: 10 dataset fiktif (30 baris) dari berbagai bidang, lengkap dengan kamus data, kegunaan, dan 6–7 soal berjenjang. Bisa dibuka langsung di Lab atau diunduh sebagai CSV.
+- **Dataset latihan**: 10 dataset fiktif seukuran data kerja (180–782 baris, 12–16 kolom) dari berbagai bidang, lengkap dengan kamus data, kegunaan, dan 10–13 soal berjenjang. Bisa dibuka langsung di Lab atau diunduh sebagai CSV.
 - **Gamifikasi**: XP, 10 level, 15 pencapaian, check-in harian dengan kalender, dan papan peringkat.
 - **Akun** (Supabase): progres dan XP tersinkron, unduh data (JSON), hapus akun.
 - **Pembayaran QRIS statis**: satu gambar QR untuk semua tagihan, nominal dibuat unik (harga + kode 1–999) supaya mudah dicocokkan; paket aktif setelah admin mengonfirmasi.

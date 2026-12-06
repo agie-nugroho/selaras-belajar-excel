@@ -54,7 +54,7 @@
         period: 'selamanya',
         blurb: 'Untuk mulai dari nol dan melihat apakah cara belajarnya cocok.',
         features: [
-          '7 pelajaran level Pemula',
+          '10 pelajaran level Pemula',
           'Modul animasi, latihan, dan kuis',
           'Lab spreadsheet dan halaman Referensi',
           'Progres tersimpan di akun',
@@ -68,7 +68,7 @@
         days: 30,
         blurb: 'Untuk mengejar target cepat, misalnya persiapan tes kerja.',
         features: [
-          'Semua 23 pelajaran, Pemula sampai Mahir',
+          'Semua 39 pelajaran, Pemula sampai Mahir',
           'Latihan VLOOKUP, XLOOKUP, dynamic array, LET',
           'Materi PivotTable dan Power Query',
           'Sekali bayar, tidak diperpanjang otomatis',

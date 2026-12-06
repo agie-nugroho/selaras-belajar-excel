@@ -1198,7 +1198,11 @@ table.data code { white-space: nowrap; }
 .ds-steps li::marker { color: var(--ink-3); font-family: var(--font-mono); font-size: 0.85em; }
 .ds-dict th[scope="row"] { font-weight: 600; white-space: nowrap; }
 .ds-dict td:first-child { width: 1%; }
-.ds-preview { max-height: none; }
+.ds-preview { max-height: min(70vh, 560px); overflow: auto; }
+.ds-preview thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); }
+.ds-count { font-size: var(--fs-sm); color: var(--ink-3); margin: 0; }
+.ds-more-bar { display: flex; gap: var(--s3); flex-wrap: wrap; margin-top: var(--s4); }
+.ds-more-bar .btn[hidden] { display: none; }
 .ds-preview table { font-size: var(--fs-xs); }
 .ds-preview th, .ds-preview td { white-space: nowrap; padding: 8px var(--s3); }
 .ds-preview tbody th { color: var(--ink-3); font-weight: 500; background: var(--surface-2); font-family: var(--font-mono); }
@@ -2008,3 +2012,42 @@ html[data-motion="reduce"] .gm-flame.is-on .badge-ico { animation: none; }
 .gm-card-h { margin-bottom: var(--s3); }
 .lv-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); grid-auto-flow: column; column-gap: var(--s3); }
 @media (max-width: 520px) { .lv-ladder { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; } }
+
+/* ==========================================================================
+   Pencarian Kurikulum, Latihan harian, Catatan pribadi
+   ========================================================================== */
+
+.curr-daily { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-top: var(--s5); font-size: var(--fs-sm); color: var(--ink-2); }
+.curr-tools { margin-bottom: 0; }
+.curr-empty { padding: var(--s7) 0; color: var(--ink-2); text-align: center; }
+.curr-level[hidden], .path-item[hidden] { display: none; }
+
+.daily { padding-bottom: var(--s8); }
+.daily-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4);
+  margin-bottom: var(--s4); padding-bottom: var(--s4); border-bottom: 1px solid var(--line);
+}
+.daily-from { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); flex: 1 1 320px; }
+.daily-from > span:first-child { color: var(--ink-3); }
+.daily-from a { font-weight: 600; }
+.daily-lv { display: inline-block; margin-left: var(--s2); font-size: var(--fs-xs); color: var(--ink-3); }
+.daily-stat { margin: 0; font-size: var(--fs-xs); color: var(--ink-3); }
+.daily-note { display: flex; gap: var(--s2); align-items: flex-start; margin-top: var(--s5); font-size: var(--fs-sm); color: var(--ink-2); }
+.daily-note .lock { flex: none; width: 18px; height: 18px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+
+.notes { margin-top: var(--s7); padding: var(--s5); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.notes-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
+.notes-head h2 { font-size: var(--fs-lg); letter-spacing: -0.02em; margin: 0; }
+.notes-status { font-size: var(--fs-xs); color: var(--ink-3); }
+.notes-desc { display: block; margin: var(--s2) 0 var(--s3); font-size: var(--fs-sm); color: var(--ink-2); }
+.notes-input {
+  width: 100%; min-height: 112px; resize: vertical; padding: var(--s3);
+  border: 1px solid var(--line-2); border-radius: var(--r); background: var(--paper); color: var(--ink);
+  font: inherit; font-size: var(--fs-sm); line-height: 1.6;
+}
+.notes-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--focus-ring); }
+
+@media (max-width: 640px) {
+  .daily-meta .btn { width: 100%; }
+  .notes { padding: var(--s4); }
+}

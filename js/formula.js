@@ -968,6 +968,173 @@
     return Math.sqrt(n);
   }, { min: 1, max: 1, lift: true });
 
+  // Statistik lanjutan --------------------------------------------------------------
+  function variance(a, sample) {
+    const v = nums(a);
+    if (v.length < (sample ? 2 : 1)) throw E('#DIV/0!', sample ? 'Butuh minimal 2 angka.' : 'Tidak ada angka.');
+    const m = v.reduce((s, x) => s + x, 0) / v.length;
+    return v.reduce((s, x) => s + (x - m) * (x - m), 0) / (v.length - (sample ? 1 : 0));
+  }
+  def('VAR.S', (a) => variance(a, true), { min: 1 });
+  def('VAR.P', (a) => variance(a, false), { min: 1 });
+  def('STDEV.S', (a) => Math.sqrt(variance(a, true)), { min: 1 });
+  def('STDEV.P', (a) => Math.sqrt(variance(a, false)), { min: 1 });
+  FN.VAR = FN['VAR.S'];
+  FN.STDEV = FN['STDEV.S'];
+
+  function kth(a, k, largest) {
+    const v = nums([a]).sort((x, y) => (largest ? y - x : x - y));
+    if (k < 1 || k > v.length) throw E('#NUM!', `Urutan ke-${k} di luar jumlah data (${v.length}).`);
+    return v[k - 1];
+  }
+  def('LARGE', (a) => kth(a[0], Math.ceil(N(a[1])), true), { min: 2, max: 2, lift: [1] });
+  def('SMALL', (a) => kth(a[0], Math.ceil(N(a[1])), false), { min: 2, max: 2, lift: [1] });
+
+  def('RANK.EQ', (a) => {
+    const x = N(a[0]);
+    const v = nums([a[1]]);
+    const asc = a[2] === undefined ? false : N(a[2]) !== 0;
+    if (!v.includes(x)) throw E('#N/A', 'Angka tidak ada di dalam range.');
+    return 1 + v.filter((y) => (asc ? y < x : y > x)).length;
+  }, { min: 2, max: 3, lift: [0] });
+  FN.RANK = FN['RANK.EQ'];
+
+  function percentileInc(list, p) {
+    const v = list.slice().sort((x, y) => x - y);
+    if (!v.length || p < 0 || p > 1) throw E('#NUM!', 'Persentil harus di antara 0 dan 1.');
+    const pos = (v.length - 1) * p;
+    const lo = Math.floor(pos);
+    const hi = Math.ceil(pos);
+    return v[lo] + (v[hi] - v[lo]) * (pos - lo);
+  }
+  def('PERCENTILE.INC', (a) => percentileInc(nums([a[0]]), N(a[1])), { min: 2, max: 2, lift: [1] });
+  FN.PERCENTILE = FN['PERCENTILE.INC'];
+  def('QUARTILE.INC', (a) => {
+    const q = Math.trunc(N(a[1]));
+    if (q < 0 || q > 4) throw E('#NUM!', 'Kuartil harus 0 sampai 4.');
+    return percentileInc(nums([a[0]]), q / 4);
+  }, { min: 2, max: 2, lift: [1] });
+  FN.QUARTILE = FN['QUARTILE.INC'];
+
+  def('MODE.SNGL', (a) => {
+    const v = nums(a);
+    const count = new Map();
+    let best = null;
+    let bestN = 1;
+    for (const x of v) {
+      const n = (count.get(x) || 0) + 1;
+      count.set(x, n);
+      if (n > bestN) { best = x; bestN = n; }
+    }
+    if (best === null) throw E('#N/A', 'Tidak ada angka yang muncul lebih dari sekali.');
+    return best;
+  }, { min: 1 });
+  FN.MODE = FN['MODE.SNGL'];
+
+  function pairs(a) {
+    const x = flatten(A(a[0]));
+    const y = flatten(A(a[1]));
+    if (x.length !== y.length) throw E('#N/A', 'Kedua range harus sama panjang.');
+    const px = [];
+    const py = [];
+    x.forEach((xi, i) => { if (typeof xi === 'number' && typeof y[i] === 'number') { px.push(xi); py.push(y[i]); } });
+    if (px.length < 2) throw E('#DIV/0!');
+    const mx = px.reduce((s, t) => s + t, 0) / px.length;
+    const my = py.reduce((s, t) => s + t, 0) / py.length;
+    let sxy = 0; let sxx = 0; let syy = 0;
+    px.forEach((xi, i) => { sxy += (xi - mx) * (py[i] - my); sxx += (xi - mx) ** 2; syy += (py[i] - my) ** 2; });
+    return { mx, my, sxy, sxx, syy };
+  }
+  def('CORREL', (a) => {
+    const p = pairs(a);
+    if (!p.sxx || !p.syy) throw E('#DIV/0!');
+    return p.sxy / Math.sqrt(p.sxx * p.syy);
+  }, { min: 2, max: 2 });
+  // SLOPE/INTERCEPT memakai urutan Excel: (y, x)
+  def('SLOPE', (a) => { const p = pairs([a[1], a[0]]); if (!p.sxx) throw E('#DIV/0!'); return p.sxy / p.sxx; }, { min: 2, max: 2 });
+  def('INTERCEPT', (a) => { const p = pairs([a[1], a[0]]); if (!p.sxx) throw E('#DIV/0!'); return p.my - (p.sxy / p.sxx) * p.mx; }, { min: 2, max: 2 });
+  def('FORECAST.LINEAR', (a) => {
+    const x = N(a[0]);
+    const p = pairs([a[2], a[1]]);
+    if (!p.sxx) throw E('#DIV/0!');
+    const b = p.sxy / p.sxx;
+    return p.my - b * p.mx + b * x;
+  }, { min: 3, max: 3, lift: [0] });
+  FN.FORECAST = FN['FORECAST.LINEAR'];
+
+  // Pembulatan ke kelipatan ---------------------------------------------------------
+  const tidy = (n) => parseFloat(n.toPrecision(15));
+  def('MROUND', (a) => {
+    const n = N(a[0]);
+    const m = N(a[1]);
+    if (m === 0) return 0;
+    if (Math.sign(n) * Math.sign(m) < 0) throw E('#NUM!', 'Angka dan kelipatan harus bertanda sama.');
+    return tidy(roundHalfAway(n / m, 0) * m);
+  }, { min: 2, max: 2, lift: true });
+  def('CEILING.MATH', (a) => {
+    const n = N(a[0]);
+    const m = Math.abs(a[1] === undefined ? 1 : N(a[1]));
+    if (m === 0) return 0;
+    return tidy(Math.ceil(tidy(n / m)) * m);
+  }, { min: 1, max: 2, lift: [0, 1] });
+  def('FLOOR.MATH', (a) => {
+    const n = N(a[0]);
+    const m = Math.abs(a[1] === undefined ? 1 : N(a[1]));
+    if (m === 0) return 0;
+    return tidy(Math.floor(tidy(n / m)) * m);
+  }, { min: 1, max: 2, lift: [0, 1] });
+  FN.CEILING = FN['CEILING.MATH'];
+  FN.FLOOR = FN['FLOOR.MATH'];
+
+  // Keuangan -----------------------------------------------------------------------
+  function annuity(rate, nper, pmt, pv, type) {
+    if (rate === 0) return -(pv + pmt * nper);
+    const g = Math.pow(1 + rate, nper);
+    return -(pv * g + pmt * (1 + rate * type) * (g - 1) / rate);
+  }
+  def('PMT', (a) => {
+    const rate = N(a[0]); const nper = N(a[1]); const pv = N(a[2]);
+    const fv = a[3] === undefined ? 0 : N(a[3]);
+    const type = a[4] === undefined ? 0 : (N(a[4]) ? 1 : 0);
+    if (nper === 0) throw E('#NUM!', 'Jumlah periode tidak boleh 0.');
+    if (rate === 0) return -(pv + fv) / nper;
+    const g = Math.pow(1 + rate, nper);
+    return -(rate * (pv * g + fv)) / ((1 + rate * type) * (g - 1));
+  }, { min: 3, max: 5, lift: true });
+  def('FV', (a) => {
+    const type = a[4] === undefined ? 0 : (N(a[4]) ? 1 : 0);
+    return annuity(N(a[0]), N(a[1]), a[2] === undefined ? 0 : N(a[2]), a[3] === undefined ? 0 : N(a[3]), type);
+  }, { min: 3, max: 5, lift: true });
+  def('PV', (a) => {
+    const rate = N(a[0]); const nper = N(a[1]);
+    const pmt = a[2] === undefined ? 0 : N(a[2]);
+    const fv = a[3] === undefined ? 0 : N(a[3]);
+    const type = a[4] === undefined ? 0 : (N(a[4]) ? 1 : 0);
+    if (rate === 0) return -(fv + pmt * nper);
+    const g = Math.pow(1 + rate, nper);
+    return -(fv + pmt * (1 + rate * type) * (g - 1) / rate) / g;
+  }, { min: 3, max: 5, lift: true });
+  def('NPV', (a) => {
+    const rate = N(a[0]);
+    const flows = nums(a.slice(1));
+    return flows.reduce((s, c, i) => s + c / Math.pow(1 + rate, i + 1), 0);
+  }, { min: 2 });
+  def('IRR', (a) => {
+    const flows = nums([a[0]]);
+    if (!flows.some((c) => c > 0) || !flows.some((c) => c < 0)) throw E('#NUM!', 'Arus kas harus punya nilai positif dan negatif.');
+    let r = a[1] === undefined ? 0.1 : N(a[1]);
+    for (let it = 0; it < 100; it++) {
+      let f = 0; let df = 0;
+      flows.forEach((c, i) => { f += c / Math.pow(1 + r, i); df -= (i * c) / Math.pow(1 + r, i + 1); });
+      if (!df) break;
+      const next = r - f / df;
+      if (!isFinite(next)) break;
+      if (Math.abs(next - r) < 1e-10) return next;
+      r = next;
+    }
+    throw E('#NUM!', 'IRR tidak menemukan jawaban. Coba isi tebakan awal.');
+  }, { min: 1, max: 2 });
+
   def('SUMPRODUCT', (args) => {
     const arrays = args.map(A);
     const [h, w] = dims(arrays[0]);
@@ -1450,7 +1617,7 @@
     if (row === 0) return arr.map((r) => [r[col - 1]]);
     if (col === 0) return [arr[row - 1].slice()];
     return arr[row - 1][col - 1];
-  }, { min: 2, max: 3 });
+  }, { min: 2, max: 3, lift: [1, 2] });
 
   def('XLOOKUP', (a) => {
     const lookup = V(a[0]);
@@ -1584,6 +1751,52 @@
   }, { min: 1, max: 4 });
 
   def('TRANSPOSE', (a) => transpose(A(a[0])), { min: 1, max: 1 });
+
+  // Membentuk array ----------------------------------------------------------------
+  function pickIdx(n, k, label) {
+    if (k === 0 || Math.abs(k) > n) throw E('#VALUE!', `${label} ${k} di luar range (1 sampai ${n}).`);
+    return k > 0 ? k - 1 : n + k;
+  }
+  def('TAKE', (a) => {
+    let arr = A(a[0]);
+    const r = a[1] === undefined ? null : Math.trunc(N(a[1]));
+    const c = a[2] === undefined ? null : Math.trunc(N(a[2]));
+    if (r === 0 || c === 0) throw E('#CALC!', 'Jumlah baris/kolom TAKE tidak boleh 0.');
+    if (r !== null) arr = r > 0 ? arr.slice(0, r) : arr.slice(Math.max(0, arr.length + r));
+    if (c !== null) arr = arr.map((row) => (c > 0 ? row.slice(0, c) : row.slice(Math.max(0, row.length + c))));
+    return arr;
+  }, { min: 2, max: 3 });
+  def('DROP', (a) => {
+    let arr = A(a[0]);
+    const r = a[1] === undefined ? 0 : Math.trunc(N(a[1]));
+    const c = a[2] === undefined ? 0 : Math.trunc(N(a[2]));
+    if (r) arr = r > 0 ? arr.slice(r) : arr.slice(0, Math.max(0, arr.length + r));
+    if (c) arr = arr.map((row) => (c > 0 ? row.slice(c) : row.slice(0, Math.max(0, row.length + c))));
+    if (!arr.length || !arr[0].length) throw E('#CALC!', 'DROP membuang semua data.');
+    return arr;
+  }, { min: 2, max: 3 });
+  def('CHOOSECOLS', (a) => {
+    const arr = A(a[0]);
+    const ks = a.slice(1).flatMap((v) => flatten(A(v)).map((x) => Math.trunc(N(x))));
+    return arr.map((row) => ks.map((k) => row[pickIdx(row.length, k, 'Kolom')]));
+  }, { min: 2 });
+  def('CHOOSEROWS', (a) => {
+    const arr = A(a[0]);
+    const ks = a.slice(1).flatMap((v) => flatten(A(v)).map((x) => Math.trunc(N(x))));
+    return ks.map((k) => arr[pickIdx(arr.length, k, 'Baris')].slice());
+  }, { min: 2 });
+  def('VSTACK', (a) => {
+    const parts = a.map(A);
+    const w = Math.max(...parts.map((p) => p[0].length));
+    return parts.flatMap((p) => p.map((row) => row.concat(Array(w - row.length).fill(E('#N/A')))));
+  }, { min: 1 });
+  def('HSTACK', (a) => {
+    const parts = a.map(A);
+    const h = Math.max(...parts.map((p) => p.length));
+    const out = [];
+    for (let i = 0; i < h; i++) out.push(parts.flatMap((p) => (p[i] ? p[i] : Array(p[0].length).fill(E('#N/A'))).slice()));
+    return out;
+  }, { min: 1 });
 
   // LET ------------------------------------------------------------------------------
   def('LET', (nodes, ctx) => {

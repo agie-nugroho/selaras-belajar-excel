@@ -152,6 +152,49 @@ eq('=FILTER(A2:A5,C2:C5>100)', '#CALC!');
 eq('=FILTER(A2:A5,C2:C5>100,"kosong")', 'kosong');
 eq('=SEQUENCE(2,3)', [[1, 2, 3], [4, 5, 6]]);
 eq('=SORTBY(A2:A5,D2:D5,-1)', [['Jakarta'], ['Jakarta'], ['Bandung'], ['Surabaya']]);
+eq('=INDEX(SORTBY(A2:A5,D2:D5,-1),SEQUENCE(2))', [['Jakarta'], ['Jakarta']]);
+
+// Statistik lanjutan, keuangan, dan bentuk array
+const close = (formula, expected, tol = 1e-6) => {
+  const got = run(formula);
+  if (typeof got === 'number' && Math.abs(got - expected) <= tol) pass++;
+  else { fail++; console.log('GAGAL', formula, '=>', show(got), 'diharapkan ±', expected); }
+};
+close('=STDEV.S(C2:C5)', 7.675719, 1e-5);
+close('=STDEV(C2:C5)', 7.675719, 1e-5);
+close('=STDEV.P(C2:C5)', 6.647368, 1e-5);
+close('=VAR.S(C2:C5)', 58.916667, 1e-5);
+eq('=LARGE(C2:C5,1)', 25);
+eq('=LARGE(C2:C5,2)', 20);
+eq('=SMALL(C2:C5,1)', 8);
+eq('=LARGE(C2:C5,5)', '#NUM!');
+eq('=RANK.EQ(20,C2:C5)', 2);
+eq('=RANK(8,C2:C5,1)', 1);
+eq('=RANK(99,C2:C5)', '#N/A');
+eq('=MEDIAN(C2:C5)', 16);
+eq('=PERCENTILE.INC(C2:C5,0.5)', 16);
+eq('=QUARTILE.INC(C2:C5,1)', 11);
+eq('=QUARTILE(C2:C5,3)', 21.25);
+eq('=MODE.SNGL(1,2,2,3)', 2);
+close('=CORREL(C2:C5,D2:D5)', 0.744083, 1e-5);
+close('=SLOPE(D2:D5,C2:C5)', 18521.9236, 1e-3);
+close('=FORECAST.LINEAR(30,D2:D5,C2:C5)', 1185926.45, 0.01);
+close('=INTERCEPT(D2:D5,C2:C5)', 630268.74, 0.01);
+eq('=MROUND(1234,50)', 1250);
+eq('=CEILING.MATH(1201,100)', 1300);
+eq('=FLOOR.MATH(1299,100)', 1200);
+close('=PMT(1%,12,-1000000)', 88848.79, 0.01);
+close('=FV(0.5%,12,-100000)', 1233556.3, 0.1);
+close('=PV(1%,12,-88848.79)', 1000000, 0.1);
+close('=NPV(10%,100,100)', 173.5537, 0.001);
+eq('=TAKE(A2:A5,2)', [['Jakarta'], ['Bandung']]);
+eq('=TAKE(C2:C5,-1)', 8);
+eq('=DROP(A2:B3,1)', [['Bandung', 'Teh']]);
+eq('=CHOOSECOLS(A2:D3,1,-1)', [['Jakarta', 1020000], ['Bandung', 900000]]);
+eq('=CHOOSEROWS(A2:A5,-1)', 'Surabaya');
+eq('=VSTACK(A2,A3)', [['Jakarta'], ['Bandung']]);
+eq('=HSTACK(A2,C2)', [['Jakarta', 12]]);
+eq('=TAKE(SORTBY(A2:A5,C2:C5,-1),2)', [['Jakarta'], ['Bandung']]);
 
 // LET & error
 eq('=LET(x,C2,y,C3,x+y)', 32);

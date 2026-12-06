@@ -34,6 +34,30 @@
     F('MAXIFS', 'Statistik', 'MAXIFS(max_range, range1, kriteria1, ...)', 'Nilai terbesar yang memenuhi kriteria. Excel 2019 ke atas.', '=MAXIFS(E2:E11, C2:C11, "Kopi")', 'Penjualan kopi terbesar'),
     F('MINIFS', 'Statistik', 'MINIFS(min_range, range1, kriteria1, ...)', 'Nilai terkecil yang memenuhi kriteria. Excel 2019 ke atas.', '=MINIFS(E2:E11, B2:B11, "Surabaya")', 'Penjualan terkecil di Surabaya'),
 
+    F('STDEV.S', 'Statistik', 'STDEV.S(angka1, [angka2], ...)', 'Simpangan baku sampel: seberapa jauh data menyebar dari rata-rata. STDEV adalah nama lamanya.', '=STDEV.S(B2:B100)', 'Sebaran nilai'),
+    F('STDEV.P', 'Statistik', 'STDEV.P(angka1, [angka2], ...)', 'Simpangan baku populasi. Dipakai bila datanya mencakup seluruh populasi.', '=STDEV.P(B2:B100)', 'Sebaran populasi'),
+    F('VAR.S', 'Statistik', 'VAR.S(angka1, [angka2], ...)', 'Varians sampel, kuadrat dari STDEV.S.', '=VAR.S(B2:B100)', 'Varians'),
+    F('LARGE', 'Statistik', 'LARGE(array, k)', 'Nilai terbesar ke-k.', '=LARGE(E2:E100, 3)', 'Penjualan terbesar ke-3'),
+    F('SMALL', 'Statistik', 'SMALL(array, k)', 'Nilai terkecil ke-k.', '=SMALL(E2:E100, 1)', 'Sama dengan MIN'),
+    F('RANK.EQ', 'Statistik', 'RANK.EQ(angka, range, [urutan])', 'Peringkat angka di dalam range. Urutan 0 dari terbesar, 1 dari terkecil. RANK adalah nama lamanya.', '=RANK.EQ(E2, $E$2:$E$100)', 'Peringkat 1 = terbesar'),
+    F('PERCENTILE.INC', 'Statistik', 'PERCENTILE.INC(array, k)', 'Nilai pada persentil k (0 sampai 1).', '=PERCENTILE.INC(B2:B100, 0.9)', 'Batas 10% teratas'),
+    F('QUARTILE.INC', 'Statistik', 'QUARTILE.INC(array, kuartil)', 'Kuartil 0 (min), 1 (Q1), 2 (median), 3 (Q3), 4 (maks).', '=QUARTILE.INC(B2:B100, 3)', 'Q3'),
+    F('MODE.SNGL', 'Statistik', 'MODE.SNGL(angka1, [angka2], ...)', 'Angka yang paling sering muncul.', '=MODE.SNGL(C2:C100)', 'Qty paling umum'),
+    F('CORREL', 'Statistik', 'CORREL(array1, array2)', 'Koefisien korelasi −1 sampai 1. Mengukur hubungan, bukan sebab-akibat.', '=CORREL(B2:B50, C2:C50)', 'Kekuatan hubungan'),
+    F('SLOPE', 'Statistik', 'SLOPE(y, x)', 'Kemiringan garis tren: perubahan y untuk setiap kenaikan 1 pada x.', '=SLOPE(C2:C13, A2:A13)', 'Kenaikan per bulan'),
+    F('INTERCEPT', 'Statistik', 'INTERCEPT(y, x)', 'Titik potong garis tren saat x = 0.', '=INTERCEPT(C2:C13, A2:A13)', 'Nilai awal garis'),
+    F('FORECAST.LINEAR', 'Statistik', 'FORECAST.LINEAR(x, y_dikenal, x_dikenal)', 'Perkiraan nilai y dari garis tren lurus.', '=FORECAST.LINEAR(13, C2:C13, A2:A13)', 'Perkiraan bulan ke-13'),
+
+    F('MROUND', 'Matematika', 'MROUND(angka, kelipatan)', 'Membulatkan ke kelipatan terdekat.', '=MROUND(1234, 50)', '1250'),
+    F('CEILING.MATH', 'Matematika', 'CEILING.MATH(angka, [kelipatan])', 'Membulatkan ke atas ke kelipatan.', '=CEILING.MATH(1201, 100)', '1300'),
+    F('FLOOR.MATH', 'Matematika', 'FLOOR.MATH(angka, [kelipatan])', 'Membulatkan ke bawah ke kelipatan.', '=FLOOR.MATH(1299, 100)', '1200'),
+
+    F('PMT', 'Keuangan', 'PMT(bunga, periode, nilai_kini, [nilai_akhir], [tipe])', 'Cicilan tetap per periode. Bunga dan periode harus satuan yang sama (bulanan dengan bulanan).', '=PMT(12%/12, 24, -10000000)', 'Cicilan bulanan'),
+    F('FV', 'Keuangan', 'FV(bunga, periode, setoran, [nilai_kini], [tipe])', 'Nilai akhir tabungan atau investasi.', '=FV(0.5%, 12, -100000)', 'Saldo setelah 12 bulan'),
+    F('PV', 'Keuangan', 'PV(bunga, periode, pembayaran, [nilai_akhir], [tipe])', 'Nilai sekarang dari serangkaian pembayaran.', '=PV(1%, 12, -500000)', 'Nilai hari ini'),
+    F('NPV', 'Keuangan', 'NPV(bunga, arus1, [arus2], ...)', 'Nilai sekarang bersih arus kas mulai periode 1. Investasi awal di periode 0 ditambahkan di luar NPV.', '=NPV(10%, C3:C7) + C2', 'Kelayakan proyek'),
+    F('IRR', 'Keuangan', 'IRR(arus_kas, [tebakan])', 'Tingkat imbal hasil yang membuat NPV = 0.', '=IRR(C2:C7)', 'Imbal hasil proyek'),
+
     F('IF', 'Logika', 'IF(kondisi, jika_benar, [jika_salah])', 'Mengembalikan satu dari dua nilai berdasarkan kondisi.', '=IF(B2>=75, "Lulus", "Remedial")', 'Lulus / Remedial'),
     F('IFS', 'Logika', 'IFS(kondisi1, nilai1, [kondisi2, nilai2], ...)', 'Memeriksa kondisi berurutan dan mengembalikan nilai dari kondisi pertama yang benar.', '=IFS(B2>=85,"A", B2>=75,"B", TRUE,"C")', 'Grade huruf'),
     F('SWITCH', 'Logika', 'SWITCH(ekspresi, nilai1, hasil1, ..., [bawaan])', 'Mencocokkan satu ekspresi dengan daftar nilai.', '=SWITCH(A2, "JKT","Jakarta", "BDG","Bandung", "Lainnya")', 'Nama kota dari kode'),
@@ -94,6 +118,13 @@
     F('SEQUENCE', 'Array Dinamis', 'SEQUENCE(baris, [kolom], [mulai], [langkah])', 'Deret angka.', '=SEQUENCE(5)', '1, 2, 3, 4, 5'),
     F('TRANSPOSE', 'Array Dinamis', 'TRANSPOSE(array)', 'Menukar baris menjadi kolom.', '=TRANSPOSE(A1:E1)', 'Judul kolom menjadi tegak'),
 
+    F('TAKE', 'Array Dinamis', 'TAKE(array, baris, [kolom])', 'Mengambil n baris pertama (atau terakhir bila negatif). Microsoft 365.', '=TAKE(SORT(A2:B50, 2, -1), 5)', '5 teratas'),
+    F('DROP', 'Array Dinamis', 'DROP(array, baris, [kolom])', 'Membuang n baris pertama (atau terakhir bila negatif). Microsoft 365.', '=DROP(A1:D50, 1)', 'Data tanpa judul'),
+    F('CHOOSECOLS', 'Array Dinamis', 'CHOOSECOLS(array, kolom1, [kolom2], ...)', 'Memilih kolom tertentu dan mengatur urutannya. Microsoft 365.', '=CHOOSECOLS(A2:F50, 1, 4)', 'Kolom A dan D saja'),
+    F('CHOOSEROWS', 'Array Dinamis', 'CHOOSEROWS(array, baris1, [baris2], ...)', 'Memilih baris tertentu. Angka negatif dihitung dari bawah. Microsoft 365.', '=CHOOSEROWS(A2:D50, -1)', 'Baris terakhir'),
+    F('VSTACK', 'Array Dinamis', 'VSTACK(array1, [array2], ...)', 'Menumpuk beberapa range ke bawah. Microsoft 365.', '=VSTACK(A2:C20, E2:G20)', 'Dua tabel menjadi satu'),
+    F('HSTACK', 'Array Dinamis', 'HSTACK(array1, [array2], ...)', 'Menjejerkan beberapa range ke samping. Microsoft 365.', '=HSTACK(A2:A10, D2:D10)', 'Dua kolom berdampingan'),
+
     F('ISNUMBER', 'Informasi', 'ISNUMBER(nilai)', 'TRUE jika nilai berupa angka.', '=ISNUMBER(SEARCH("kopi", A2))', 'TRUE jika A2 mengandung "kopi"'),
     F('ISTEXT', 'Informasi', 'ISTEXT(nilai)', 'TRUE jika nilai berupa teks.', '=ISTEXT(A2)', 'TRUE / FALSE'),
     F('ISBLANK', 'Informasi', 'ISBLANK(nilai)', 'TRUE jika sel benar-benar kosong.', '=ISBLANK(B2)', 'TRUE / FALSE'),
@@ -146,5 +177,5 @@
     ] },
   ];
 
-  global.REFERENCE = { functions, shortcuts, categories: ['Matematika', 'Statistik', 'Logika', 'Teks', 'Tanggal', 'Pencarian', 'Array Dinamis', 'Informasi'] };
+  global.REFERENCE = { functions, shortcuts, categories: ['Matematika', 'Statistik', 'Logika', 'Teks', 'Tanggal', 'Pencarian', 'Array Dinamis', 'Keuangan', 'Informasi'] };
 })(window);

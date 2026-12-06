@@ -266,6 +266,12 @@
   function mapSupabaseError(err) {
     const msg = String((err && err.message) || '');
     const code = String((err && err.code) || '');
+    if (code === 'user_already_exists' || code === 'email_exists') return new AuthError('Email ini sudah terdaftar. Silakan masuk, atau pakai Lupa kata sandi.', 'exists');
+    if (code === 'invalid_credentials') return new AuthError('Email atau kata sandi salah.', 'invalid');
+    if (code === 'signup_disabled') return new AuthError('Pendaftaran akun baru sedang ditutup. Coba lagi nanti.', 'disabled');
+    if (code === 'email_address_invalid') return new AuthError('Alamat email ini tidak bisa dipakai. Gunakan email lain.', 'email');
+    if (code === 'user_not_found' || code === 'session_not_found') return new AuthError('Sesi kamu sudah berakhir. Silakan masuk lagi.', 'auth');
+    if (code === 'otp_expired') return new AuthError('Tautan sudah kedaluwarsa. Minta tautan baru.', 'expired');
     if (code === 'email_not_confirmed') return new AuthError('Email belum dikonfirmasi. Buka tautan yang kami kirim ke email kamu, atau minta kirim ulang.', 'unconfirmed');
     if (code === 'over_email_send_rate_limit') return new AuthError('Batas pengiriman email dari server sedang tercapai. Coba lagi sekitar 1 jam lagi.', 'email_limit');
     if (code === 'email_address_not_authorized') return new AuthError('Server belum bisa mengirim email ke alamat ini. Coba lagi nanti atau hubungi kami.', 'email_blocked');
@@ -319,8 +325,13 @@
         setTimeout(() => {
           if (event === 'PASSWORD_RECOVERY') markRecovery(true);
           if (event === 'SIGNED_OUT') { markRecovery(false); applySession(null, null); }
-          else if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && session && (!state.user || state.user.id !== session.user.id)) {
-            this.sessionResult(session).then((r) => applySession(r.user, r.profile)).catch(() => {});
+          else if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && session
+            && (!state.user || state.user.id !== session.user.id) && this.resolving !== session.user.id) {
+            // Masuk dari tab lain atau lewat tautan. Masuk dari form di tab ini sudah
+            // ditangani signIn/signUp, jadi tidak perlu memuat profil dua kali.
+            this.sessionResult(session).then((r) => applySession(r.user, r.profile)).catch((e) => {
+              if (e.code === 'gone') { flash(e.message); applySession(null, null); }
+            });
           }
         }, 0);
       });
@@ -340,6 +351,8 @@
         if (r.error) linkError = true;
         else if (otpType === 'recovery') markRecovery(true);
       }
+      // Tautan konfirmasi pendaftaran (bukan atur ulang sandi, bukan Google).
+      const confirmLink = fromEmail && oauthReturn === null && otpType !== 'recovery' && !params.has('error_description');
       // initialize() mengembalikan error penukaran ?code= (getSession tidak).
       const boot = await this.client.auth.initialize();
       if (boot && boot.error) linkError = true;
@@ -371,7 +384,24 @@
       // Muat ulang halaman Buat kata sandi baru: sesi pemulihan masih ada di tab ini.
       if (data.session && readRecovery()) state.recovery = true;
       if (error || !data.session) return null;
-      return this.sessionResult(data.session);
+      let result;
+      try {
+        result = await this.sessionResult(data.session);
+      } catch (e) {
+        if (e.code !== 'gone') throw e;
+        try { sessionStorage.setItem('selaras:pesan', e.message); } catch (x) { /* diblokir */ }
+        if (document.querySelector('main[aria-busy="true"]')) history.replaceState(null, '', location.pathname + '#/masuk');
+        else location.hash = '#/masuk';
+        return null;
+      }
+      // Email baru saja dikonfirmasi lewat tautan: langsung masuk dan sambut.
+      if (confirmLink && !state.recovery) {
+        flash('Email terkonfirmasi. Selamat datang di Selaras, ' + (result.user.name || 'teman belajar') + '!');
+        const to = '#/kurikulum';
+        if (document.querySelector('main[aria-busy="true"]')) history.replaceState(null, '', location.pathname + to);
+        else location.hash = to;
+      }
+      return result;
     },
 
     async sessionResult(session) {
@@ -385,15 +415,38 @@
         providers,
         lastSignIn: u.last_sign_in_at || null,
       };
-      const profile = await this.fetchProfile(u.id);
+      this.resolving = u.id;
+      // Progres diambil bersamaan dengan profil, jadi aplikasi tidak menunggu dua kali.
+      this.prefetch = { uid: u.id, promise: this.fetchProgress(u.id) };
+      this.prefetch.promise.catch(() => {});
+      let profile;
+      try {
+        profile = await this.fetchProfile(u.id);
+      } catch (e) {
+        // Jaringan putus: tetap masuk dengan paket terakhir yang diketahui.
+        if (e.code !== 'network') { this.resolving = null; throw e; }
+        profile = cachedProfile(u.id) || {};
+      } finally {
+        if (this.resolving === u.id) this.resolving = null;
+      }
+      if (profile === null) {
+        // Baris profil tidak ada: akun sudah dihapus admin. Sesi lama di peramban
+        // ini masih berlaku sampai token kedaluwarsa, jadi akhiri di sini.
+        this.prefetch = null;
+        await this.client.auth.signOut({ scope: 'local' }).catch(() => {});
+        throw new AuthError(GONE_MSG, 'gone');
+      }
       if (profile.full_name) user.name = profile.full_name;
-      return { user, profile: { plan: profile.plan || 'free', plan_until: profile.plan_until || null } };
+      const plan = { plan: profile.plan || 'free', plan_until: profile.plan_until || null };
+      rememberProfile(u.id, { full_name: profile.full_name || '', plan: plan.plan, plan_until: plan.plan_until });
+      return { user, profile: plan };
     },
 
+    /** Baris profil, atau null bila sudah dihapus. */
     async fetchProfile(uid) {
       const { data, error } = await this.client.from('profiles').select('full_name, plan, plan_until').eq('id', uid).maybeSingle();
       if (error) throw mapSupabaseError(error);
-      return data || {};
+      return data || null;
     },
 
     async signUp({ name, email, password }) {
@@ -418,8 +471,10 @@
     },
 
     async signOut() {
-      const { error } = await this.client.auth.signOut();
-      if (error) throw mapSupabaseError(error);
+      // Keluar di perangkat ini saja. Sesi di perangkat lain tidak ikut berakhir,
+      // dan tidak perlu menunggu server bila koneksi sedang lambat.
+      const { error } = await this.client.auth.signOut({ scope: 'local' });
+      if (error && !/session/i.test(error.message || '')) throw mapSupabaseError(error);
     },
 
     /** Apakah penyedia login (mis. google) aktif di proyek Supabase. */
@@ -480,7 +535,7 @@
     async setPlan(user, planId) {
       const { error } = await this.client.rpc('activate_test_plan', { p_plan: planId });
       if (error) throw mapSupabaseError(error);
-      const p = await this.fetchProfile(user.id);
+      const p = (await this.fetchProfile(user.id)) || {};
       return { plan: p.plan || 'free', plan_until: p.plan_until || null };
     },
 
@@ -513,7 +568,13 @@
     },
 
     async loadProgress(user) {
-      const { data, error } = await this.client.from('progress').select('data').eq('user_id', user.id).maybeSingle();
+      const pre = this.prefetch;
+      if (pre && pre.uid === user.id) { this.prefetch = null; return pre.promise; }
+      return this.fetchProgress(user.id);
+    },
+
+    async fetchProgress(uid) {
+      const { data, error } = await this.client.from('progress').select('data').eq('user_id', uid).maybeSingle();
       if (error) throw mapSupabaseError(error);
       return data ? data.data : null;
     },
@@ -568,6 +629,26 @@
   }
   const listeners = new Set();
 
+  const GONE_MSG = 'Akun ini sudah dihapus atau dinonaktifkan. Silakan daftar lagi, atau hubungi kami bila ini keliru.';
+  const FLASH_KEY = 'selaras:kabar';
+  /** Pesan singkat untuk ditampilkan aplikasi sebagai notifikasi setelah halaman dirender. */
+  function flash(msg) {
+    try { sessionStorage.setItem(FLASH_KEY, msg); } catch (e) { /* diblokir */ }
+  }
+  const PROFILE_KEY = 'selaras:profil:';
+  function rememberProfile(uid, p) {
+    try { localStorage.setItem(PROFILE_KEY + uid, JSON.stringify(p)); } catch (e) { /* abaikan */ }
+  }
+  function cachedProfile(uid) {
+    try { return JSON.parse(localStorage.getItem(PROFILE_KEY + uid) || 'null'); } catch (e) { return null; }
+  }
+  /** Ada sesi Supabase tersimpan di peramban ini (tanpa memuat pustakanya). */
+  function hasStoredSession() {
+    try {
+      return Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k));
+    } catch (e) { return false; }
+  }
+
   function emit() {
     listeners.forEach((fn) => { try { fn(state); } catch (e) { console.error(e); } });
   }
@@ -580,6 +661,23 @@
     state.profile = profile;
     if (changed && state.ready) emit();
   }
+
+  async function endDeletedSession() {
+    pending = null;
+    clearTimeout(saveTimer);
+    if (adapter.client) await adapter.client.auth.signOut({ scope: 'local' }).catch(() => {});
+    flash(GONE_MSG);
+    applySession(null, null);
+  }
+
+  // Saat tab kembali dibuka, pastikan akunnya masih ada (paling sering 5 menit sekali).
+  let lastCheck = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !state.user || adapter.name !== 'supabase') return;
+    if (Date.now() - lastCheck < 5 * 60 * 1000) return;
+    lastCheck = Date.now();
+    global.Auth.refreshProfile().catch(() => {});
+  });
 
   const ready = (async () => {
     try {
@@ -766,8 +864,28 @@
       const user = requireUser();
       if (adapter.name !== 'supabase') return state.profile;
       const p = await adapter.fetchProfile(user.id);
+      if (!p) { await endDeletedSession(); throw new AuthError(GONE_MSG, 'gone'); }
       applySession(state.user, { plan: p.plan || 'free', plan_until: p.plan_until || null });
       return state.profile;
+    },
+
+    /** Pesan singkat dari proses masuk (mis. "Email terkonfirmasi"), sekali baca. */
+    takeFlash() {
+      try {
+        const m = sessionStorage.getItem(FLASH_KEY);
+        sessionStorage.removeItem(FLASH_KEY);
+        return m;
+      } catch (e) { return null; }
+    },
+
+    /**
+     * Mungkinkah ada pengguna yang sedang masuk? false berarti pasti tamu, jadi
+     * aplikasi bisa langsung tampil tanpa menunggu layanan akun.
+     */
+    maybeSignedIn() {
+      if (adapter.name !== 'supabase') return true;
+      if (/[?&](code|token_hash|error_description)=/.test(location.search)) return true;
+      return hasStoredSession();
     },
 
     /** Semua data milik pengguna dalam satu objek JSON (untuk diunduh). */

@@ -49,6 +49,28 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- Menghapus baris profil (mis. dari Table Editor) = menghapus akunnya.
+-- Tanpa ini, akun login di auth.users tetap ada dan masih bisa masuk.
+-- Saat akun dihapus dari Authentication → Users, profil ikut terhapus lewat
+-- "on delete cascade"; fungsi ini lalu tidak menemukan apa-apa lagi untuk dihapus.
+create or replace function public.handle_profile_deleted()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from auth.users where id = old.id;
+  return old;
+end;
+$$;
+revoke all on function public.handle_profile_deleted() from public, anon, authenticated;
+
+drop trigger if exists on_profile_deleted on public.profiles;
+create trigger on_profile_deleted
+  after delete on public.profiles
+  for each row execute function public.handle_profile_deleted();
+
 -- ---------------------------------------------------------------------------
 -- 2. Progres belajar (satu baris JSON per pengguna)
 -- ---------------------------------------------------------------------------

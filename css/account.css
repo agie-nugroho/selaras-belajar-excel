@@ -134,6 +134,11 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
 .auth-switch { margin: var(--s2) 0 0; font-size: var(--fs-sm); color: var(--ink-2); text-align: center; }
 .auth-switch a { font-weight: 700; }
 .auth-hint { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); }
+.auth-steps { margin: 0 0 var(--s4); padding: 0; list-style: none; counter-reset: st; display: grid; gap: var(--s3); }
+.auth-steps li { counter-increment: st; display: grid; grid-template-columns: 28px 1fr; gap: var(--s3); align-items: start; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
+.auth-steps li::before { content: counter(st); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; font-size: var(--fs-xs); }
+.form-alert-links { margin: var(--s2) 0 0; font-weight: 600; }
+.form-alert-links a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 .auth-aside {
   position: sticky; top: calc(var(--header-h) + var(--s6));

@@ -7,6 +7,9 @@
 
   const RETURN_KEY = 'selaras:kembali';
   const NOTICE_KEY = 'selaras:pesan';
+  const EMAIL_KEY = 'selaras:email';
+  const COOL_KEY = 'selaras:jeda';
+  const RESEND_WAIT = 60; // Supabase menolak email ulang ke alamat yang sama dalam 60 detik.
 
   const ICON = {
     google: '<svg class="g-logo" viewBox="0 0 18 18" aria-hidden="true"><path class="g-r" d="M9 3.48c1.69 0 2.83.73 3.48 1.34l2.54-2.48C13.46.89 11.43 0 9 0 5.48 0 2.44 2.02.96 4.96l2.91 2.26C4.6 5.05 6.62 3.48 9 3.48z"/><path class="g-b" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"/><path class="g-y" d="M3.88 10.78A5.54 5.54 0 0 1 3.58 9c0-.62.11-1.22.29-1.78L.96 4.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.04l2.92-2.26z"/><path class="g-g" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.84-2.2c-.76.53-1.78.9-3.12.9-2.38 0-4.4-1.57-5.12-3.74L.97 13.04C2.45 15.98 5.48 18 9 18z"/></svg>',
@@ -160,21 +163,112 @@
       box.hidden = false;
     }
 
+    /* Jeda kirim ulang email, disimpan per tab supaya tetap berlaku setelah pindah halaman. */
+    function coolLeft(id) {
+      try {
+        const m = JSON.parse(sessionStorage.getItem(COOL_KEY) || '{}');
+        return Math.max(0, Math.ceil(((m[id] || 0) - Date.now()) / 1000));
+      } catch (e) { return 0; }
+    }
+    function coolStart(id, sec) {
+      try {
+        const m = JSON.parse(sessionStorage.getItem(COOL_KEY) || '{}');
+        m[id] = Date.now() + sec * 1000;
+        sessionStorage.setItem(COOL_KEY, JSON.stringify(m));
+      } catch (e) { /* diblokir */ }
+    }
+    /** Kunci tombol selama jeda dengan hitung mundur di labelnya. */
+    function cooldown(btn, id, label) {
+      clearInterval(btn._cool);
+      const tick = () => {
+        if (!btn.isConnected) { clearInterval(btn._cool); return; }
+        const left = coolLeft(id);
+        btn.disabled = left > 0;
+        btn.textContent = left > 0 ? `${label} (${left} dtk)` : label;
+        if (!left) clearInterval(btn._cool);
+      };
+      tick();
+      btn._cool = setInterval(tick, 1000);
+    }
+    /**
+     * Kirim email (konfirmasi / atur ulang) lewat tombol, dengan jeda 60 detik.
+     * Bila server meminta menunggu lebih lama, hitung mundurnya mengikuti server.
+     */
+    async function sendWithCooldown(btn, id, label, fn) {
+      if (coolLeft(id)) return false;
+      try {
+        await busy(btn, fn);
+        coolStart(id, RESEND_WAIT);
+        return true;
+      } catch (e) {
+        const wait = String(e.message).match(/Tunggu (\d+) detik/);
+        if (wait) coolStart(id, Number(wait[1]));
+        throw e;
+      } finally {
+        cooldown(btn, id, label);
+      }
+    }
+    const rememberEmail = (email) => { try { sessionStorage.setItem(EMAIL_KEY, String(email || '').trim().toLowerCase()); } catch (e) { /* diblokir */ } };
+    const lastEmail = () => { try { return sessionStorage.getItem(EMAIL_KEY) || ''; } catch (e) { return ''; } };
+
     /** Tombol kirim ulang email konfirmasi di dalam kotak pesan form masuk. */
     function offerResend(form, email) {
       const box = form.querySelector('.form-alert');
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn btn-ghost btn-sm form-alert-act';
-      btn.textContent = 'Kirim ulang email konfirmasi';
+      const label = 'Kirim ulang email konfirmasi';
       box.appendChild(btn);
+      cooldown(btn, 'signup:' + email, label);
       btn.addEventListener('click', async () => {
         try {
-          await busy(btn, () => Auth.resendConfirmation(email));
-          alertBox(form, `Email konfirmasi dikirim ulang ke ${email}. Tunggu 1–2 menit dan cek folder Spam.`, 'success');
+          await sendWithCooldown(btn, 'signup:' + email, label, () => Auth.resendConfirmation(email));
+          box.firstChild.textContent = `Email konfirmasi dikirim ulang ke ${email}. Biasanya tiba dalam 1–2 menit; cek juga folder Spam dan Promosi.`;
+          box.className = 'form-alert is-success';
         } catch (e) {
-          alertBox(form, e.message, 'error');
+          box.firstChild.textContent = e.message;
         }
+      });
+    }
+
+    /** Kotak pesan dengan tautan tindakan lanjutan di bawahnya. */
+    function alertWithLinks(form, msg, kind, links) {
+      alertBox(form, msg, kind);
+      const box = form.querySelector('.form-alert');
+      const p = document.createElement('p');
+      p.className = 'form-alert-links';
+      p.innerHTML = links.map(([href, text]) => `<a href="${href}">${text}</a>`).join('<span aria-hidden="true"> · </span>');
+      box.appendChild(p);
+    }
+
+    /** Halaman "cek email": langkah berikutnya jelas, kirim ulang dengan hitung mundur. */
+    function checkEmailPage({ eyebrow, title, addr, steps, coolId, resend, back, backText, note }) {
+      authShell({
+        eyebrow,
+        title,
+        sub: `Kami mengirim email ke <strong>${esc(addr)}</strong>.`,
+        body: `<div class="form-alert" role="status" data-resend-alert hidden></div>
+          <ol class="auth-steps">${steps.map((t) => `<li>${t}</li>`).join('')}</ol>
+          <p class="auth-hint">${note}</p>
+          <div class="auth-actions">
+            <a class="btn btn-primary btn-lg auth-submit" href="#/masuk" data-to-signin>Ke halaman masuk</a>
+            <button class="btn btn-ghost btn-lg" type="button" data-resend>Kirim ulang email</button>
+          </div>`,
+        foot: `<a href="${location.hash || '#/'}" data-back>${backText}</a>`,
+      });
+      // Alamat hash tidak berubah, jadi tampilkan ulang formulirnya secara langsung.
+      main.querySelector('[data-back]').addEventListener('click', (e) => { e.preventDefault(); back(); });
+      const btn = main.querySelector('[data-resend]');
+      const box = main.querySelector('[data-resend-alert]');
+      const show = (msg, kind) => { box.textContent = msg; box.className = 'form-alert is-' + kind; box.hidden = false; };
+      main.querySelector('[data-to-signin]').addEventListener('click', () => rememberEmail(addr));
+      // Email baru saja dikirim, jadi tombolnya langsung menunggu jeda.
+      cooldown(btn, coolId, 'Kirim ulang email');
+      btn.addEventListener('click', async () => {
+        try {
+          await sendWithCooldown(btn, coolId, 'Kirim ulang email', resend);
+          show('Email dikirim ulang. Biasanya tiba dalam 1–2 menit; cek juga folder Spam dan Promosi.', 'success');
+        } catch (e) { show(e.message, 'error'); }
       });
     }
 
@@ -242,7 +336,7 @@
               ${['Lunas', 'Belum', 'Lunas', 'Lunas', 'Belum'].map((t, r) => `<text class="aa-t" x="100" y="${64 + r * 20}">${t}</text><text class="aa-n" x="232" y="${64 + r * 20}" text-anchor="end">${[120, 85, 240, 60, 95][r]}</text>`).join('')}
               <rect class="aa-card" x="186" y="122" width="124" height="70" rx="12"/>
               <text class="aa-card-k" x="202" y="146">Progres kamu</text>
-              <text class="aa-card-v" x="202" y="174">12/23</text>
+              <text class="aa-card-v" x="202" y="174">12/39</text>
               <circle class="aa-ring-bg" cx="282" cy="160" r="15"/><circle class="aa-ring" cx="282" cy="160" r="15" pathLength="100" stroke-dasharray="52 100"/>
             </svg>
           </figure>
@@ -267,7 +361,7 @@
           ${googleBlock(false)}
           <form class="auth-form" novalidate>
             <div class="form-alert${notice ? ' is-info' : ''}" role="alert" ${notice ? '' : 'hidden'}>${notice ? esc(notice) : ''}</div>
-            ${textField('f-email', 'Email', 'email', 'email')}
+            ${textField('f-email', 'Email', 'email', 'email', lastEmail())}
             ${pwField('f-pw', 'Kata sandi', 'current-password', '<a class="fld-link" href="#/lupa-sandi">Lupa kata sandi?</a>')}
             <button class="btn btn-primary btn-lg auth-submit" type="submit">Masuk</button>
           </form>`,
@@ -276,18 +370,25 @@
       const form = main.querySelector('form');
       bindToggles(form);
       bindGoogle(form);
+      // Email sudah terisi (mis. setelah daftar): langsung ke kolom kata sandi.
+      if (form.querySelector('#f-email').value) setTimeout(() => form.querySelector('#f-pw').focus(), 0);
+      form.querySelector('.fld-link').addEventListener('click', () => rememberEmail(form.querySelector('#f-email').value));
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearErrors(form);
         const email = form.querySelector('#f-email').value;
         const password = form.querySelector('#f-pw').value;
+        rememberEmail(email);
         const emailMsg = emailProblem(email); if (emailMsg) { fieldError(form, 'f-email', emailMsg); form.querySelector('#f-email').focus(); return; }
         if (!password) { fieldError(form, 'f-pw', 'Isi kata sandi.'); form.querySelector('#f-pw').focus(); return; }
         try {
           await busy(form.querySelector('.auth-submit'), () => Auth.signIn({ email, password }));
           location.hash = takeReturn('#/kurikulum');
         } catch (err) {
-          alertBox(form, err.message, 'error');
+          if (err.code === 'invalid') {
+            alertWithLinks(form, 'Email atau kata sandi salah. Periksa ejaan email dan huruf besar/kecil kata sandi.', 'error',
+              [['#/lupa-sandi', 'Lupa kata sandi?'], ['#/daftar', 'Belum punya akun? Daftar']]);
+          } else alertBox(form, err.message, 'error');
           if (err.code === 'unconfirmed') offerResend(form, email.trim().toLowerCase());
           else form.querySelector('#f-pw').select();
         }
@@ -309,7 +410,7 @@
           <form class="auth-form" novalidate>
             <div class="form-alert${notice ? ' is-info' : ''}" role="alert" ${notice ? '' : 'hidden'}>${notice ? esc(notice) : ''}</div>
             ${textField('f-name', 'Nama', 'text', 'name')}
-            ${textField('f-email', 'Email', 'email', 'email')}
+            ${textField('f-email', 'Email', 'email', 'email', lastEmail())}
             ${pwField('f-pw', 'Kata sandi', 'new-password')}
             ${strengthMeter('f-pw')}
             <button class="btn btn-primary btn-lg auth-submit" type="submit">Buat akun</button>
@@ -333,37 +434,33 @@
         if (issues.length) { fieldError(form, 'f-pw', 'Kata sandi harus ' + issues.join(', ') + '.'); first = first || 'f-pw'; }
         if (first) { form.querySelector('#' + first).focus(); return; }
         try {
+          const addr = email.trim().toLowerCase();
+          rememberEmail(addr);
           const r = await busy(form.querySelector('.auth-submit'), () => Auth.signUp({ name, email, password }));
           if (r.needsConfirm) {
-            const addr = email.trim().toLowerCase();
-            authShell({
-              eyebrow: 'Cek email',
-              title: 'Satu langkah lagi',
-              sub: `Kami mengirim tautan konfirmasi ke <strong>${esc(addr)}</strong>. Buka tautan itu, lalu kembali ke sini untuk masuk.`,
-              body: `<div class="form-alert" role="status" data-resend-alert hidden></div>
-                <p class="auth-hint">Tidak ada di kotak masuk? Cek folder Spam atau Promosi. Tautan berlaku sekitar 24 jam.</p>
-                <div class="auth-actions">
-                  <a class="btn btn-primary btn-lg auth-submit" href="#/masuk">Ke halaman masuk</a>
-                  <button class="btn btn-ghost btn-lg" type="button" data-resend>Kirim ulang email</button>
-                </div>`,
-            });
-            const resendBtn = main.querySelector('[data-resend]');
-            const resendBox = main.querySelector('[data-resend-alert]');
-            const show = (msg, kind) => { resendBox.textContent = msg; resendBox.className = 'form-alert is-' + kind; resendBox.hidden = false; };
-            resendBtn.addEventListener('click', async () => {
-              try {
-                await busy(resendBtn, () => Auth.resendConfirmation(addr));
-                show('Email konfirmasi dikirim ulang. Tunggu 1–2 menit dan cek folder Spam.', 'success');
-                // Supabase menolak permintaan ulang dalam 60 detik; kunci tombolnya selama itu.
-                resendBtn.disabled = true;
-                setTimeout(() => { resendBtn.disabled = false; }, 60000);
-              } catch (e) { show(e.message, 'error'); }
+            coolStart('signup:' + addr, RESEND_WAIT);
+            checkEmailPage({
+              eyebrow: 'Satu langkah lagi',
+              title: 'Konfirmasi email kamu',
+              addr,
+              steps: [
+                'Buka email dari <strong>Selaras</strong> (cek juga folder Spam dan Promosi).',
+                'Tekan tautan <strong>Konfirmasi email</strong> di dalamnya.',
+                'Kamu langsung masuk otomatis dan bisa mulai belajar.',
+              ],
+              coolId: 'signup:' + addr,
+              resend: () => Auth.resendConfirmation(addr),
+              note: 'Tautan berlaku 24 jam. Sudah konfirmasi di perangkat lain? Tekan <strong>Ke halaman masuk</strong>, emailmu sudah terisi.',
+              back: signUp,
+              backText: 'Salah ketik email? Daftar ulang',
             });
             return;
           }
           location.hash = takeReturn('#/kurikulum');
         } catch (err) {
-          alertBox(form, err.message, 'error');
+          if (err.code === 'exists') {
+            alertWithLinks(form, 'Email ini sudah punya akun.', 'info', [['#/masuk', 'Masuk dengan email ini'], ['#/lupa-sandi', 'Lupa kata sandi?']]);
+          } else alertBox(form, err.message, 'error');
         }
       });
       return 'Daftar';
@@ -379,7 +476,7 @@
         body: `
           <form class="auth-form" novalidate>
             <div class="form-alert" role="alert" hidden></div>
-            ${textField('f-email', 'Email', 'email', 'email')}
+            ${textField('f-email', 'Email', 'email', 'email', lastEmail())}
             <button class="btn btn-primary btn-lg auth-submit" type="submit">Kirim tautan</button>
           </form>`,
         foot: 'Ingat kata sandinya? <a href="#/masuk">Kembali masuk</a>',
@@ -390,11 +487,33 @@
         clearErrors(form);
         const email = form.querySelector('#f-email').value;
         const emailMsg = emailProblem(email, false); if (emailMsg) { fieldError(form, 'f-email', emailMsg); form.querySelector('#f-email').focus(); return; }
+        const addr = email.trim().toLowerCase();
+        const coolId = 'reset:' + addr;
+        rememberEmail(addr);
+        const left = coolLeft(coolId);
+        if (left) { alertBox(form, `Tautan untuk email ini baru saja dikirim. Tunggu ${left} detik sebelum meminta lagi.`, 'info'); return; }
         try {
-          await busy(form.querySelector('.auth-submit'), () => Auth.resetPassword(email));
+          await busy(form.querySelector('.auth-submit'), () => Auth.resetPassword(addr));
+          coolStart(coolId, RESEND_WAIT);
           // Pesan sama untuk email terdaftar maupun tidak, supaya tidak membocorkan siapa yang punya akun.
-          alertBox(form, 'Bila email itu terdaftar, tautan atur ulang sudah dikirim. Cek kotak masuk dan folder Spam.', 'success');
+          checkEmailPage({
+            eyebrow: 'Lupa kata sandi',
+            title: 'Cek email kamu',
+            addr,
+            steps: [
+              'Buka email <strong>Atur ulang kata sandi</strong> dari Selaras (cek juga Spam dan Promosi).',
+              'Tekan tautan di dalamnya, sebaiknya di peramban ini.',
+              'Buat kata sandi baru. Setelah disimpan kamu langsung masuk.',
+            ],
+            coolId,
+            resend: () => Auth.resetPassword(addr),
+            note: 'Email hanya dikirim bila alamat itu terdaftar. Tautan berlaku 1 jam dan hanya bisa dipakai sekali.',
+            back: forgot,
+            backText: 'Pakai email lain',
+          });
         } catch (err) {
+          const wait = String(err.message).match(/Tunggu (\d+) detik/);
+          if (wait) coolStart(coolId, Number(wait[1]));
           alertBox(form, err.message, 'error');
         }
       });
@@ -434,7 +553,7 @@
         if (issues.length) { fieldError(form, 'f-pw', 'Kata sandi harus ' + issues.join(', ') + '.'); return; }
         try {
           await busy(form.querySelector('.auth-submit'), () => Auth.setNewPassword(pw));
-          sessionStorage.setItem(NOTICE_KEY, 'Kata sandi baru tersimpan.');
+          sessionStorage.setItem(NOTICE_KEY, 'Kata sandi baru tersimpan. Kamu sudah masuk.');
           location.hash = '#/akun';
         } catch (err) { alertBox(form, err.message, 'error'); }
       });
@@ -473,9 +592,9 @@
         ? `<p class="test-banner">${ICON.lock}<span><strong>Pembayaran masih mode uji.</strong> Checkout bisa dicoba dari awal sampai akhir, tetapi tidak ada uang yang ditarik.</span></p>`
         : '';
       const rows = [
-        ['Level Pemula', '7 pelajaran: antarmuka, input data, rumus, referensi sel, fungsi dasar, format, urut & filter', true, true],
-        ['Level Menengah', '8 pelajaran: IF, SUMIFS/COUNTIFS, teks, tanggal, VLOOKUP, Excel Table, format bersyarat, grafik', false, true],
-        ['Level Mahir', '8 pelajaran: INDEX-MATCH, XLOOKUP, dynamic array, SUMPRODUCT, IFERROR, LET, PivotTable, Power Query', false, true],
+        ['Level Pemula', '10 pelajaran: antarmuka, input data, rumus, referensi sel, fungsi dasar, persen & pembulatan, format, urut & filter, data besar, memeriksa hasil', true, true],
+        ['Level Menengah', '14 pelajaran: IF, logika lanjutan, SUMIFS/COUNTIFS, statistik ringkas, sebaran & pencilan, teks, membersihkan data, tanggal, tenggat & piutang, rekap bulanan, VLOOKUP, Excel Table, format bersyarat, grafik', false, true],
+        ['Level Mahir', '15 pelajaran: INDEX-MATCH, XLOOKUP, dynamic array, TAKE/VSTACK, peringkat & Top N, Pareto, SUMPRODUCT, analisis tren, korelasi, fungsi keuangan, IFERROR, LET, PivotTable, Power Query, studi kasus', false, true],
         ['Lab spreadsheet', 'Lembar kerja bebas untuk mencoba rumus apa pun', true, true],
         ['Referensi fungsi', 'Kamus fungsi dan pintasan keyboard', true, true],
       ];
@@ -517,7 +636,7 @@
             <section class="faq" aria-labelledby="faq-h">
               <h2 id="faq-h" class="compare-title">Pertanyaan yang sering muncul</h2>
               <details><summary>Perlu akun untuk belajar yang gratis?</summary><p>Tidak wajib. Tanpa akun, progres tersimpan di peramban yang kamu pakai. Dengan akun, progres ikut tersimpan di akunmu sehingga aman bila kamu ganti perangkat.</p></details>
-              <details><summary>Apa bedanya 30 Hari dan Akses Penuh?</summary><p>Isinya sama: semua 23 pelajaran. Paket 30 Hari berlaku 30 hari sejak pembayaran dikonfirmasi. Akses Penuh dibayar sekali dan tidak punya tanggal berakhir.</p></details>
+              <details><summary>Apa bedanya 30 Hari dan Akses Penuh?</summary><p>Isinya sama: semua 39 pelajaran. Paket 30 Hari berlaku 30 hari sejak pembayaran dikonfirmasi. Akses Penuh dibayar sekali dan tidak punya tanggal berakhir.</p></details>
               <details><summary>Apakah ada tagihan otomatis?</summary><p>Tidak. Kedua paket dibayar sekali. Paket 30 Hari tidak diperpanjang otomatis; bila ingin lanjut, kamu bisa menambah 30 hari lagi atau pindah ke Akses Penuh.</p></details>
               <details><summary>Apa yang terjadi saat paket 30 Hari habis?</summary><p>Akunmu kembali ke paket Gratis. Progres tidak hilang. Pelajaran Menengah dan Mahir terkunci lagi sampai kamu membeli paket lagi.</p></details>
               <details><summary>Bisa bayar pakai apa?</summary><p>${CFG.testPayments

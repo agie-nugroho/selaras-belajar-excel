@@ -389,5 +389,163 @@
     { t: 'recap', items: ['Jangan edit data mentah', 'Get Data → Transform Data untuk membuka editor', 'Transformasi tercatat di Applied Steps', 'Unpivot untuk data bulanan melebar', 'Append menumpuk, Merge menyamping', 'Refresh All memperbarui semuanya'] },
   ];
 
+  S['persen-pembulatan'] = [
+    { t: 'cover', title: 'Persentase dan pembulatan', sub: 'Porsi, kenaikan, diskon, PPN, dan cara membulatkan yang benar.' },
+    { t: 'big', title: 'Persen adalah angka biasa', value: '25% = 0,25', caption: 'Format persen hanya mengubah tampilan. `=B2*25%` sama dengan `=B2*0.25`.' },
+    { t: 'formula', title: 'Persen perubahan', data: [[H('Produk'), H('Februari'), H('Maret'), H('Perubahan')], ['Kopi', rp(8000000), rp(10000000)], ['Teh', rp(5000000), rp(4500000)]], cell: 'D2', formula: '=(C2-B2)/B2', fmt: '0%', caption: 'Selisih dibagi angka lama. Hasil negatif berarti turun.' },
+    { t: 'formula', title: 'Porsi dari total', data: [[H('Produk'), H('Penjualan'), H('Porsi')], ['Kopi', rp(10000000)], ['Teh', rp(4500000)], ['Cokelat', rp(4000000)], ['Roti', rp(2500000)]], cell: 'C2', formula: '=B2/SUM($B$2:$B$5)', fmt: '0%', caption: 'Kunci range total dengan `$` supaya tidak bergeser saat disalin ke bawah.' },
+    { t: 'formula', title: 'Diskon lalu PPN 11%', data: [[H('Barang'), H('Harga'), H('Diskon'), H('Harga akhir')], ['Sepatu', rp(349000), pct(0.15)]], cell: 'D2', formula: '=ROUND(B2*(1-C2)*(1+11%),-2)', fmt: '#,##0', caption: 'Harga × (1 − diskon) × (1 + PPN), lalu dibulatkan ke ratusan.' },
+    { t: 'compare', title: 'Diskon bertingkat tidak dijumlahkan', a: { label: 'Keliru', code: '=B2*(1-15%)', text: 'Diskon 10% + 5% dianggap 15%.' }, b: { label: 'Benar', code: '=B2*(1-10%)*(1-5%)', text: 'Pembeli membayar 85,5% dari harga.' } },
+    { t: 'table', title: 'Pilih fungsi pembulatan', head: ['Rumus', 'Dipakai untuk'], rows: [['`ROUND(A1,2)`', 'Pembulatan biasa ke 2 desimal'], ['`ROUND(A1,-3)`', 'Ke ribuan terdekat'], ['`ROUNDUP(A1,0)`', 'Selalu ke atas: kardus, armada'], ['`ROUNDDOWN(A1,0)`', 'Selalu ke bawah: paket utuh'], ['`MOD(17,5)`', 'Sisa bagi: 2']] },
+    { t: 'formula', title: 'Berapa kardus yang dibutuhkan?', data: [[H('Pesanan'), H('Unit'), H('Isi/Kardus'), H('Kardus')], ['PO-101', 130, 24], ['PO-102', 48, 24]], cell: 'D2', formula: '=ROUNDUP(B2/C2,0)', caption: '130 ÷ 24 = 5,4. Kardus tidak boleh kurang, jadi bulatkan ke atas menjadi 6.' },
+    { t: 'recap', items: ['Persen perubahan: (baru − lama) ÷ lama', 'Porsi: bagian ÷ total yang dikunci', 'Diskon bertingkat dikalikan', 'ROUNDUP untuk kebutuhan yang tidak boleh kurang', 'Format tidak sama dengan ROUND'] },
+  ];
+
+  S['data-besar'] = [
+    { t: 'cover', title: 'Data besar dan banyak sheet', sub: 'Kebiasaan kecil supaya ribuan baris tetap nyaman dikerjakan.' },
+    { t: 'points', title: 'Freeze Panes', items: [['Klik B2 dulu', 'Lalu View → Freeze Panes. Baris 1 dan kolom A selalu terlihat.'], ['Aturannya', 'Yang dikunci adalah semua baris di atas dan kolom di kiri sel aktif.'], ['Hanya judul', 'Pakai Freeze Top Row.']] },
+    { t: 'table', title: 'Pindah tanpa menyeret mouse', head: ['Tombol', 'Kegunaan'], rows: [['`Ctrl + ↓`', 'Lompat ke ujung data'], ['`Ctrl + Shift + ↓`', 'Pilih sampai ujung data'], ['`Ctrl + A`', 'Pilih seluruh blok data'], ['`F5` / `Ctrl + G`', 'Pergi ke alamat tertentu'], ['`Ctrl + H`', 'Cari dan ganti']] },
+    { t: 'compare', title: 'Rumus antar-sheet', a: { label: 'Tanpa spasi', code: '=Januari!B2', text: 'Nama sheet, tanda seru, alamat.' }, b: { label: 'Dengan spasi', code: "='Penjualan Jan'!B2", text: 'Nama sheet diapit petik satu.' } },
+    { t: 'big', title: 'Satu rumus, tiga sheet', value: '=SUM(Januari:Maret!B2)', caption: 'Menjumlah B2 dari semua sheet di antara Januari dan Maret, asalkan tata letaknya sama.' },
+    { t: 'points', title: 'Beri nama pada range', items: [['Name Box', 'Pilih range, ketik nama seperti `TarifPPN`, tekan Enter.'], ['Lebih mudah dibaca', '`=B2*TarifPPN` daripada `=B2*Pengaturan!$C$4`.'], ['Otomatis absolut', 'Tidak perlu tanda `$`.']] },
+    { t: 'recap', items: ['Freeze Panes menjaga judul tetap terlihat', 'Ctrl + panah berhenti di sel kosong', 'Ctrl + H untuk merapikan massal', 'Nama sheet berspasi diapit petik satu', 'Named range membuat rumus mudah dibaca'] },
+  ];
+
+  S['logika-lanjut'] = [
+    { t: 'cover', title: 'Logika lanjutan', sub: 'Menerjemahkan aturan bisnis yang rumit menjadi rumus yang mudah diperiksa.' },
+    { t: 'formula', title: 'SWITCH: kode ke nama', data: [[H('Order'), H('Kode'), H('Kota')], ['A-01', 'J'], ['A-02', 'S']], cell: 'C2', formula: '=SWITCH(B2,"J","Jakarta","B","Bandung","S","Surabaya","Lainnya")', caption: 'Nilai yang diperiksa, pasangan cocok-hasil, lalu nilai cadangan di akhir.' },
+    { t: 'steps', title: 'Pecah aturan sebelum menulis rumus', items: [['Target tercapai', '`B2>=C2`'], ['Senior atau karyawan tetap', '`OR(D2>=2, E2="Tetap")`'], ['Keduanya harus benar', '`AND(langkah 1, langkah 2)`']] },
+    { t: 'formula', title: 'AND dan OR dalam satu rumus', data: [[H('Nama'), H('Jual'), H('Target'), H('Masa'), H('Status'), H('Bonus')], ['Rina', 120, 100, 1, 'Tetap'], ['Bayu', 110, 100, 1, 'Kontrak']], cell: 'F2', formula: '=IF(AND(B2>=C2,OR(D2>=2,E2="Tetap")),"Bonus","-")', caption: 'Rina dapat bonus karena statusnya Tetap. Bayu mencapai target, tetapi masa kerja dan statusnya tidak memenuhi.' },
+    { t: 'table', title: 'Kesalahan yang sering terjadi', head: ['Ditulis', 'Yang benar'], rows: [['`60<=B2<=80`', '`AND(B2>=60,B2<=80)`'], ['`B2="Jakarta" OR "Bandung"`', '`OR(B2="Jakarta",B2="Bandung")`'], ['`IF(B2<50,…)` pada sel kosong', '`IF(B2="","",IF(B2<50,…))`']] },
+    { t: 'big', title: 'TRUE dan FALSE bisa dihitung', value: 'TRUE × FALSE = 0', caption: '`=(B2>=75)*(C2>=80%)` bernilai 1 hanya jika kedua syarat benar. Pola ini dipakai FILTER dan SUMPRODUCT.' },
+    { t: 'recap', items: ['SWITCH untuk kecocokan persis', 'IFS untuk rentang nilai', 'Tulis OR di dalam AND untuk aturan bertingkat', 'Periksa sel kosong lebih dulu', 'TRUE = 1, FALSE = 0'] },
+  ];
+
+  S['ringkasan-statistik'] = [
+    { t: 'cover', title: 'Ringkasan statistik', sub: 'Nilai yang umum, nilai ekstrem, dan sebaran data untuk laporan.' },
+    { t: 'compare', title: 'Rata-rata vs median', a: { label: 'AVERAGE', code: '14,8 juta', text: 'Tertarik oleh satu gaji direktur 60 juta.' }, b: { label: 'MEDIAN', code: '6 juta', text: 'Nilai tengah, tahan terhadap nilai ekstrem.' } },
+    { t: 'formula', title: 'Median nilai transaksi', data: [[H('ID'), H('Nilai')], ['T01', rp(45000)], ['T02', rp(128000)], ['T03', rp(76000)], ['T04', rp(52000)], ['T05', rp(210000)]], cell: 'D2', formula: '=MEDIAN(B2:B6)', fmt: '#,##0', caption: 'Setelah diurutkan, nilai tengahnya 76.000. Rata-ratanya 102.200 karena satu transaksi 210.000.' },
+    { t: 'formula', title: 'Tertinggi per kelompok', data: [[H('Cabang'), H('Nilai')], ['Bandung', rp(45000)], ['Jakarta', rp(128000)], ['Bandung', rp(210000)], ['Jakarta', rp(64000)]], cell: 'D2', formula: '=MAXIFS(B2:B5,A2:A5,"Bandung")', fmt: '#,##0', caption: 'Pola argumennya sama dengan SUMIFS. Tidak ada yang cocok? Hasilnya 0.' },
+    { t: 'formula', title: 'Distribusi frekuensi', data: [[H('Nilai'), null, H('Dari'), H('Sampai'), H('Jumlah')], [rp(45000), null, rp(0), rp(50000)], [rp(76000), null, rp(50000), rp(100000)], [rp(30000)], [rp(98000)], [rp(47000)]], cell: 'E2', formula: '=COUNTIFS($A$2:$A$6,">="&C2,$A$2:$A$6,"<"&D2)', caption: 'Batas bawah memakai `>=`, batas atas memakai `<`, supaya nilai di batas hanya masuk satu kelompok.' },
+    { t: 'table', title: 'SUBTOTAL ikut filter', head: ['Rumus', 'Hasil'], rows: [['`SUBTOTAL(9, D2:D500)`', 'Jumlah baris yang terlihat'], ['`SUBTOTAL(1, D2:D500)`', 'Rata-rata baris yang terlihat'], ['`SUBTOTAL(3, D2:D500)`', 'Jumlah sel terisi yang terlihat']] },
+    { t: 'recap', items: ['Laporkan median bila ada nilai ekstrem', 'MAXIFS dan MINIFS per kelompok', 'Tabel frekuensi dengan COUNTIFS', 'Jumlah semua kelompok = jumlah data', 'SUBTOTAL untuk data yang difilter'] },
+  ];
+
+  S['membersihkan-data'] = [
+    { t: 'cover', title: 'Membersihkan data mentah', sub: 'Angka teks, tanggal teks, data ganda, dan sel kosong.' },
+    { t: 'table', title: 'Periksa dulu', head: ['Pertanyaan', 'Rumus'], rows: [['Berapa sel kosong?', '`COUNTBLANK(D2:D500)`'], ['Ada angka yang tersimpan sebagai teks?', 'Bandingkan `COUNT` dan `COUNTA`'], ['Ejaan kategori seragam?', '`UNIQUE(C2:C500)`'], ['Ada ID ganda?', '`COUNTIF($A$2:$A$500,A2)`']] },
+    { t: 'formula', title: 'Harga teks menjadi angka', data: [[H('Produk'), H('Harga (teks)'), H('Harga')], ['Kemeja', 'Rp 125.000'], ['Sabuk', 'Rp 1.250.000']], cell: 'C2', formula: '=VALUE(SUBSTITUTE(SUBSTITUTE(B2,"Rp ",""),".",""))', fmt: '#,##0', caption: 'Buang "Rp " dan titik ribuan, lalu ubah dengan VALUE.' },
+    { t: 'formula', title: 'Tanggal teks menjadi tanggal', data: [[H('ID'), H('Tanggal (teks)'), H('Tanggal')], ['F-01', '05/03/2026'], ['F-02', '28/02/2026']], cell: 'C2', formula: '=DATE(RIGHT(B2,4),MID(B2,4,2),LEFT(B2,2))', fmt: 'dd/mm/yyyy', caption: 'Susun ulang dari tahun, bulan, dan hari supaya tidak ada tebakan format.' },
+    { t: 'formula', title: 'Tandai data ganda', data: [[H('No Pesanan'), H('Cek')], ['ORD-1041'], ['ORD-1042'], ['ORD-1041'], ['ORD-1043']], cell: 'B2', formula: '=IF(COUNTIF($A$2:$A$5,A2)>1,"Ganda","Unik")', caption: 'Tandai dulu, periksa, baru hapus. Dua transaksi sama belum tentu salah input.' },
+    { t: 'points', title: 'Sel kosong punya arti', items: [['Diskon kosong', 'Mungkin berarti 0.'], ['Kota kosong', 'Berarti tidak diketahui, bukan 0.'], ['Catat keputusannya', 'Sebutkan di laporan berapa baris yang tidak lengkap.']] },
+    { t: 'recap', items: ['Periksa sebelum mengubah', 'SUBSTITUTE lalu VALUE untuk angka teks', 'DATE + LEFT/MID/RIGHT untuk tanggal teks', 'Tandai data ganda sebelum menghapus', 'Kerjakan di kolom baru, data asli tetap utuh'] },
+  ];
+
+  S['jadwal-tenggat'] = [
+    { t: 'cover', title: 'Tenggat, SLA, dan umur piutang', sub: 'Hitungan tanggal yang muncul setiap minggu di kantor.' },
+    { t: 'formula', title: 'Tenggat berdasarkan hari kerja', data: [[H('Tiket'), H('Masuk'), H('SLA'), H('Tenggat')], ['TK-301', dt('2026-03-27'), 3]], cell: 'D2', formula: '=WORKDAY(B2,C2)', fmt: 'dd/mm/yyyy', caption: 'Masuk Jumat, SLA 3 hari kerja. Sabtu dan Minggu dilewati, tenggatnya Rabu.' },
+    { t: 'formula', title: 'Dengan daftar libur', data: [[H('Masuk'), H('SLA'), H('Tenggat'), null, H('Libur')], [dt('2026-04-02'), 1, null, null, dt('2026-04-03')], [null, null, null, null, dt('2026-04-06')]], cell: 'C2', formula: '=WORKDAY(A2,B2,E2:E3)', fmt: 'dd/mm/yyyy', caption: 'Jumat dan Senin libur, jadi tiket hari Kamis baru jatuh tempo Selasa.' },
+    { t: 'formula', title: 'Keterlambatan tidak negatif', data: [[H('Faktur'), H('Jatuh tempo'), H('Telat'), null, H('Per tanggal')], ['INV-501', dt('2026-03-20'), null, null, dt('2026-03-31')], ['INV-503', dt('2026-04-15'), null, null, null]], cell: 'C2', formula: '=MAX(0,$E$2-B2)', caption: 'Tagihan yang belum jatuh tempo bernilai 0, bukan minus.' },
+    { t: 'table', title: 'Kelompok umur piutang', head: ['Telat', 'Kategori'], rows: [['0 hari', 'Lancar'], ['1–30 hari', '1-30 hari'], ['31–60 hari', '31-60 hari'], ['lebih dari 60', '>60 hari']] },
+    { t: 'formula', title: 'IFS untuk kategori', data: [[H('Faktur'), H('Telat'), H('Kategori')], ['INV-502', 49], ['INV-504', 93]], cell: 'C2', formula: '=IFS(B2=0,"Lancar",B2<=30,"1-30 hari",B2<=60,"31-60 hari",TRUE,">60 hari")', caption: 'Urutkan syarat dari yang terkecil. IFS berhenti di syarat pertama yang benar.' },
+    { t: 'recap', items: ['WORKDAY untuk tenggat hari kerja', 'Simpan daftar libur di satu tempat', 'Tanggal laporan di satu sel, bukan TODAY()', 'MAX(0, …) mencegah keterlambatan negatif', 'IFS untuk kelompok umur piutang'] },
+  ];
+
+  S['peringkat-topn'] = [
+    { t: 'cover', title: 'Peringkat dan Top N', sub: 'Daftar juara yang ikut berubah saat data berubah.' },
+    { t: 'formula', title: 'Peringkat dengan COUNTIF', data: [[H('Sales'), H('Penjualan'), H('Peringkat')], ['Rina', rp(48500000)], ['Dimas', rp(52300000)], ['Bayu', rp(52300000)], ['Lala', rp(61000000)]], cell: 'C2', formula: '=COUNTIF($B$2:$B$5,">"&B2)+1', caption: 'Peringkat = jumlah nilai yang lebih tinggi + 1. Nilai seri mendapat peringkat sama.' },
+    { t: 'formula', title: 'Peringkat di dalam kelompok', data: [[H('Cabang'), H('Penjualan'), H('Peringkat')], ['Bandung', rp(48500000)], ['Jakarta', rp(52300000)], ['Bandung', rp(57400000)], ['Jakarta', rp(66700000)]], cell: 'C2', formula: '=COUNTIFS($A$2:$A$5,A2,$B$2:$B$5,">"&B2)+1', caption: 'Tambah syarat cabang yang sama, sehingga setiap cabang punya juara 1 sendiri.' },
+    { t: 'formula', title: 'Tiga besar otomatis', data: [[H('Sales'), H('Penjualan'), null, H('Top 3')], ['Rina', rp(48500000)], ['Dimas', rp(52300000)], ['Sari', rp(39800000)], ['Lala', rp(61000000)], ['Tono', rp(27400000)]], cell: 'D2', formula: '=INDEX(SORTBY(A2:A6,B2:B6,-1),SEQUENCE(3))', caption: 'SORTBY mengurutkan dari yang terbesar, SEQUENCE(3) mengambil tiga baris pertama.' },
+    { t: 'points', title: 'Di Excel tersedia juga', items: [['`RANK.EQ(B2, range)`', 'Hasilnya sama dengan pola COUNTIF.'], ['`TAKE(…, 3)`', 'Lebih ringkas, tersedia di Microsoft 365 terbaru.'], ['Nilai seri di batas', 'Pakai FILTER dengan peringkat bila orang ke-4 bernilai sama.']] },
+    { t: 'recap', items: ['COUNTIF + 1 untuk peringkat', 'COUNTIFS untuk peringkat per kelompok', 'Ganti ">" menjadi "<" untuk nilai terkecil', 'INDEX + SORTBY + SEQUENCE untuk Top N', 'Rumus selalu mutakhir, urutan manual cepat basi'] },
+  ];
+
+  S['analisis-tren'] = [
+    { t: 'cover', title: 'Analisis tren dan pertumbuhan', sub: 'Membaca arah angka dari bulan ke bulan tanpa tertipu musim.' },
+    { t: 'formula', title: 'Total berjalan', data: [[H('Bulan'), H('Penjualan'), H('Kumulatif')], ['Jan', rp(182000000)], ['Feb', rp(175000000)], ['Mar', rp(214000000)]], cell: 'C2', formula: '=SUM($B$2:B2)', fmt: '#,##0', caption: 'Awal range dikunci, ujungnya ikut bergeser saat disalin ke bawah.' },
+    { t: 'formula', title: 'Pertumbuhan bulan ke bulan', data: [[H('Bulan'), H('Penjualan'), H('MoM')], ['Jan', rp(182000000)], ['Feb', rp(175000000)], ['Mar', rp(214000000)]], cell: 'C3', formula: '=(B3-B2)/B2', fmt: '0%', caption: 'Mulai baris kedua. Januari tidak punya pembanding, jadi dibiarkan kosong.' },
+    { t: 'formula', title: 'Rata-rata bergerak 3 bulan', data: [[H('Bulan'), H('Penjualan'), H('Rata-rata 3 bln')], ['Jan', rp(182000000)], ['Feb', rp(175000000)], ['Mar', rp(214000000)], ['Apr', rp(198000000)]], cell: 'C4', formula: '=AVERAGE(B2:B4)', fmt: '#,##0', caption: 'Menghaluskan naik-turun bulanan supaya arah utamanya terlihat.' },
+    { t: 'compare', title: 'Pembanding yang adil', a: { label: 'Bulan ke bulan', code: '=(B14-B13)/B13', text: 'Mudah terpengaruh musim, misalnya menjelang Idulfitri.' }, b: { label: 'Tahun ke tahun', code: '=(B14-B2)/B2', text: 'Membandingkan bulan yang sama, jadi pengaruh musim hilang.' } },
+    { t: 'big', title: 'Persen besar dari angka kecil', value: '2 → 6 = +200%', caption: 'Tambahannya hanya 4 unit. Tampilkan angka absolut di samping persen.' },
+    { t: 'recap', items: ['SUM($B$2:B2) untuk total berjalan', '(baru − lama) ÷ lama untuk pertumbuhan', 'Rata-rata bergerak untuk melihat arah', 'Tahun ke tahun untuk bisnis musiman', 'Sertakan angka absolut'] },
+  ];
+
+  S['studi-kasus'] = [
+    { t: 'cover', title: 'Studi kasus', sub: '"Kurir mana yang harus kita kurangi?" dari pertanyaan sampai rekomendasi.' },
+    { t: 'steps', title: 'Alur analisis', items: [['Perjelas pertanyaan', 'Ubah menjadi metrik: lama kirim, % terlambat, rating.'], ['Periksa data', 'Sel kosong, data ganda, ejaan kurir, pesanan batal.'], ['Buat tabel ringkasan', 'Satu baris per kurir, satu kolom per metrik.'], ['Tulis temuan', 'Apa yang terjadi, seberapa besar, apa batasannya.'], ['Rekomendasi', 'Terukur, bisa diperiksa, menyebut batasan.']] },
+    { t: 'formula', title: 'Rata-rata lama kirim per kurir', data: [[H('Kurir'), H('Lama Kirim'), null, H('Kurir'), H('Rata-rata')], ['Kurir A', 2, null, 'Kurir A'], ['Kurir C', 5, null, 'Kurir C'], ['Kurir A', 1], ['Kurir C', 6], ['Kurir A', 3]], cell: 'E2', formula: '=AVERAGEIF($A$2:$A$6,D2,$B$2:$B$6)', fmt: '0.0', caption: 'Daftar kurir di satu kolom, metrik di sebelahnya.' },
+    { t: 'formula', title: 'Persen pesanan terlambat', data: [[H('Kurir'), H('Lama Kirim'), null, H('Kurir'), H('% Telat')], ['Kurir A', 2, null, 'Kurir A'], ['Kurir C', 5, null, 'Kurir C'], ['Kurir A', 4], ['Kurir C', 6], ['Kurir A', 3]], cell: 'E2', formula: '=COUNTIFS($A$2:$A$6,D2,$B$2:$B$6,">3")/COUNTIF($A$2:$A$6,D2)', fmt: '0%', caption: 'Jumlah yang terlambat dibagi jumlah semua pesanan kurir itu.' },
+    { t: 'compare', title: 'Fakta vs dugaan', a: { label: 'Terlihat di data', code: 'Kurir C terlambat 4 dari 5', text: 'Sebutkan juga jumlah pesanannya.' }, b: { label: 'Masih dugaan', code: 'Kurir C lambat', text: 'Bisa jadi tujuannya lebih jauh. Bandingkan pada tujuan yang sama.' } },
+    { t: 'recap', items: ['Ubah pertanyaan menjadi metrik', 'Bersihkan data sebelum menghitung', 'Satu tabel ringkasan menjawab banyak pertanyaan', 'Sebutkan ukuran sampel dan batasan', 'Korelasi bukan sebab-akibat'] },
+  ];
+
+  S['cek-hasil'] = [
+    { t: 'cover', title: 'Memeriksa hasil hitungan', sub: 'Rumus yang salah tetap menghasilkan angka. Periksa sebelum laporan dikirim.' },
+    { t: 'formula', title: 'Total kontrol', data: [[H('Cabang'), H('Jan'), H('Feb'), H('Total')], ['Bandung', 120, 135, 255], ['Bekasi', 98, 104, 202], [H('Total'), 218, 239]], cell: 'D4', formula: '=SUM(D2:D3)=SUM(B4:C4)', caption: 'Jumlah kolom Total harus sama dengan jumlah baris Total. TRUE berarti cocok.' },
+    { t: 'formula', title: 'Cari baris yang salah', data: [[H('Cabang'), H('Jan'), H('Feb'), H('Mar'), H('Total'), H('Selisih')], ['Bandung', 120, 135, 128, 383], ['Bogor', 143, 150, 139, 423]], cell: 'F3', formula: '=E3-SUM(B3:D3)', caption: 'Selisih −9. Selisih yang habis dibagi 9 biasanya berasal dari dua digit yang tertukar.' },
+    { t: 'points', title: 'Status bar', items: [['Pilih range', 'Average, Count, dan Sum muncul di bawah jendela tanpa rumus.'], ['Count terlalu kecil?', 'Ada sel kosong atau angka yang tersimpan sebagai teks.'], ['Klik kanan', 'Tambahkan Min dan Max.']] },
+    { t: 'table', title: 'Menelusuri rumus', head: ['Cara', 'Yang terlihat'], rows: [['`F2`', 'Bingkai berwarna pada range yang dirujuk'], ['`Ctrl + backtick`', 'Rumus di semua sel'], ['Trace Precedents', 'Panah ke sel yang dipakai rumus']] },
+    { t: 'compare', title: 'Desimal bisa menipu', a: { label: 'Bisa FALSE', code: '=0.1+0.2=0.3', text: 'Desimal disimpan dalam bentuk biner.' }, b: { label: 'Aman', code: '=ROUND(A1,2)=ROUND(B1,2)', text: 'Bulatkan kedua sisi sebelum dibandingkan.' } },
+    { t: 'recap', items: ['Hitung total dengan dua jalan berbeda', 'Tanda = di dalam rumus menghasilkan TRUE/FALSE', 'Selisih kelipatan 9: cek digit tertukar', 'F2 memperlihatkan range yang dirujuk', 'Cari angka yang diketik di kolom rumus'] },
+  ];
+
+  S['statistik-sebaran'] = [
+    { t: 'cover', title: 'Sebaran data', sub: 'Rata-rata yang sama bisa menyembunyikan pengalaman yang sangat berbeda.' },
+    { t: 'compare', title: 'STDEV.S atau STDEV.P?', a: { label: 'STDEV.S', code: 'sampel', text: '200 pesanan dari ribuan pesanan. Pilihan yang paling sering tepat.' }, b: { label: 'STDEV.P', code: 'populasi', text: 'Seluruh anggota kelompok, misalnya semua karyawan satu divisi.' } },
+    { t: 'formula', title: 'Simpangan baku', data: [[H('Pesanan'), H('Durasi')], ['ORD-01', 32], ['ORD-02', 28], ['ORD-03', 35], ['ORD-04', 41], ['ORD-05', 30], ['ORD-06', 95]], cell: 'D2', formula: '=STDEV.S(B2:B7)', fmt: '0.0', caption: 'Satu pesanan 95 menit membuat simpangan bakunya melonjak.' },
+    { t: 'table', title: 'Kuartil', head: ['Rumus', 'Artinya'], rows: [['`QUARTILE.INC(r,1)`', 'Q1: 25% data di bawahnya'], ['`QUARTILE.INC(r,2)`', 'Q2: sama dengan MEDIAN'], ['`QUARTILE.INC(r,3)`', 'Q3: 75% data di bawahnya'], ['`PERCENTILE.INC(r,0.9)`', 'Batas 10% teratas']] },
+    { t: 'steps', title: 'Aturan pencilan 1,5 × IQR', items: [['IQR', '`Q3 − Q1`'], ['Batas atas', '`Q3 + 1,5 × IQR`'], ['Batas bawah', '`Q1 − 1,5 × IQR`'], ['Di luar batas', 'Tandai sebagai pencilan']] },
+    { t: 'big', title: 'Tandai, jangan langsung hapus', value: 'Salah input atau kejadian nyata?', caption: 'Pesanan 95 menit bisa salah ketik jam, bisa juga terlambat karena hujan. Periksa penyebabnya dulu.' },
+    { t: 'recap', items: ['Simpangan baku mengukur konsistensi', 'STDEV.S untuk sampel', 'IQR tahan terhadap nilai ekstrem', 'Pencilan: di luar Q1/Q3 ± 1,5 × IQR', 'Catat keputusan tentang pencilan'] },
+  ];
+
+  S['rekap-bulanan'] = [
+    { t: 'cover', title: 'Rekap bulanan', sub: 'Dari ratusan baris transaksi harian menjadi total per bulan.' },
+    { t: 'steps', title: 'Dua syarat tanggal', items: [['Mulai tanggal 1', '`">="&F2`'], ['Sebelum bulan berikutnya', '`"<"&EDATE(F2,1)`'], ['Jumlahkan', '`SUMIFS` dengan kedua syarat']] },
+    { t: 'formula', title: 'Total Januari', data: [[H('Tanggal'), H('Nilai'), null, H('Bulan'), H('Total')], [dt('2026-01-04'), rp(1250000), null, { v: d('2026-01-01'), f: 'mmm yyyy' }], [dt('2026-01-30'), rp(760000)], [dt('2026-02-02'), rp(1120000)]], cell: 'E2', formula: '=SUMIFS(B2:B4,A2:A4,">="&D2,A2:A4,"<"&EDATE(D2,1))', fmt: '#,##0', caption: 'Transaksi 2 Februari tidak ikut karena tidak sebelum 1 Februari.' },
+    { t: 'formula', title: 'Kolom bantu bulan', data: [[H('Tanggal'), H('Bulan')], [dt('2026-03-18')]], cell: 'B2', formula: '=EOMONTH(A2,-1)+1', fmt: 'dd/mm/yyyy', caption: 'Akhir bulan sebelumnya ditambah satu hari = tanggal 1 bulan ini.' },
+    { t: 'compare', title: 'Total atau per hari?', a: { label: 'Total', code: '4,43 jt vs 4,42 jt', text: 'Februari dan Januari terlihat sama.' }, b: { label: 'Per hari', code: '=G2/DAY(EOMONTH(F2,0))', text: 'Februari lebih tinggi karena hanya 28 hari.' } },
+    { t: 'recap', items: ['Syarat akhir: sebelum tanggal 1 bulan berikutnya', 'EOMONTH(A2,-1)+1 untuk kolom bulan', 'TEXT(A2,"yyyy-mm") untuk label', 'Bandingkan bulan lewat rata-rata per hari', 'YTD mulai dari DATE(tahun,1,1)'] },
+  ];
+
+  S['membentuk-array'] = [
+    { t: 'cover', title: 'Membentuk hasil array', sub: 'Potong, pilih kolom, dan tumpuk hasil FILTER atau SORT tanpa kolom bantu.' },
+    { t: 'table', title: 'TAKE dan DROP', head: ['Rumus', 'Hasil'], rows: [['`TAKE(data,3)`', '3 baris teratas'], ['`TAKE(data,-5)`', '5 baris terakhir'], ['`DROP(data,1)`', 'Tanpa baris pertama'], ['`TAKE(data,,2)`', '2 kolom pertama']] },
+    { t: 'big', title: 'Tiga transaksi terbesar', value: '=TAKE(SORT(A2:E11,5,-1),3)', caption: 'SORT mengurutkan dari yang terbesar, TAKE memotong tiga baris teratas.' },
+    { t: 'points', title: 'CHOOSECOLS', items: [['Pilih kolom', '`CHOOSECOLS(data,3,5)` mengambil kolom 3 dan 5.'], ['Dari kanan', '`-1` selalu kolom terakhir.'], ['Dengan FILTER', 'Filter baris dulu, lalu pilih kolom yang dibutuhkan laporan.']] },
+    { t: 'compare', title: 'VSTACK dan HSTACK', a: { label: 'VSTACK', code: '=VSTACK(Jan, Feb)', text: 'Menumpuk ke bawah.' }, b: { label: 'HSTACK', code: '=HSTACK(kota, total)', text: 'Menjejerkan ke samping.' } },
+    { t: 'points', title: 'Perhatikan versi Excel', items: [['Microsoft 365 & web', 'Semua fungsi ini tersedia.'], ['Excel 2019/2021', 'Muncul `#NAME?`.'], ['Solusinya', 'Salin sebagai nilai sebelum dikirim, atau pakai INDEX dan SEQUENCE.']] },
+    { t: 'recap', items: ['TAKE mengambil, DROP membuang', 'Angka negatif dihitung dari bawah atau kanan', 'CHOOSECOLS memilih dan mengatur ulang kolom', 'HSTACK + UNIQUE + SUMIF = ringkasan satu rumus', 'Range beda lebar diisi #N/A'] },
+  ];
+
+  S['analisis-pareto'] = [
+    { t: 'cover', title: 'Analisis Pareto', sub: 'Sedikit item sering menyumbang sebagian besar nilai. Cek di datamu sendiri.' },
+    { t: 'formula', title: 'Peringkat dengan RANK.EQ', data: [[H('Produk'), H('Penjualan'), H('Peringkat')], ['Kopi Susu', rp(18400000)], ['Latte', rp(12600000)], ['Matcha', rp(9300000)], ['Donat', rp(1600000)]], cell: 'C2', formula: '=RANK.EQ(B2,$B$2:$B$5)', caption: 'Tanpa argumen urutan, nilai terbesar mendapat peringkat 1.' },
+    { t: 'formula', title: 'Porsi kumulatif', data: [[H('Produk'), H('Penjualan'), H('Kumulatif')], ['Kopi Susu', rp(18400000)], ['Latte', rp(12600000)], ['Matcha', rp(9300000)], ['Donat', rp(1600000)]], cell: 'C3', formula: '=SUM($B$2:B3)/SUM($B$2:$B$5)', fmt: '0%', caption: 'Awal range dikunci, akhirnya ikut turun. Hasilnya total berjalan dalam persen.' },
+    { t: 'table', title: 'Kelas ABC', head: ['Kelas', 'Kumulatif', 'Perlakuan'], rows: [['A', '≤ 80%', 'Stok tidak boleh kosong'], ['B', '80–95%', 'Dipantau bulanan'], ['C', '> 95%', 'Pesan sesuai permintaan']] },
+    { t: 'big', title: 'Kontribusi 3 teratas', value: '=SUM(LARGE(B2:B11,SEQUENCE(3)))/SUM(B2:B11)', caption: '"3 dari 10 produk menyumbang 62% penjualan" lebih mudah ditindaklanjuti daripada tabel panjang.' },
+    { t: 'recap', items: ['RANK.EQ untuk peringkat', 'SUM($B$2:B2) untuk total berjalan', 'IFS untuk kelas A, B, C', 'LARGE + SEQUENCE untuk N teratas', 'Pilih ukuran sesuai keputusan: unit, rupiah, atau laba'] },
+  ];
+
+  S['korelasi-regresi'] = [
+    { t: 'cover', title: 'Korelasi dan garis tren', sub: 'Seberapa kuat hubungannya, dan seberapa besar perubahannya.' },
+    { t: 'points', title: 'Lihat grafiknya dulu', items: [['Scatter chart', 'X = biaya iklan, Y = penjualan.'], ['Pola miring ke atas', 'Hubungan positif.'], ['Yang tidak tertangkap angka', 'Pencilan dan pola melengkung.']] },
+    { t: 'formula', title: 'Koefisien korelasi', data: [[H('Iklan'), H('Penjualan')], [5, 52], [8, 70], [6, 58], [10, 85], [12, 96]], cell: 'D2', formula: '=CORREL(A2:A6,B2:B6)', fmt: '0.000', caption: 'Antara −1 dan 1. Di atas 0,7 tergolong kuat.' },
+    { t: 'formula', title: 'Kemiringan garis tren', data: [[H('Iklan'), H('Penjualan')], [5, 52], [8, 70], [6, 58], [10, 85], [12, 96]], cell: 'D2', formula: '=SLOPE(B2:B6,A2:A6)', fmt: '0.00', caption: 'Urutan argumen: Y dulu, lalu X. Tambahan penjualan untuk setiap tambahan 1 juta iklan.' },
+    { t: 'big', title: 'Korelasi bukan sebab-akibat', value: 'Iklan ↑ dan penjualan ↑', caption: 'Keduanya bisa naik karena musim yang sama. Butuh percobaan untuk membuktikan penyebabnya.' },
+    { t: 'compare', title: 'Perkiraan yang masuk akal', a: { label: 'Wajar', code: 'iklan 15 jt', text: 'Masih dekat dengan rentang data 4–13 juta.' }, b: { label: 'Berisiko', code: 'iklan 100 jt', text: 'Jauh di luar data. Garis lurus belum tentu berlaku.' } },
+    { t: 'recap', items: ['CORREL mengukur kekuatan dan arah', 'SLOPE dan INTERCEPT membentuk garis tren', 'R² = CORREL kuadrat', 'FORECAST.LINEAR untuk perkiraan', 'Jangan memperkirakan jauh di luar data'] },
+  ];
+
+  S['fungsi-keuangan'] = [
+    { t: 'cover', title: 'Fungsi keuangan', sub: 'Cicilan, tabungan, dan kelayakan proyek dengan nilai waktu uang.' },
+    { t: 'steps', title: 'Dua aturan sebelum mulai', items: [['Samakan satuan', 'Bunga 9%/tahun, cicilan bulanan → `9%/12` dan 36 periode.'], ['Perhatikan tanda', 'Uang keluar negatif, uang masuk positif.']] },
+    { t: 'formula', title: 'Cicilan pinjaman', data: [[H('Keterangan'), H('Nilai')], ['Pokok', rp(120000000)], ['Bunga/tahun', pct(0.09)], ['Tenor (bulan)', 36], ['Cicilan']], cell: 'B5', formula: '=PMT(B3/12,B4,-B2)', fmt: '#,##0', caption: 'Pokok ditulis negatif supaya cicilan tampil positif.' },
+    { t: 'compare', title: 'Bunga flat vs efektif', a: { label: 'Flat', code: 'dari pokok awal', text: 'Bunga tetap sepanjang tenor. Umum di kredit kendaraan.' }, b: { label: 'Efektif', code: '=PMT(...)', text: 'Bunga dari sisa pokok yang terus berkurang. Lebih murah pada angka yang sama.' } },
+    { t: 'formula', title: 'NPV proyek', data: [[H('Tahun'), H('Arus kas')], [0, rp(-500000000)], [1, rp(120000000)], [2, rp(150000000)], [3, rp(150000000)], [4, rp(160000000)], [5, rp(170000000)]], cell: 'D2', formula: '=NPV(10%,B3:B7)+B2', fmt: '#,##0', caption: 'Investasi tahun 0 ditambahkan di luar fungsi NPV. Positif berarti layak dipertimbangkan.' },
+    { t: 'big', title: 'IRR', value: '=IRR(B2:B7)', caption: 'Tingkat diskonto yang membuat NPV nol. Bandingkan dengan biaya modal perusahaan.' },
+    { t: 'recap', items: ['Samakan satuan bunga dan periode', 'PMT untuk cicilan, FV untuk tabungan', 'Tanyakan bunga flat atau efektif', 'NPV: investasi awal di luar fungsi', 'IRR > biaya modal berarti NPV positif'] },
+  ];
+
   global.SLIDES = S;
 })(window);
