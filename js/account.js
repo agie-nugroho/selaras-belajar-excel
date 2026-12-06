@@ -1194,7 +1194,7 @@
       const user = Auth.user();
       if (!Auth.state.ready) { slot.innerHTML = ''; return; }
       if (!user) {
-        slot.innerHTML = '<a href="#/masuk" data-nav="masuk" class="nav-signin">Masuk</a><a href="#/daftar" class="nav-cta">Daftar gratis</a>';
+        slot.innerHTML = '<a href="#/masuk" data-nav="masuk" class="nav-signin">Masuk</a><a href="#/daftar" class="nav-cta">Daftar</a>';
         return;
       }
       const planId = Auth.plan();

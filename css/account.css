@@ -4,19 +4,6 @@
    ========================================================================== */
 
 /* ---------- Header: slot akun ---------- */
-.nav-account { display: flex; align-items: center; gap: 4px; margin-left: var(--s3); flex: none; }
-/* Tombol akun di header tidak boleh pecah jadi dua baris di layar desktop yang sempit. */
-.site-nav .nav-signin, .site-nav .nav-cta { white-space: nowrap; }
-.site-nav .nav-signin { display: inline-flex; align-items: center; min-height: 38px; padding-top: 0; padding-bottom: 0; }
-.site-nav .nav-cta {
-  display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px;
-  background: var(--accent); color: var(--on-accent); border-radius: 999px;
-}
-.site-nav .nav-cta:hover { background: var(--deep); color: #fff; }
-.site-nav .nav-user { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; }
-.nav-user-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-body[data-page="home"] .site-nav .nav-cta { background: var(--lime); color: var(--deeper); }
-body[data-page="home"] .site-nav .nav-cta:hover { background: #D6F785; color: var(--deeper); }
 body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); }
 
 .avatar {
@@ -373,11 +360,6 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
 .lock-ico svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
 /* ---------- Responsif ---------- */
-@media (max-width: 1120px) {
-  .nav-user-name { display: none; }
-  .site-nav .nav-user { padding: 4px; }
-}
-
 @media (max-width: 960px) {
   .auth-inner { grid-template-columns: minmax(0, 1fr); max-width: 560px; margin: 0 auto; gap: var(--s5); }
   .auth-aside { position: static; padding: var(--s5); }
@@ -397,12 +379,6 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
 }
 
 @media (max-width: 760px) {
-  .nav-account { margin: var(--s3) 0 0; padding: var(--s3) 0 0; border-top: 1px solid var(--line); gap: var(--s2); }
-  body[data-page="home"] .nav-account { border-top-color: rgba(234, 242, 236, 0.14); }
-  .site-nav .nav-cta { min-height: 44px; flex: 1; justify-content: center; }
-  .site-nav .nav-signin { flex: 1; justify-content: center; border: 1px solid var(--line-2); border-radius: 999px; }
-  .site-nav .nav-user { flex: 1; padding: 0 var(--s3); }
-  .nav-user-name { display: inline; max-width: none; }
   .auth { padding: var(--s5) 0 var(--s8); }
   .auth-card { padding: var(--s6) var(--s5); border-radius: var(--r-lg); }
   .ct-row { grid-template-columns: minmax(0, 1fr) 64px 92px; }
@@ -421,20 +397,10 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
   .acct-levels li { grid-template-columns: minmax(0, 1fr) 70px 36px; }
 }
 
-.path-title .lock-ico { margin-left: 8px; vertical-align: -1px; }
 .lv-lock-note { display: flex; gap: 8px; align-items: flex-start; margin: var(--s3) 0 0; padding: var(--s3); border-radius: var(--r); background: var(--paper-2); font-size: var(--fs-xs); line-height: 1.5; color: var(--ink-2); }
 .lv-lock-note svg { width: 14px; height: 14px; flex: none; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .lv-lock-note a { font-weight: 700; }
 
-/* Navigasi tablet (761–1080px) memakai menu hamburger, sama dengan mobile. */
-@media (min-width: 761px) and (max-width: 1080px) {
-  .nav-account { margin: var(--s3) 0 0; padding: var(--s3) 0 0; border-top: 1px solid var(--line); gap: var(--s2); }
-  body[data-page="home"] .nav-account { border-top-color: rgba(234, 242, 236, 0.14); }
-  .site-nav .nav-cta { min-height: 44px; flex: 1; justify-content: center; }
-  .site-nav .nav-signin { flex: 1; justify-content: center; border: 1px solid var(--line-2); border-radius: 999px; }
-  .site-nav .nav-user { flex: 1; padding: 0 var(--s3); }
-  .nav-user-name { display: inline; max-width: none; }
-}
 
 /* ---------- Pembayaran QRIS ---------- */
 .co-methods--list { list-style: none; }

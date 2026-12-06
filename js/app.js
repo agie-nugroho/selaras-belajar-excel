@@ -769,54 +769,137 @@
 
   /** Kondisi pencarian Kurikulum, bertahan selama sesi. */
   const currState = { q: '', filter: 'all' };
+  const FREE_LEVELS = CFG.freeLevels || ['pemula'];
   const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
   const searchCache = new Map();
+  const fnCache = new Map();
+  /** Nama fungsi Excel yang dipakai sebuah pelajaran: dari kunci jawaban latihan dulu, lalu dari isi materi. */
+  function lessonFns(l) {
+    if (fnCache.has(l.id)) return fnCache.get(l.id);
+    const fns = new Set();
+    const src = [...l.exercises.map((e) => e.solution || ''), l.body].join(' ');
+    for (const m of src.matchAll(/\b([A-Z][A-Z0-9]*(?:\.[A-Z0-9]+)*)\(/g)) if (XL.FUNCTIONS[m[1]]) fns.add(m[1]);
+    const list = [...fns];
+    fnCache.set(l.id, list);
+    return list;
+  }
   /** Teks yang bisa dicari untuk satu pelajaran: judul, ringkasan, sub-judul, dan nama fungsi yang dibahas. */
   function searchText(l) {
     if (searchCache.has(l.id)) return searchCache.get(l.id);
-    const fns = new Set();
-    const src = [l.body, ...l.exercises.map((e) => e.solution || '')].join(' ');
-    for (const m of src.matchAll(/\b([A-Z][A-Z0-9]*(?:\.[A-Z0-9]+)*)\(/g)) if (XL.FUNCTIONS[m[1]]) fns.add(m[1]);
     const heads = [...l.body.matchAll(/<h2>(.*?)<\/h2>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
-    const t = norm([l.title, l.summary, ...heads, ...fns, ...(l.goals || [])].join(' '));
+    const t = norm([l.title, l.summary, ...heads, ...lessonFns(l), ...(l.goals || [])].join(' '));
     searchCache.set(l.id, t);
     return t;
+  }
+
+  /* Sampul kartu pelajaran: potongan lembar kerja dari latihan pertama (sel jawaban disorot, rumusnya
+     tampil di bilah rumus). Pelajaran tanpa latihan rumus memakai motif yang mewakili fiturnya. */
+  const COVER_MOTIF = {
+    'urut-filter': ['filter', 'A1', 'Data › Urutkan & Filter'],
+    'data-besar': ['freeze', 'B2', 'Tampilan › Bekukan Panel'],
+    'excel-table': ['table', 'A1', 'Sisipkan › Tabel'],
+    grafik: ['chart', 'B2', 'Sisipkan › Grafik'],
+    pivottable: ['pivot', 'A3', 'Sisipkan › PivotTable'],
+    'power-query': ['query', 'A1', 'Data › Dapatkan Data'],
+  };
+  const colName = (i) => String.fromCharCode(65 + i);
+  function coverCell(c) {
+    const o = c && typeof c === 'object' ? c : { v: c };
+    let v = o.v;
+    if (v == null || v === '') return { t: '', h: o.s === 'h' };
+    if (typeof v === 'number') {
+      if (o.f && /d/.test(o.f) && /y/.test(o.f)) {
+        const d = new Date(Date.UTC(1899, 11, 30) + v * 864e5);
+        v = `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}`;
+      } else if (o.f && o.f.includes('%')) v = `${Math.round(v * 100)}%`;
+      else v = Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('id-ID') : String(+v.toFixed(2)).replace('.', ',');
+    }
+    return { t: String(v), h: o.s === 'h', n: typeof o.v === 'number' };
+  }
+  function coverTable(rows, ncol, cellAt) {
+    const head = `<tr><th></th>${Array.from({ length: ncol }, (_, c) => `<th>${colName(c)}</th>`).join('')}</tr>`;
+    const body = rows.map((r, ri) => `<tr><th>${ri + 1}</th>${Array.from({ length: ncol }, (_, c) => cellAt(r, ri, c)).join('')}</tr>`).join('');
+    return `<table class="lc-t"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  }
+  const SKEL = [72, 48, 60, 36, 84, 52, 66, 40, 58, 76, 44, 62, 70, 38, 54, 80];
+  function coverMotif(kind) {
+    if (kind === 'chart') return `<div class="lcm-chart">${[38, 62, 48, 80, 56, 92].map((h) => `<i style="--h:${h}%"></i>`).join('')}</div>`;
+    if (kind === 'query') return '<div class="lcm-query"><span>Sumber</span><i></i><span>Rapikan</span><i></i><span>Muat</span></div>';
+    const rows = [0, 1, 2, 3];
+    return coverTable(rows, 4, (r, ri, c) => {
+      if (ri === 0) return `<td class="is-h"><i style="--w:${SKEL[c + 4]}%"></i>${kind === 'filter' ? '<b class="lcm-dd"></b>' : ''}</td>`;
+      const w = kind === 'filter' && c === 1 ? 92 - ri * 18 : SKEL[(ri * 4 + c) % SKEL.length];
+      return `<td${kind === 'pivot' && ri === 3 ? ' class="is-total"' : ''}><i style="--w:${w}%"></i></td>`;
+    });
+  }
+  function lessonCover(l) {
+    const ex = l.exercises.find((e) => e.solution && Array.isArray(e.data) && e.data.length);
+    if (!ex) {
+      const [kind, ref, fx] = COVER_MOTIF[l.id] || ['table', 'A1', l.title];
+      return `<div class="lc-sheet lc-sheet--${kind}"><div class="lc-fx"><span class="lc-ref">${ref}</span><span class="lc-fx-i">fx</span><code>${esc(fx)}</code></div>${coverMotif(kind)}</div>`;
+    }
+    const m = /^([A-Z])(\d+)$/.exec(ex.answer || '');
+    const ac = m ? m[1].charCodeAt(0) - 65 : -1;
+    const ar = m ? +m[2] - 1 : -1;
+    const rows = ex.data.slice(0, 4);
+    const ncol = Math.min(4, Math.max(...rows.map((r) => r.length)));
+    const table = coverTable(rows, ncol, (r, ri, c) => {
+      const cell = coverCell(r[c]);
+      const cls = [cell.h ? 'is-h' : '', cell.n ? 'is-n' : '', ri === ar && c === ac ? 'is-sel' : ''].filter(Boolean).join(' ');
+      return `<td${cls ? ` class="${cls}"` : ''}>${esc(cell.t)}</td>`;
+    });
+    return `<div class="lc-sheet"><div class="lc-fx"><span class="lc-ref">${esc(ex.answer || 'A1')}</span><span class="lc-fx-i">fx</span><code>${esc(ex.solution)}</code></div>${table}</div>`;
   }
 
   function viewCurriculum() {
     const body = levels.map((lv, k) => {
       const p = levelProgress(lv.id);
       const open = !Auth || Auth.canAccessLevel(lv.id);
+      const free = FREE_LEVELS.includes(lv.id);
       const items = byLevel(lv.id).map((l) => {
         const done = store.isDone(l.id);
+        const current = store.data.last === l.id && !done;
+        const steps = stepsOf(l);
+        const started = !done && (current || steps.some((s) => stepDone(l, s)));
         const meta = [`${l.minutes} mnt`];
-        if ((SLIDES[l.id] || []).length) meta.push(`${SLIDES[l.id].length} slide`);
         if (l.exercises.length) meta.push(`${l.exercises.length} latihan`);
         if (l.quiz.length) meta.push(`${l.quiz.length} kuis`);
-        return `<li class="path-item${done ? ' is-done' : ''}${store.data.last === l.id && !done ? ' is-current' : ''}${open ? '' : ' is-locked-lesson'}" data-search="${esc(searchText(l))}" data-done="${done ? 1 : 0}" data-note="${notes.has(l.id) ? 1 : 0}">
-          <a class="path-link" href="#/pelajaran/${l.id}">
-            <span class="path-node" aria-hidden="true">${done ? CHECK : pad(l.no)}</span>
-            <span class="path-body">
-              <span class="path-title">${esc(l.title)}${done ? '<span class="visually-hidden"> (selesai)</span>' : ''}${open ? '' : `<span class="lock-ico" title="Butuh paket berbayar">${LOCK}<span class="visually-hidden"> (terkunci)</span></span>`}</span>
-              <span class="path-summary">${esc(l.summary)}</span>
-              <span class="path-meta">${meta.join(' · ')}</span>
-            </span>
-            <span class="path-side">${stepDots(l)}<span class="path-go" aria-hidden="true">${ARROW}</span></span>
+        const fns = lessonFns(l).slice(0, 2);
+        const status = !open ? `<span class="lc-status is-locked">${LOCK}Terkunci</span>`
+          : done ? `<span class="lc-status is-done">${CHECK}Selesai</span>`
+          : started ? `<span class="lc-status is-going">${stepDots(l)}Lanjut</span>`
+          : `<span class="lc-status">Mulai${ARROW}</span>`;
+        const srState = !open ? ' (terkunci)' : done ? ' (selesai)' : started ? ' (sedang dipelajari)' : '';
+        return `<li class="lc-item${done ? ' is-done' : ''}${current ? ' is-current' : ''}${open ? '' : ' is-locked-lesson'}" data-search="${esc(searchText(l))}" data-done="${done ? 1 : 0}" data-note="${notes.has(l.id) ? 1 : 0}">
+          <a class="lc" href="#/pelajaran/${l.id}">
+            <div class="lc-cover" aria-hidden="true">
+              <span class="lc-no">${pad(l.no)}</span>
+              <span class="lc-badge ${free ? 'is-free' : 'is-pro'}">${open ? '' : LOCK}${free ? 'Gratis' : 'Pro'}</span>
+              ${lessonCover(l)}
+            </div>
+            <div class="lc-body">
+              <h3 class="lc-title">${esc(l.title)}<span class="visually-hidden">${srState}</span></h3>
+              <p class="lc-sum">${esc(l.summary)}</p>
+              ${fns.length ? `<p class="lc-tags">${fns.map((f) => `<span class="lc-tag">${f}</span>`).join('')}</p>` : ''}
+              <div class="lc-foot"><span class="lc-meta">${meta.join(' · ')}</span>${status}</div>
+            </div>
           </a>
         </li>`;
       }).join('');
       return `<section class="curr-level" id="lv-${lv.id}" aria-labelledby="cl-${lv.id}" data-reveal>
-        <div class="curr-level-intro">
-          <p class="cl-top"><span class="lv-num">Level ${lv.num}</span><span class="cl-count">${p.total} pelajaran</span></p>
-          <h2 id="cl-${lv.id}">${esc(lv.name)}</h2>
-          <p class="cl-desc">${esc(lv.desc)}</p>
+        <div class="cl-head">
+          <div class="cl-intro">
+            <p class="cl-top"><span class="lv-num">Level ${lv.num}</span><span class="cl-count">${p.total} pelajaran</span></p>
+            <h2 id="cl-${lv.id}">${esc(lv.name)}</h2>
+            <p class="cl-desc">${esc(lv.desc)}</p>
+          </div>
           <div class="cl-progress">
+            <p class="progress-text"><span><strong>${p.done}</strong> dari ${p.total} selesai</span><span>${p.pct}%</span></p>
             <div class="meter" role="progressbar" aria-label="Progres level ${esc(lv.name)}" aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><span style="width:${p.pct}%"></span></div>
-            <p class="progress-text"><strong>${p.done}</strong> dari ${p.total} selesai</p>
           </div>
           ${open ? '' : `<p class="lv-lock-note">${LOCK}<span>Terbuka dengan paket 30 Hari atau Akses Penuh. <a href="#/harga">Lihat harga</a></span></p>`}
         </div>
-        <ol class="path">${items}</ol>
+        <ol class="lc-grid">${items}</ol>
       </section>`;
     }).join('');
 
@@ -844,7 +927,7 @@
         <div class="container">
           <p class="eyebrow">Kurikulum</p>
           <h1 class="display" tabindex="-1">${lessons.length} pelajaran, dari sel pertama <em>sampai dashboard.</em></h1>
-          <p class="lede">Tiap pelajaran punya empat langkah berurutan: <strong>Modul</strong>, <strong>Materi</strong>, <strong>Latihan</strong>, lalu <strong>Kuis</strong>. Kotak kecil di kanan setiap pelajaran menandai langkah yang sudah kamu selesaikan.</p>
+          <p class="lede">Tiap pelajaran punya empat langkah berurutan: <strong>Modul</strong>, <strong>Materi</strong>, <strong>Latihan</strong>, lalu <strong>Kuis</strong>. Kotak kecil di tiap kartu menandai langkah yang sudah kamu selesaikan.</p>
           <div class="curr-actions">
             ${resume}
             <a class="btn btn-ghost" href="#/latihan-harian">Latihan harian</a>
@@ -868,7 +951,7 @@
     const q = main.querySelector('#curr-q');
     const count = main.querySelector('.curr-tools .ref-count');
     const empty = main.querySelector('.curr-empty');
-    const items = [...main.querySelectorAll('.path-item')];
+    const items = [...main.querySelectorAll('.lc-item')];
     const sections = [...main.querySelectorAll('.curr-level')];
     q.value = currState.q;
     function applyFilter() {
@@ -881,7 +964,7 @@
         li.hidden = !ok;
         if (ok) shown++;
       }
-      for (const sec of sections) sec.hidden = !sec.querySelector('.path-item:not([hidden])');
+      for (const sec of sections) sec.hidden = !sec.querySelector('.lc-item:not([hidden])');
       empty.hidden = shown > 0;
       const filtered = currState.filter !== 'all' || words.length;
       count.textContent = filtered ? `${shown} dari ${items.length} pelajaran` : `${items.length} pelajaran`;
@@ -2640,7 +2723,7 @@
   }
 
   /** Blok-blok umum di semua halaman ikut muncul halus saat digulir masuk layar. */
-  const AUTO_REVEAL = '.path-item, .ref-group, .plan, .quiz-q, .lb-card, .lb-side > *, .acct-card, .compare, .faq, .lab-help > *, .lesson-hero, .reader-main > section, .lv-card, .curr-level, .tool, .auth-card, .co-step';
+  const AUTO_REVEAL = '.ref-group, .plan, .quiz-q, .lb-card, .lb-side > *, .acct-card, .compare, .faq, .lab-help > *, .lesson-hero, .reader-main > section, .lv-card, .curr-level, .tool, .auth-card, .co-step';
   function autoReveal(root) {
     if (reduceMotion()) return;
     root.querySelectorAll(AUTO_REVEAL).forEach((el) => {
