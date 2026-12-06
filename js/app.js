@@ -805,41 +805,64 @@
           </a>
         </li>`;
       }).join('');
-      return `<section class="curr-level" aria-labelledby="cl-${lv.id}" data-reveal>
+      return `<section class="curr-level" id="lv-${lv.id}" aria-labelledby="cl-${lv.id}" data-reveal>
         <div class="curr-level-intro">
-          <span class="lv-num">Level ${lv.num}</span>
+          <p class="cl-top"><span class="lv-num">Level ${lv.num}</span><span class="cl-count">${p.total} pelajaran</span></p>
           <h2 id="cl-${lv.id}">${esc(lv.name)}</h2>
-          <p>${esc(lv.desc)}</p>
-          <div class="meter" role="progressbar" aria-label="Progres level ${esc(lv.name)}" aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><span style="width:${p.pct}%"></span></div>
-          <p class="progress-text">${p.done} dari ${p.total} selesai</p>
+          <p class="cl-desc">${esc(lv.desc)}</p>
+          <div class="cl-progress">
+            <div class="meter" role="progressbar" aria-label="Progres level ${esc(lv.name)}" aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><span style="width:${p.pct}%"></span></div>
+            <p class="progress-text"><strong>${p.done}</strong> dari ${p.total} selesai</p>
+          </div>
           ${open ? '' : `<p class="lv-lock-note">${LOCK}<span>Terbuka dengan paket 30 Hari atau Akses Penuh. <a href="#/harga">Lihat harga</a></span></p>`}
         </div>
         <ol class="path">${items}</ol>
       </section>`;
     }).join('');
 
+    // Peta level: ringkasan progres tiap level sekaligus pintasan ke bagiannya.
+    const map = levels.map((lv) => {
+      const p = levelProgress(lv.id);
+      const open = !Auth || Auth.canAccessLevel(lv.id);
+      return `<li><button type="button" class="cm-item" data-jump="${lv.id}">
+        <span class="cm-head"><span class="cm-lv">Level ${lv.num}</span>${open ? '' : `<span class="cm-lock" title="Butuh paket berbayar">${LOCK}<span class="visually-hidden">terkunci</span></span>`}</span>
+        <span class="cm-name">${esc(lv.name)}</span>
+        <span class="cm-meter" aria-hidden="true"><span style="width:${p.pct}%"></span></span>
+        <span class="cm-stat">${p.done}/${p.total} selesai</span>
+      </button></li>`;
+    }).join('');
+
+    // Ajakan utama: lanjutkan pelajaran terakhir, atau mulai pelajaran pertama yang belum selesai.
+    const nx = nextLesson();
+    const nxOpen = nx && (!Auth || Auth.canAccessLevel(nx.lesson.level));
+    const resume = nx && nxOpen
+      ? `<a class="btn btn-primary" href="#/pelajaran/${nx.lesson.id}">${nx.resume ? 'Lanjutkan' : 'Mulai'}: ${pad(nx.lesson.no)} ${esc(nx.lesson.title)} ${ARROW}</a>`
+      : '';
+
     main.innerHTML = `
-      <header class="page-hero">
+      <header class="page-hero curr-hero">
         <div class="container">
           <p class="eyebrow">Kurikulum</p>
           <h1 class="display" tabindex="-1">${lessons.length} pelajaran, dari sel pertama <em>sampai dashboard.</em></h1>
-          <p class="lede">Setiap pelajaran berjalan dalam urutan yang sama: <strong>Modul</strong>, <strong>Materi</strong>, <strong>Latihan</strong>, lalu <strong>Kuis</strong>. Titik di kanan setiap pelajaran menunjukkan langkah yang sudah kamu selesaikan.</p>
-          <p class="curr-daily"><a class="btn btn-ghost btn-sm" href="#/latihan-harian">Coba latihan harian ${ARROW}</a><span>Satu soal acak dari pelajaran yang terbuka untukmu, ganti setiap hari.</span></p>
+          <p class="lede">Tiap pelajaran punya empat langkah berurutan: <strong>Modul</strong>, <strong>Materi</strong>, <strong>Latihan</strong>, lalu <strong>Kuis</strong>. Kotak kecil di kanan setiap pelajaran menandai langkah yang sudah kamu selesaikan.</p>
+          <div class="curr-actions">
+            ${resume}
+            <a class="btn btn-ghost" href="#/latihan-harian">Latihan harian</a>
+          </div>
+          <nav class="curr-map" aria-label="Lompat ke level"><ol>${map}</ol></nav>
         </div>
       </header>
-      <div class="container">
-        <div class="ref-tools curr-tools">
-          <div class="ref-bar">
-            <label class="visually-hidden" for="curr-q">Cari pelajaran</label>
-            <input class="search" id="curr-q" type="search" autocomplete="off" spellcheck="false" placeholder="Cari topik atau fungsi, mis. VLOOKUP">
-            <span class="ref-count" aria-live="polite"></span>
-          </div>
+      <div class="container curr">
+        <div class="curr-tools">
+          <label class="visually-hidden" for="curr-q">Cari pelajaran</label>
+          <input class="search" id="curr-q" type="search" autocomplete="off" spellcheck="false" placeholder="Cari topik atau fungsi, mis. VLOOKUP">
           <div class="ref-cats" role="group" aria-label="Tampilkan">
             ${[['all', 'Semua'], ['todo', 'Belum selesai'], ['done', 'Selesai'], ['note', 'Ada catatan']].map(([k, n]) => `<button type="button" class="ref-cat" data-filter="${k}" aria-pressed="${currState.filter === k}">${n}</button>`).join('')}
           </div>
+          <span class="ref-count" aria-live="polite"></span>
         </div>
-      </div>
-      <div class="container curr">${body}<p class="curr-empty" hidden>Tidak ada pelajaran yang cocok. Coba kata lain, misalnya nama fungsi seperti <code>SUMIF</code>.</p></div>`;
+        ${body}<p class="curr-empty" hidden>Tidak ada pelajaran yang cocok. Coba kata lain, misalnya nama fungsi seperti <code>SUMIF</code>.</p>
+      </div>`;
     observeReveal(main);
 
     const q = main.querySelector('#curr-q');
@@ -870,6 +893,17 @@
       if (!b) return;
       currState.filter = b.dataset.filter;
       applyFilter();
+    });
+    main.querySelector('.curr-map').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-jump]');
+      if (!b) return;
+      // Kalau filter sedang menyembunyikan level itu, kembalikan ke "Semua" dulu.
+      const sec = main.querySelector(`#lv-${b.dataset.jump}`);
+      if (sec.hidden) { currState.q = ''; q.value = ''; currState.filter = 'all'; applyFilter(); }
+      sec.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+      const h = sec.querySelector('h2');
+      h.setAttribute('tabindex', '-1');
+      h.focus({ preventScroll: true });
     });
     applyFilter();
     return 'Kurikulum';
@@ -971,13 +1005,18 @@
         ${panelHead('materi', `${subs.length} sub-materi. Baca berurutan; contoh interaktif di dalamnya bisa langsung dicoba.`)}
         <div class="reader">
           <nav class="reader-toc" aria-label="Sub-materi">
-            <p class="reader-toc-title">Sub-materi</p>
-            <ol>${subs.map((s, i) => `<li><button type="button" data-sub="${i}"><span class="toc-n">${pad(i + 1)}</span><span class="toc-t">${esc(s.title)}</span><span class="toc-check">${CHECK}</span></button></li>`).join('')}</ol>
+            <div class="toc-head"><p class="reader-toc-title">Sub-materi</p><span class="toc-progress" data-toc-progress></span></div>
+            <div class="toc-bar" aria-hidden="true">${subs.map(() => '<i></i>').join('')}</div>
+            <button type="button" class="toc-toggle" aria-expanded="false" aria-controls="toc-list">
+              <span class="toc-toggle-n"></span><span class="toc-toggle-t"></span>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+            </button>
+            <ol id="toc-list">${subs.map((s, i) => `<li><button type="button" data-sub="${i}"><span class="toc-n">${pad(i + 1)}</span><span class="toc-t">${esc(s.title)}</span><span class="toc-check">${CHECK}</span></button></li>`).join('')}</ol>
           </nav>
           <div class="reader-main">
             <div class="reader-subs"></div>
             <div class="reader-nav">
-              <button class="btn btn-ghost" type="button" data-sub-prev>${ARROW_L} Sebelumnya</button>
+              <button class="btn btn-ghost" type="button" data-sub-prev aria-label="Sub-materi sebelumnya">${ARROW_L}<span class="rn-label">Sebelumnya</span></button>
               <span class="reader-count" aria-live="polite"></span>
               <button class="btn btn-primary" type="button" data-sub-next>Berikutnya ${ARROW}</button>
               <a class="btn btn-primary" data-sub-done href="${nextStepOf('materi') ? `${base}/${nextStepOf('materi')}` : base}" hidden>${nextStepOf('materi') ? `Lanjut ke ${STEP_INFO[nextStepOf('materi')].name}` : 'Selesai'} ${ARROW}</a>
@@ -1205,9 +1244,14 @@
       });
       XL.mountWidgets(host);
       XL.mountFigures(host);
+      const toc = panels.materi.querySelector('.reader-toc');
+      const tocToggle = toc.querySelector('.toc-toggle');
+      const setTocOpen = (open) => { toc.classList.toggle('is-open', open); tocToggle.setAttribute('aria-expanded', String(open)); };
+      tocToggle.addEventListener('click', () => setTocOpen(!toc.classList.contains('is-open')));
+      toc.addEventListener('keydown', (e) => { if (e.key === 'Escape' && toc.classList.contains('is-open')) { setTocOpen(false); tocToggle.focus(); } });
       panels.materi.addEventListener('click', (e) => {
         const b = e.target.closest('[data-sub]');
-        if (b) { showSub(Number(b.dataset.sub), true); return; }
+        if (b) { setTocOpen(false); showSub(Number(b.dataset.sub), true); return; }
         if (e.target.closest('[data-sub-prev]')) showSub(subIndex - 1, true);
         if (e.target.closest('[data-sub-next]')) showSub(subIndex + 1, true);
       });
@@ -1229,13 +1273,18 @@
       panels.materi.querySelector('[data-sub-next]').hidden = last;
       panels.materi.querySelector('[data-sub-done]').hidden = !last;
       panels.materi.querySelector('.reader-count').textContent = `${i + 1} / ${subs.length}`;
+      const allSeen = store.stepFlag(lesson.id, 'materi');
+      const read = allSeen ? subs.length : seen.size;
+      panels.materi.querySelectorAll('.toc-bar i').forEach((seg, k) => {
+        seg.classList.toggle('is-seen', allSeen || seen.has(k));
+        seg.classList.toggle('is-current', k === i);
+      });
+      panels.materi.querySelector('[data-toc-progress]').textContent = `${read} dari ${subs.length} dibaca`;
+      panels.materi.querySelector('.toc-toggle-n').textContent = `${pad(i + 1)} / ${pad(subs.length)}`;
+      panels.materi.querySelector('.toc-toggle-t').textContent = subs[i].title;
       const active = panels.materi.querySelector(`[data-sub-panel="${i}"]`);
       if (!reduceMotion()) { active.classList.remove('is-entering'); void active.offsetWidth; active.classList.add('is-entering'); }
       if (last && store.setStepFlag(lesson.id, 'materi')) refresh();
-      const tocBtn = panels.materi.querySelector(`[data-sub="${i}"]`);
-      if (tocBtn && tocBtn.scrollIntoView && global.matchMedia('(max-width: 900px)').matches) {
-        tocBtn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
-      }
       if (focus) {
         scrollToSteps();
         active.querySelector('.sub-title').focus({ preventScroll: true });
