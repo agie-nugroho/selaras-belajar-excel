@@ -54,12 +54,14 @@ npm run preview   # mencoba hasil build di http://localhost:4173
 ## Deploy
 
 - **GitHub Pages**: otomatis lewat `.github/workflows/deploy.yml` setiap push ke `main` (tes, audit dependensi, build, terbit). Pages tidak bisa mengirim header HTTP, jadi perlindungannya hanya CSP lewat meta tag.
+- **Vercel** (aktif): https://selaras-pied.vercel.app, proyek `selaras` di team `agie-nug`. Deploy manual: `npm run build`, lalu jalankan `vercel deploy --prod` dari folder berisi `dist` + `vercel.json` + `.vercel/project.json` (tanpa riwayat git, karena team Hobby memblokir deploy dari commit yang penulisnya tidak dikenali).
 - **Vercel / Netlify / Cloudflare Pages** (disarankan untuk keamanan penuh): impor repo ini, perintah build `npm run build`, folder keluaran `dist`. Header keamanan (CSP, HSTS, X-Frame-Options, dll.) dibaca dari `vercel.json` atau `public/_headers`.
 
 ## Menyiapkan Supabase
 
 1. Buat proyek Supabase.
 2. Jalankan seluruh isi `supabase/schema.sql` di SQL Editor.
+   Untuk mengosongkan semua akun dan mulai dari nol, pakai `supabase/reset.sql` (permanen), lalu jalankan ulang `schema.sql`.
 3. Isi `supabaseUrl` dan `supabaseAnonKey` di `js/config.js` (Project Settings → API).
 4. Di Authentication → URL Configuration, isi **Site URL** dengan alamat situs (mis. `https://agie-nugroho.github.io/selaras-belajar-excel/`) dan tambahkan alamat yang sama ke **Redirect URLs**. Samakan dengan `siteUrl` di `js/config.js`. Tanpa ini, tautan konfirmasi email dan reset kata sandi mengarah ke Site URL bawaan (localhost).
 5. Pasang SMTP sendiri di Authentication → Emails → SMTP Settings (mis. Resend atau Brevo). Layanan email bawaan Supabase hanya mengirim ke anggota tim proyek dan dibatasi sekitar 2 email per jam, jadi email konfirmasi dan reset kata sandi tidak sampai ke pengguna lain.

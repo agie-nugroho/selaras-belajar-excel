@@ -757,3 +757,35 @@ end;
 $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- Akun "yatim": baris auth.users masih ada, tapi profilnya sudah dihapus
+-- (mis. dihapus lewat Table Editor sebelum trigger on_profile_deleted dipasang).
+-- Akun seperti ini tidak bisa masuk (dianggap sudah dihapus) dan emailnya juga
+-- tidak bisa dipakai daftar lagi. Saat pemiliknya mencoba masuk, aplikasi
+-- memanggil fungsi ini untuk membersihkan sisa akunnya.
+-- Aman: hanya menghapus akun si pemanggil, dan HANYA bila profilnya memang
+-- tidak ada di server (bukan sekadar gagal terbaca di peramban).
+create or replace function public.delete_orphan_self()
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'not authenticated'; end if;
+  if exists (select 1 from public.profiles where id = v_uid) then return false; end if;
+  delete from auth.users where id = v_uid;
+  return true;
+end;
+$$;
+revoke all on function public.delete_orphan_self() from public, anon;
+grant execute on function public.delete_orphan_self() to authenticated;
+
+-- Bersihkan akun yatim yang sudah ada (sekali jalan, aman diulang).
+-- Untuk melihat dulu siapa saja yang terhapus:
+--   select u.id, u.email, u.created_at from auth.users u
+--   where not exists (select 1 from public.profiles p where p.id = u.id);
+delete from auth.users u
+where not exists (select 1 from public.profiles p where p.id = u.id);

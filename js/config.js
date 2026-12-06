@@ -21,7 +21,7 @@
     // Harus juga terdaftar di Supabase: Authentication → URL Configuration
     // (Site URL dan Redirect URLs). Kosongkan untuk memakai alamat yang sedang dibuka,
     // mis. saat menguji alur email di localhost.
-    siteUrl: 'https://agie-nugroho.github.io/selaras-belajar-excel/',
+    siteUrl: 'https://selaras-pied.vercel.app/',
     supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd2dm90ZHVkb3ZmZ2N1eGtxdXNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNjM2NjgsImV4cCI6MjExMTkzOTY2OH0.oPWxFVcW-Y3agVMfuPjmlucQEnNQOaDHHqDAoUwfDSM',
 
     // Pembayaran lewat QRIS statis, dikonfirmasi manual oleh admin

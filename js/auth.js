@@ -433,13 +433,27 @@
         // Baris profil tidak ada: akun sudah dihapus admin. Sesi lama di peramban
         // ini masih berlaku sampai token kedaluwarsa, jadi akhiri di sini.
         this.prefetch = null;
+        // Bersihkan sisa akunnya di server supaya email ini bisa dipakai daftar
+        // lagi. Server sendiri yang memastikan profilnya memang tidak ada.
+        const purged = await this.purgeOrphan();
         await this.client.auth.signOut({ scope: 'local' }).catch(() => {});
-        throw new AuthError(GONE_MSG, 'gone');
+        throw new AuthError(purged ? GONE_PURGED_MSG : GONE_MSG, 'gone');
       }
       if (profile.full_name) user.name = profile.full_name;
       const plan = { plan: profile.plan || 'free', plan_until: profile.plan_until || null };
       rememberProfile(u.id, { full_name: profile.full_name || '', plan: plan.plan, plan_until: plan.plan_until });
       return { user, profile: plan };
+    },
+
+    /**
+     * Menghapus sisa akun (auth.users) milik pengguna yang profilnya sudah tidak
+     * ada, supaya emailnya bisa dipakai daftar lagi. true bila berhasil dihapus.
+     */
+    async purgeOrphan() {
+      try {
+        const { data, error } = await this.client.rpc('delete_orphan_self');
+        return !error && data === true;
+      } catch (e) { return false; /* fungsi belum dipasang atau jaringan putus */ }
     },
 
     /** Baris profil, atau null bila sudah dihapus. */
@@ -630,6 +644,7 @@
   const listeners = new Set();
 
   const GONE_MSG = 'Akun ini sudah dihapus atau dinonaktifkan. Silakan daftar lagi, atau hubungi kami bila ini keliru.';
+  const GONE_PURGED_MSG = 'Akun ini sudah dihapus. Email ini sekarang bisa dipakai untuk daftar lagi.';
   const FLASH_KEY = 'selaras:kabar';
   /** Pesan singkat untuk ditampilkan aplikasi sebagai notifikasi setelah halaman dirender. */
   function flash(msg) {
@@ -665,9 +680,15 @@
   async function endDeletedSession() {
     pending = null;
     clearTimeout(saveTimer);
-    if (adapter.client) await adapter.client.auth.signOut({ scope: 'local' }).catch(() => {});
-    flash(GONE_MSG);
+    let purged = false;
+    if (adapter.client) {
+      purged = await adapter.purgeOrphan();
+      await adapter.client.auth.signOut({ scope: 'local' }).catch(() => {});
+    }
+    const msg = purged ? GONE_PURGED_MSG : GONE_MSG;
+    flash(msg);
     applySession(null, null);
+    return msg;
   }
 
   // Saat tab kembali dibuka, pastikan akunnya masih ada (paling sering 5 menit sekali).
@@ -864,7 +885,7 @@
       const user = requireUser();
       if (adapter.name !== 'supabase') return state.profile;
       const p = await adapter.fetchProfile(user.id);
-      if (!p) { await endDeletedSession(); throw new AuthError(GONE_MSG, 'gone'); }
+      if (!p) throw new AuthError(await endDeletedSession(), 'gone');
       applySession(state.user, { plan: p.plan || 'free', plan_until: p.plan_until || null });
       return state.profile;
     },
