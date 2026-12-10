@@ -1,6 +1,6 @@
 # Selaras — Belajar Excel, sel demi sel
 
-Platform belajar Microsoft Excel berbahasa Indonesia: 39 pelajaran dari Pemula sampai Mahir. Setiap pelajaran punya empat langkah: modul animasi, materi, latihan rumus yang diperiksa langsung, dan kuis.
+Platform belajar Microsoft Excel berbahasa Indonesia: 34 pelajaran dari Pemula sampai Mahir. Setiap pelajaran punya empat langkah: modul animasi, materi, latihan rumus yang diperiksa langsung, dan kuis.
 
 ## Fitur
 
@@ -9,8 +9,9 @@ Platform belajar Microsoft Excel berbahasa Indonesia: 39 pelajaran dari Pemula s
 - **Latihan harian**: satu soal acak per hari dari level yang sudah terbuka, dengan tombol untuk meminta soal lain.
 - **Catatan pribadi** di setiap pelajaran, tersimpan otomatis di peramban.
 - **Referensi fungsi**: 116 fungsi dengan sintaks dan contoh, termasuk statistik (STDEV, QUARTILE, CORREL), keuangan (PMT, FV, NPV, IRR), dan array dinamis (TAKE, VSTACK, CHOOSECOLS).
-- **Lab**: lembar bebas untuk mencoba rumus, dengan impor dan ekspor CSV.
-- **Dataset latihan**: 10 dataset fiktif seukuran data kerja (180–782 baris, 12–16 kolom) dari berbagai bidang, lengkap dengan kamus data, kegunaan, dan 10–13 soal berjenjang. Bisa dibuka langsung di Lab atau diunduh sebagai CSV.
+- **Latihan**: 41 fungsi dengan 91 soal pendek berlatar pekerjaan kantor. Soal pertama tiap fungsi gratis.
+- **Tantangan**: 100 kasus kerja (penjualan, admin & HR, keuangan, gudang, analisis data) bertingkat Mudah, Sedang, dan Sulit, yang menggabungkan beberapa fungsi. XP-nya +20, +30, atau +50 sesuai tingkat.
+- **Dataset latihan**: 10 dataset fiktif seukuran data kerja (180–782 baris, 12–16 kolom) dari berbagai bidang, lengkap dengan kamus data, kegunaan, dan 10–13 soal berjenjang. Bisa diunduh sebagai CSV.
 - **Gamifikasi**: XP, 10 level, 15 pencapaian, check-in harian dengan kalender, dan papan peringkat.
 - **Akun** (Supabase): progres dan XP tersinkron, unduh data (JSON), hapus akun.
 - **Pembayaran QRIS statis**: satu gambar QR untuk semua tagihan, nominal dibuat unik (harga + kode 1–999) supaya mudah dicocokkan; paket aktif setelah admin mengonfirmasi.
@@ -89,6 +90,13 @@ Harga dan kode unik ditentukan di server (fungsi `create_order`), bukan di peram
 1. Simpan gambar QRIS toko sebagai `public/qris.png` (PNG, sebaiknya persegi). Sebelum file ini ada, halaman bayar menampilkan "Kode QR belum dipasang".
 2. Di `js/config.js`, isi `qris.merchant` (nama yang tampil saat QR dipindai) dan `qris.contact` (link `https://wa.me/...` atau `mailto:...`).
 3. Jalankan ulang `supabase/schema.sql` di SQL Editor (tabel `orders` dan fungsi pembayaran).
+4. Opsional, supaya nominal terisi otomatis: jalankan `node scripts/qris-read.cjs public/qris.png --write`. Skrip membaca teks QRIS statis dari gambar dan menyimpannya ke `qris.payload`. Halaman bayar lalu membuat QR baru per tagihan dengan nominal (harga + kode unik) sudah terisi, jadi pembayar tinggal konfirmasi.
+
+### QR bernominal: yang perlu diketahui
+
+- QR dibuat di peramban dari QRIS statis toko: merchant, NMID, dan rekening tujuan sama persis, hanya tag nominal (54) yang ditambahkan dan CRC dihitung ulang (`js/qris.js`, diuji di `tests/qris.test.js`). Ini bukan QRIS dinamis resmi dari penyedia pembayaran.
+- **Uji dulu sebelum dipakai**: buat satu tagihan, lalu scan dari GoPay, satu e-wallet lain, dan satu m-banking. Pastikan nominal muncul dan tidak bisa diubah, nama merchant benar, dan dana masuk ke GoPay Merchant. Bila ada aplikasi yang menolak, kosongkan lagi `qris.payload`: halaman bayar kembali ke gambar statis dan pembayar mengetik nominal.
+- Bila teks QRIS rusak, halaman bayar otomatis memakai `qris.png` dan meminta pembayar mengetik nominal.
 
 Alur pesanan: `pending` (tagihan dibuat) → `awaiting` (pengguna menekan "Saya sudah bayar") → `paid`. Tagihan yang tidak dibayar menjadi `expired` setelah 24 jam.
 

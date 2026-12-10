@@ -232,5 +232,27 @@ for (const [src, dr, dc, want] of shiftCases) {
 const norm = XL.normalizeFormula('=sum(a1:b2)&"sum(x)"');
 if (norm === '=SUM(A1:B2)&"sum(x)"') pass++; else { fail++; console.log('GAGAL normalize', norm); }
 
+// F4: [rumus, awal blok, akhir blok, hasil, posisi kursor sesudahnya]
+const f4Cases = [
+  ['=A1', 3, 3, '=$A$1', 5],
+  ['=$A$1', 5, 5, '=A$1', 4],
+  ['=A$1', 4, 4, '=$A1', 4],
+  ['=$A1', 4, 4, '=A1', 3],
+  ['=SUM(A1:B5)', 10, 10, '=SUM($A$1:$B$5)', 14],
+  ['=SUM(A1:B5)', 6, 6, '=SUM($A$1:$B$5)', 14],
+  ['=a1*B2', 3, 3, '=$A$1*B2', 5],
+  ['=A1*B2', 6, 6, '=A1*$B$2', 8],
+  ['=A1*B2', 0, 6, '=$A$1*$B$2', 10],
+  ['=LOG10(5)', 6, 6, null],
+  ['="A1"&B1', 3, 3, null],
+  ['=SUM(', 5, 5, null],
+];
+for (const [src, s0, s1, want, caret] of f4Cases) {
+  const got = XL.toggleAbsolute(src, s0, s1);
+  const ok = want === null ? got === null : got && got.value === want && (caret === undefined || got.end === caret);
+  if (ok) pass++;
+  else { fail++; console.log('GAGAL F4', src, s0, s1, '=>', got, 'diharapkan', want, caret); }
+}
+
 console.log(`\n${pass} lulus, ${fail} gagal`);
 process.exit(fail ? 1 : 0);

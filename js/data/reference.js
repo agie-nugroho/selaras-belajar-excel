@@ -177,5 +177,75 @@
     ] },
   ];
 
-  global.REFERENCE = { functions, shortcuts, categories: ['Matematika', 'Statistik', 'Logika', 'Teks', 'Tanggal', 'Pencarian', 'Array Dinamis', 'Keuangan', 'Informasi'] };
+  /** Istilah yang sering muncul di materi dan dunia kerja, dijelaskan dengan bahasa sehari-hari. */
+  const T = (term, desc, ex, alias) => ({ term, desc, ex, alias });
+  const glossary = [
+    { group: 'Lembar kerja', items: [
+      T('Workbook', 'Satu file Excel (.xlsx). Di dalamnya bisa ada banyak worksheet.', 'Laporan_Penjualan_2025.xlsx'),
+      T('Worksheet (sheet)', 'Satu lembar di dalam workbook, ditandai tab di bagian bawah layar.', 'Sheet "Januari", "Februari"', 'lembar kerja'),
+      T('Sel', 'Kotak pertemuan satu kolom dan satu baris. Tempat mengisi angka, teks, atau rumus.', 'Sel C5 = kolom C, baris 5', 'cell'),
+      T('Range', 'Kumpulan sel yang berdampingan, ditulis sel awal:sel akhir.', 'A2:A11 = sepuluh sel di kolom A', 'rentang'),
+      T('Kolom dan baris', 'Kolom berjalan ke bawah dan diberi huruf (A, B, C). Baris berjalan ke samping dan diberi angka (1, 2, 3).', 'Kolom D, baris 7'),
+      T('Name Box', 'Kotak di kiri atas yang menunjukkan alamat sel aktif. Bisa diketik untuk lompat ke sel tertentu.', 'Ketik H200, tekan Enter'),
+      T('Formula Bar (fx)', 'Bilah di atas lembar yang menampilkan isi asli sel aktif, termasuk rumusnya.', '=SUM(B2:B10)', 'bilah rumus'),
+      T('Header', 'Baris judul kolom di atas data, misalnya Tanggal, Nama, Nilai. Wajib ada agar filter, Table, dan PivotTable bekerja rapi.', 'Baris 1: Tanggal | Sales | Nilai', 'judul kolom'),
+      T('Fill handle', 'Kotak kecil di pojok kanan bawah sel aktif. Diseret untuk menyalin rumus atau melanjutkan deret.', 'Seret dari C2 sampai C20', 'isi ke bawah'),
+      T('Freeze Panes', 'Mengunci baris atau kolom agar tetap terlihat saat lembar digulir.', 'Judul kolom tetap tampil di baris 1'),
+    ] },
+    { group: 'Rumus dan referensi', items: [
+      T('Rumus', 'Perhitungan yang diawali tanda sama dengan (=). Hasilnya ikut berubah saat datanya berubah.', '=B2*C2', 'formula'),
+      T('Fungsi', 'Rumus siap pakai yang punya nama, seperti SUM atau IF. Ditulis nama fungsi lalu argumen dalam kurung.', '=SUM(B2:B10)', 'function'),
+      T('Argumen', 'Isian di dalam kurung sebuah fungsi, dipisah koma. Di Excel dengan pengaturan wilayah Indonesia, pemisahnya titik koma.', 'IF(tes, jika_benar, jika_salah)'),
+      T('Sintaks', 'Aturan penulisan fungsi: urutan dan jenis argumennya. Argumen dalam [kurung siku] boleh dilewati.', 'VLOOKUP(nilai, tabel, kolom, [cocok])'),
+      T('Referensi relatif', 'Alamat sel yang ikut bergeser saat rumus disalin. Ini perilaku bawaan.', 'B2 menjadi B3 di baris bawahnya'),
+      T('Referensi absolut', 'Alamat sel yang dikunci dengan tanda $ sehingga tidak bergeser saat disalin. Tekan F4 untuk memasangnya.', '$F$1 untuk sel tarif pajak', 'tanda $'),
+      T('Referensi campuran', 'Hanya kolom atau hanya baris yang dikunci.', '$B2 atau B$2'),
+      T('Operator', 'Simbol hitung dan pembanding: + - * / ^ untuk hitungan, = <> > < >= <= untuk perbandingan, & untuk menggabung teks.', '=A2&" "&B2'),
+      T('Urutan operasi', 'Excel menghitung pangkat dulu, lalu kali dan bagi, baru tambah dan kurang. Pakai kurung untuk mengubah urutannya.', '=(B2+C2)*10%'),
+      T('Kriteria', 'Syarat yang dipakai fungsi seperti SUMIF dan COUNTIF untuk memilih baris yang dihitung.', '">=1000000" atau "Jakarta"'),
+      T('Nested (bertingkat)', 'Fungsi di dalam fungsi lain. Umumnya IF di dalam IF untuk lebih dari dua kemungkinan.', '=IF(B2>=80, "A", IF(B2>=70, "B", "C"))'),
+      T('Spill', 'Hasil rumus array dinamis yang otomatis tumpah ke beberapa sel sekaligus.', '=SORT(A2:C20) mengisi satu blok'),
+      T('Named range', 'Nama yang diberikan ke sel atau range agar rumus lebih mudah dibaca.', '=Harga*Jumlah alih-alih =F2*G2', 'nama range'),
+    ] },
+    { group: 'Data dan tabel', items: [
+      T('Dataset', 'Sekumpulan data yang tersusun rapi: satu baris satu catatan, satu kolom satu jenis informasi.', 'Daftar transaksi Maret'),
+      T('Record', 'Satu baris data yang mewakili satu kejadian atau satu objek.', 'Satu transaksi, satu karyawan', 'baris data'),
+      T('Tipe data', 'Jenis isi sel: angka, teks, tanggal, atau logika (TRUE/FALSE). Angka yang tersimpan sebagai teks tidak bisa dijumlah.', '1.500 (angka) vs "1.500" (teks)'),
+      T('Excel Table', 'Range yang diubah menjadi tabel resmi (Ctrl+T). Otomatis melebar saat data ditambah dan punya filter bawaan.', 'Tabel bernama tblPenjualan', 'tabel'),
+      T('Filter', 'Menyembunyikan baris yang tidak sesuai syarat tanpa menghapusnya.', 'Tampilkan hanya kota Bandung'),
+      T('Sort', 'Mengurutkan baris berdasarkan satu atau beberapa kolom.', 'Nilai dari terbesar ke terkecil', 'urutkan'),
+      T('Duplikat', 'Baris atau nilai yang muncul lebih dari sekali. Perlu dicek sebelum data dihitung.', 'Nomor faktur yang tercatat dua kali'),
+      T('Data validation', 'Aturan isian sel, misalnya hanya boleh pilih dari daftar, agar data yang masuk konsisten.', 'Dropdown Status: Lunas / Belum', 'validasi data'),
+      T('Conditional formatting', 'Format otomatis yang muncul bila syarat terpenuhi, misalnya sel merah bila stok di bawah minimum.', 'Stok < Min diberi warna merah', 'format bersyarat'),
+      T('Lookup', 'Mencari sebuah nilai di tabel lain lalu mengambil data di baris yang sama.', 'Ambil harga dari kode barang', 'pencarian'),
+      T('Kunci (key)', 'Kolom yang isinya unik dan dipakai untuk mencocokkan dua tabel, seperti kode barang atau NIK.', 'Kode BRG-01'),
+      T('Power Query', 'Alat Excel untuk mengambil, membersihkan, dan menggabung data secara berulang tanpa mengulang langkah manual.', 'Gabung 12 file bulanan sekaligus'),
+    ] },
+    { group: 'Analisis dan laporan', items: [
+      T('PivotTable', 'Ringkasan data yang dibuat dengan menyeret kolom, tanpa menulis rumus. Cocok untuk rekap per kategori atau per bulan.', 'Total penjualan per kota per bulan'),
+      T('Rekap', 'Ringkasan angka dari data rinci, misalnya total, rata-rata, atau jumlah per kelompok.', 'Total per sales'),
+      T('Agregasi', 'Menggabungkan banyak nilai menjadi satu angka: jumlah, rata-rata, minimum, maksimum, atau hitungan.', 'SUM, AVERAGE, COUNT'),
+      T('Rata-rata dan median', 'Rata-rata = total dibagi banyak data. Median = nilai tengah setelah data diurutkan, lebih tahan terhadap nilai ekstrem.', 'Gaji: median lebih mewakili'),
+      T('Persentase', 'Bagian dari keseluruhan dikali 100. Di Excel cukup bagi lalu beri format persen.', '=B2/B10 diformat 0%'),
+      T('Growth', 'Perubahan dibanding periode sebelumnya: (baru − lama) / lama.', '=(C2-B2)/B2', 'pertumbuhan'),
+      T('KPI', 'Key Performance Indicator: angka utama yang dipantau untuk menilai kinerja.', 'Target penjualan bulanan'),
+      T('Achievement', 'Realisasi dibagi target, menunjukkan seberapa jauh target tercapai.', '=Realisasi/Target', 'pencapaian'),
+      T('Dashboard', 'Satu halaman yang merangkum KPI, tabel, dan grafik penting agar keputusan bisa diambil cepat.', 'Ringkasan penjualan mingguan'),
+      T('Outlier', 'Nilai yang jauh berbeda dari kebanyakan data. Bisa salah input, bisa juga kejadian nyata, jadi harus dicek dulu.', 'Transaksi 1 miliar di antara jutaan', 'pencilan'),
+      T('Pareto (80/20)', 'Pola di mana sebagian kecil item menyumbang sebagian besar hasil.', '20% produk = 80% omzet'),
+      T('Aging', 'Pengelompokan piutang atau stok berdasarkan umurnya.', '0–30 hari, 31–60 hari, >60 hari', 'umur piutang'),
+    ] },
+    { group: 'Pesan error', items: [
+      T('#DIV/0!', 'Pembagian dengan nol atau dengan sel kosong.', '=B2/C2 saat C2 kosong'),
+      T('#N/A', 'Nilai yang dicari tidak ditemukan, sering muncul di VLOOKUP atau XLOOKUP.', 'Kode barang salah ketik'),
+      T('#VALUE!', 'Jenis data tidak cocok, misalnya teks ikut dijumlah dengan operator +.', '="abc"+1'),
+      T('#REF!', 'Rumus menunjuk sel yang sudah tidak ada, biasanya karena baris atau kolomnya dihapus.', 'Kolom C dihapus'),
+      T('#NAME?', 'Excel tidak mengenali nama di rumus: salah ketik nama fungsi atau teks tanpa tanda kutip.', '=SUMM(A1:A5)'),
+      T('#SPILL!', 'Hasil array dinamis tidak bisa tumpah karena sel tujuannya sudah berisi sesuatu.', 'Ada isian di bawah sel =FILTER(...)'),
+      T('#####', 'Bukan error rumus: kolom terlalu sempit untuk menampilkan angka atau tanggal.', 'Lebarkan kolomnya'),
+      T('Referensi melingkar', 'Rumus yang memakai hasilnya sendiri, langsung atau tidak langsung.', '=SUM(A1:A10) ditulis di A10', 'circular reference'),
+    ] },
+  ];
+
+  global.REFERENCE = { functions, shortcuts, glossary, categories: ['Matematika', 'Statistik', 'Logika', 'Teks', 'Tanggal', 'Pencarian', 'Array Dinamis', 'Keuangan', 'Informasi'] };
 })(window);

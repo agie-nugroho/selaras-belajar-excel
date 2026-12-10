@@ -1,0 +1,287 @@
+/*
+ * "Sela", maskot Selaras: sebuah sel lembar kerja yang hidup. Bingkai lime di
+ * sekelilingnya adalah kursor seleksi, dan kotak kecil di sudut kanan bawah
+ * adalah fill handle. Semua digambar sebagai SVG supaya tajam di ukuran apa pun.
+ *
+ * Mascot.svg(pose, opts)  -> SVG karakter (pose: wave, point, think, cheer)
+ * Mascot.levelArt(id)     -> ilustrasi kartu level (pemula, menengah, mahir)
+ * Mascot.scene(kind)      -> maskot + properti untuk kepala halaman
+ * Mascot.badge(icon)      -> medali pencapaian bergambar Sela
+ */
+(function (global) {
+  'use strict';
+
+  const C = {
+    body: '#1E7A52', bodyDark: '#14573A', face: '#F4FBF0', ink: '#10261B',
+    lime: '#C8F169', cheek: '#F6B9A6', paper: '#FFFDF7', line: '#D9E4DA',
+  };
+
+  const ARMS = {
+    wave: `<path d="M24 64 Q12 62 10 74" stroke="${C.bodyDark}" stroke-width="7" stroke-linecap="round" fill="none"/>
+           <path d="M96 58 Q110 48 108 30" stroke="${C.bodyDark}" stroke-width="7" stroke-linecap="round" fill="none"/>
+           <circle cx="108" cy="28" r="6" fill="${C.body}"/>`,
+    point: `<path d="M24 64 Q12 62 10 74" stroke="${C.bodyDark}" stroke-width="7" stroke-linecap="round" fill="none"/>
+            <path d="M96 62 Q108 62 116 56" stroke="${C.bodyDark}" stroke-width="7" stroke-linecap="round" fill="none"/>
+            <circle cx="117" cy="55" r="6" fill="${C.body}"/>`,
+    think: `<path d="M24 64 Q12 62 10 74" stroke="${C.bodyDark}" stroke-width="7" stroke-linecap="round" fill="none"/>
+            <path d="M96 66 Q104 80 86 80" stroke="${C.bodyDark}" stroke-width="7" stroke-linecap="round" fill="none"/>
+            <circle cx="84" cy="80" r="6" fill="${C.body}"/>`,
+    cheer: `<path d="M24 58 Q10 48 12 30" stroke="${C.bodyDark}" stroke-width="7" stroke-linecap="round" fill="none"/>
+            <circle cx="12" cy="28" r="6" fill="${C.body}"/>
+            <path d="M96 58 Q110 48 108 30" stroke="${C.bodyDark}" stroke-width="7" stroke-linecap="round" fill="none"/>
+            <circle cx="108" cy="28" r="6" fill="${C.body}"/>`,
+  };
+
+  const FACES = {
+    wave: `<path d="M53 63 Q60 70 67 63" stroke="${C.ink}" stroke-width="3" stroke-linecap="round" fill="none"/>`,
+    point: `<path d="M53 63 Q60 70 67 63" stroke="${C.ink}" stroke-width="3" stroke-linecap="round" fill="none"/>`,
+    think: `<path d="M54 65 H66" stroke="${C.ink}" stroke-width="3" stroke-linecap="round"/>`,
+    cheer: `<path d="M52 61 Q60 72 68 61 Z" fill="${C.ink}"/>`,
+  };
+
+  /** Karakter dalam koordinat 0..128 (tanpa elemen <svg> pembungkus). */
+  function figure(pose) {
+    const p = ARMS[pose] ? pose : 'wave';
+    return `
+      <ellipse cx="60" cy="122" rx="30" ry="4" fill="${C.ink}" opacity="0.12"/>
+      <rect x="40" y="100" width="12" height="18" rx="6" fill="${C.bodyDark}"/>
+      <rect x="68" y="100" width="12" height="18" rx="6" fill="${C.bodyDark}"/>
+      ${ARMS[p]}
+      <rect x="16" y="12" width="88" height="92" rx="24" fill="none" stroke="${C.lime}" stroke-width="4"/>
+      <rect x="22" y="18" width="76" height="80" rx="19" fill="${C.body}"/>
+      <rect x="22" y="18" width="76" height="14" rx="7" fill="${C.bodyDark}" opacity="0.55"/>
+      <text x="60" y="29" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="500" fill="${C.lime}">fx</text>
+      <rect x="30" y="36" width="60" height="44" rx="13" fill="${C.face}"/>
+      <circle cx="48" cy="54" r="5.5" fill="${C.ink}"/><circle cx="72" cy="54" r="5.5" fill="${C.ink}"/>
+      <circle cx="50" cy="52" r="1.8" fill="#fff"/><circle cx="74" cy="52" r="1.8" fill="#fff"/>
+      <circle cx="39" cy="64" r="4" fill="${C.cheek}" opacity="0.7"/><circle cx="81" cy="64" r="4" fill="${C.cheek}" opacity="0.7"/>
+      ${FACES[p]}
+      <rect x="97" y="97" width="12" height="12" rx="2" fill="${C.lime}" stroke="${C.ink}" stroke-width="2"/>`;
+  }
+
+  function svg(pose = 'wave', opts = {}) {
+    const cls = opts.className ? ` class="${opts.className}"` : '';
+    const label = opts.label ? `role="img" aria-label="${opts.label}"` : 'aria-hidden="true"';
+    return `<svg${cls} viewBox="0 0 128 128" ${label} focusable="false">${figure(pose)}</svg>`;
+  }
+
+  /* ---------- Ilustrasi kartu level (320 x 180) ---------- */
+  const bg = (tint) => `
+    <rect width="320" height="180" fill="${tint}"/>
+    <g stroke="${C.ink}" stroke-opacity="0.06" stroke-width="1">
+      ${Array.from({ length: 11 }, (_, i) => `<path d="M${i * 32} 0V180"/>`).join('')}
+      ${Array.from({ length: 7 }, (_, i) => `<path d="M0 ${i * 30}H320"/>`).join('')}
+    </g>`;
+
+  const cell = (x, y, w, h, fill, text, o = {}) => `
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${C.line}"/>
+    ${text ? `<text x="${o.right ? x + w - 6 : x + 6}" y="${y + h / 2 + 4}" text-anchor="${o.right ? 'end' : 'start'}" font-family="${o.mono ? 'JetBrains Mono, monospace' : 'Plus Jakarta Sans, sans-serif'}" font-size="${o.size || 10}" font-weight="${o.bold ? 700 : 500}" fill="${o.color || C.ink}">${text}</text>` : ''}`;
+
+  const ART = {
+    pemula: () => `${bg('#EEF7E6')}
+      <g transform="translate(26 30)">
+        <rect x="-6" y="-6" width="160" height="128" rx="10" fill="${C.paper}" stroke="${C.line}"/>
+        ${cell(0, 0, 148, 20, '#fff', '=SUM(B1:B3)', { mono: true, size: 10, color: C.body, bold: true })}
+        ${[['Kopi', '12'], ['Teh', '20'], ['Susu', '9']].map(([a, b], i) => cell(0, 26 + i * 20, 74, 20, '#fff', a) + cell(74, 26 + i * 20, 74, 20, '#fff', b, { right: true })).join('')}
+        ${cell(0, 92, 74, 20, '#fff', 'Total', { bold: true })}
+        ${cell(74, 92, 74, 20, '#FFF6C8', '41', { right: true, bold: true })}
+        <rect x="73" y="91" width="76" height="22" fill="none" stroke="${C.body}" stroke-width="2.5"/>
+      </g>
+      <g transform="translate(192 40) scale(0.98)">${figure('point')}</g>`,
+    menengah: () => `${bg('#FDF3DF')}
+      <g transform="translate(30 26)">
+        <rect x="58" y="34" width="8" height="100" rx="3" fill="#8A6A3A"/>
+        <path d="M18 40 H96 L110 52 L96 64 H18 Z" fill="${C.body}"/>
+        <text x="58" y="56" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="${C.lime}">=IF(…)</text>
+        <path d="M110 76 H30 L16 88 L30 100 H110 Z" fill="#fff" stroke="${C.line}"/>
+        <text x="66" y="92" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" fill="${C.ink}">"Lulus" / "Ulang"</text>
+        <rect x="40" y="0" width="44" height="22" rx="11" fill="${C.lime}"/>
+        <text x="62" y="15" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10" font-weight="800" fill="${C.ink}">LOGIKA</text>
+      </g>
+      <g transform="translate(192 40) scale(0.98)">${figure('think')}</g>`,
+    mahir: () => `${bg('#E4F1EC')}
+      <g transform="translate(26 26)">
+        <rect x="-4" y="-4" width="160" height="132" rx="10" fill="${C.paper}" stroke="${C.line}"/>
+        <path d="M14 112 H146" stroke="${C.ink}" stroke-opacity="0.3"/>
+        ${[34, 52, 46, 70, 88].map((h, i) => `<rect x="${20 + i * 26}" y="${112 - h}" width="16" height="${h}" rx="3" fill="${i === 4 ? C.body : '#9CCFB2'}"/>`).join('')}
+        <path d="M28 70 L54 54 L80 60 L106 38 L132 20" fill="none" stroke="#E0A43A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="132" cy="20" r="5" fill="#E0A43A"/>
+        <text x="14" y="14" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="${C.body}">FILTER · SORT</text>
+      </g>
+      <g transform="translate(192 40) scale(0.98)">${figure('cheer')}</g>`,
+  };
+
+  function levelArt(id) {
+    const draw = ART[id] || ART.pemula;
+    return `<svg class="lv-art" viewBox="0 0 320 180" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid slice">${draw()}</svg>`;
+  }
+
+  /* ---------- Adegan kecil untuk kepala halaman (220 x 150) ---------- */
+  const PROPS = {
+    latihan: `<g transform="translate(8 36)">
+        <rect width="92" height="74" rx="10" fill="${C.paper}" stroke="${C.line}"/>
+        <rect x="10" y="10" width="72" height="14" rx="4" fill="#fff" stroke="${C.line}"/>
+        <text x="16" y="21" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="${C.body}">=COUNTIF(</text>
+        <rect x="10" y="32" width="34" height="12" rx="3" fill="#EEF7E6"/><rect x="48" y="32" width="34" height="12" rx="3" fill="#EEF7E6"/>
+        <rect x="10" y="48" width="34" height="12" rx="3" fill="#EEF7E6"/><rect x="48" y="48" width="34" height="12" rx="3" fill="${C.lime}"/>
+        <path d="M55 54 l4 4 l8 -8" stroke="${C.ink}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>`,
+    tantangan: `<g transform="translate(18 34)">
+        <path d="M18 8 H62 V30 A22 22 0 0 1 18 30 Z" fill="#F2C14E" stroke="#B8862A" stroke-width="2"/>
+        <path d="M18 14 H8 A10 10 0 0 0 20 34 M62 14 H72 A10 10 0 0 1 60 34" stroke="#B8862A" stroke-width="3" fill="none"/>
+        <rect x="34" y="52" width="12" height="14" fill="#B8862A"/>
+        <rect x="22" y="66" width="36" height="10" rx="3" fill="${C.bodyDark}"/>
+        <text x="40" y="34" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="15" font-weight="800" fill="#7A5514">XP</text>
+        <path d="M78 6 l3 6 6 1 -4.5 4 1 6 -5.5 -3 -5.5 3 1 -6 -4.5 -4 6 -1 z" fill="${C.lime}" stroke="${C.ink}" stroke-width="1.2"/>
+      </g>`,
+    referensi: `<g transform="translate(6 40)">
+        <path d="M4 10 Q26 2 50 10 V74 Q26 66 4 74 Z" fill="#fff" stroke="${C.line}" stroke-width="1.5"/>
+        <path d="M50 10 Q74 2 96 10 V74 Q74 66 50 74 Z" fill="#fff" stroke="${C.line}" stroke-width="1.5"/>
+        <path d="M50 10 V74" stroke="${C.body}" stroke-width="2"/>
+        <text x="12" y="30" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="${C.body}">SUM</text>
+        <path d="M12 38 H42 M12 46 H36 M12 54 H40" stroke="${C.line}" stroke-width="3" stroke-linecap="round"/>
+        <text x="58" y="30" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#2F6F9A">Ctrl+T</text>
+        <path d="M58 38 H88 M58 46 H80 M58 54 H86" stroke="${C.line}" stroke-width="3" stroke-linecap="round"/>
+      </g>`,
+    dataset: `<g transform="translate(16 30)">
+        <ellipse cx="40" cy="12" rx="36" ry="10" fill="#D9ECF7" stroke="#2F6F9A" stroke-width="2"/>
+        <path d="M4 12 V68 A36 10 0 0 0 76 68 V12" fill="#EAF4FA" stroke="#2F6F9A" stroke-width="2"/>
+        <path d="M4 31 A36 10 0 0 0 76 31 M4 50 A36 10 0 0 0 76 50" fill="none" stroke="#2F6F9A" stroke-width="2"/>
+        <text x="40" y="44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#2F6F9A">.csv</text>
+      </g>`,
+  };
+  const SCENE_POSE = { latihan: 'point', tantangan: 'cheer', referensi: 'think', dataset: 'wave' };
+
+  /** Maskot kecil + properti halaman, untuk sisi kanan kepala halaman. */
+  function scene(kind) {
+    const prop = PROPS[kind] || '';
+    return `<svg class="ph-scene" viewBox="0 0 220 150" aria-hidden="true" focusable="false">${prop}<g transform="translate(108 14) scale(0.95)">${figure(SCENE_POSE[kind] || 'wave')}</g></svg>`;
+  }
+
+  /* ---------- Badge pencapaian: medali dengan Sela (120 x 120) ---------- */
+
+  // Simbol kecil (koordinat 28 x 28, putih) untuk lencana sudut.
+  const GLYPH = {
+    spark: '<path d="M15 3 L7 16 H13 L11 25 L21 11 H15 Z" fill="#fff"/>',
+    check: '<path d="M14 3 L23 7 V13 C23 19 19 23 14 25 C9 23 5 19 5 13 V7 Z" fill="#fff"/><path d="M10 14 l3 3 l6 -6" stroke="CLR" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    trophy: '<path d="M8 4 H20 V11 A6 6 0 0 1 8 11 Z" fill="#fff"/><path d="M8 6 H4 A4 4 0 0 0 9 13 M20 6 H24 A4 4 0 0 1 19 13" stroke="#fff" stroke-width="2" fill="none"/><rect x="12" y="16" width="4" height="5" fill="#fff"/><rect x="8" y="21" width="12" height="3" rx="1" fill="#fff"/>',
+    star: '<path d="M14 3 l3.3 6.8 7.4 1 -5.4 5.2 1.3 7.4 -6.6 -3.5 -6.6 3.5 1.3 -7.4 -5.4 -5.2 7.4 -1 z" fill="#fff"/>',
+    flame: '<path d="M14 3 C16 8 22 10 21 17 A7 7 0 0 1 7 17 C7 13 10 11 10 7 C12 9 13 11 13 13 C15 11 15 7 14 3 Z" fill="#fff"/>',
+    book: '<path d="M4 6 Q9 4 14 7 V24 Q9 21 4 23 Z M24 6 Q19 4 14 7 V24 Q19 21 24 23 Z" fill="#fff"/>',
+    fx: '<text x="14" y="19" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="#fff">fx</text>',
+    grid: '<rect x="5" y="5" width="18" height="18" rx="3" fill="#fff"/><path d="M5 11 H23 M5 17 H23 M11 5 V23 M17 5 V23" stroke="CLR" stroke-width="1.6"/><path d="M13 14 l2 2 l4 -4" stroke="CLR" stroke-width="2" fill="none" stroke-linecap="round"/>',
+    key: '<circle cx="10" cy="11" r="5.5" fill="none" stroke="#fff" stroke-width="3"/><path d="M14 15 L22 23 M18 19 L20.5 16.5 M20 21 L22.5 18.5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+    hundred: '<text x="14" y="18.5" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#fff">100</text>',
+    calendar: '<rect x="4" y="6" width="20" height="18" rx="3" fill="#fff"/><rect x="4" y="6" width="20" height="5" rx="2" fill="#fff"/><path d="M9 3 V8 M19 3 V8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M8 15 H11 M13 15 H16 M18 15 H20 M8 19 H11 M13 19 H16" stroke="CLR" stroke-width="2"/>',
+    cap: '<path d="M14 5 L26 11 L14 17 L2 11 Z" fill="#fff"/><path d="M7 14 V19 C10 22 18 22 21 19 V14 L14 18 Z" fill="#fff"/><path d="M24 12 V19" stroke="#fff" stroke-width="1.8"/>',
+  };
+
+  // Desain tiap badge: bentuk, warna, pose Sela, simbol, pita, dan hiasan.
+  // shape: circle | hex | shield | burst | octa | diamond | squircle | star | flames
+  const DESIGN = {
+    'first-lesson': { shape: 'circle', ring: ['#5BC08A', '#1E7A52'], fill: '#E3F4DA', pose: 'wave', glyph: 'spark', ribbon: 'Mulai', rib: '#14573A' },
+    'lulus-pemula': { shape: 'shield', ring: ['#4FB57E', '#1E7A52'], fill: '#E6F5DC', pose: 'cheer', glyph: 'cap', ribbon: 'Pemula', rib: '#14573A', stars: 1 },
+    'lulus-menengah': { shape: 'shield', ring: ['#5A9DCB', '#245C84'], fill: '#DDEEF8', pose: 'cheer', glyph: 'cap', ribbon: 'Menengah', rib: '#1B4767', stars: 2 },
+    'lulus-mahir': { shape: 'shield', ring: ['#2C5A44', '#0B3D2A'], fill: '#E9F7D2', pose: 'cheer', glyph: 'cap', ribbon: 'Mahir', rib: '#0B3D2A', stars: 3, starFill: '#C8F169' },
+    tamat: { shape: 'burst', ring: ['#F2CD5C', '#B8862A'], fill: '#FBEFC9', pose: 'cheer', glyph: 'trophy', ribbon: 'Tamat', rib: '#8A5F12', laurel: true },
+    'rumus-10': { shape: 'hex', ring: ['#3FB6A8', '#16786E'], fill: '#DDF4F0', pose: 'point', glyph: 'fx', ribbon: '10 rumus', rib: '#0F5A52' },
+    'rumus-all': { shape: 'hex', ring: ['#7C6FD6', '#4B3FA0'], fill: '#E8E5FA', pose: 'cheer', glyph: 'grid', ribbon: 'Semua', rib: '#362C7C' },
+    'mandiri-10': { shape: 'diamond', ring: ['#E07A8E', '#A8384F'], fill: '#FBE3E8', pose: 'think', glyph: 'key', ribbon: 'Mandiri', rib: '#7E2639' },
+    'kuis-5': { shape: 'octa', ring: ['#E58A3A', '#B0561A'], fill: '#FDE9D6', pose: 'point', glyph: 'hundred', ribbon: '5 kuis', rib: '#853F10' },
+    'streak-3': { shape: 'flames', ring: ['#D79A6A', '#9A5A2E'], fill: '#FBE5D6', pose: 'wave', glyph: 'flame', ribbon: '3 hari', rib: '#6E3D1C', flame: '#E8673C' },
+    'streak-7': { shape: 'flames', ring: ['#C9D2DA', '#7D8A96'], fill: '#EEF2F5', pose: 'point', glyph: 'flame', ribbon: '7 hari', rib: '#56626D', flame: '#F0873A' },
+    'streak-30': { shape: 'flames', ring: ['#F5CF4E', '#C08A12'], fill: '#FFF2C8', pose: 'cheer', glyph: 'flame', ribbon: '30 hari', rib: '#8A600A', flame: '#F2542D' },
+    'hari-20': { shape: 'squircle', ring: ['#5DB4E8', '#2A7FB8'], fill: '#E0F1FB', pose: 'wave', glyph: 'calendar', ribbon: '20 hari', rib: '#1D5E8A' },
+    'level-5': { shape: 'star', ring: ['#F3A64A', '#C96F12'], fill: '#FFEBD1', pose: 'cheer', glyph: 'star', ribbon: 'Level 5', rib: '#8F4D0A' },
+    'level-max': { shape: 'burst', ring: ['#2E6B4E', '#0B3D2A'], fill: '#EEF9D9', pose: 'cheer', glyph: 'star', ribbon: 'Level max', rib: '#0B3D2A', crown: true, accent: '#C8F169' },
+  };
+
+  // Desain lama per ikon, tetap dipakai untuk medali sertifikat.
+  const BADGE = {
+    spark: { shape: 'circle', ring: ['#3E9C6C', '#1E7A52'], fill: '#E3F4DA', pose: 'point', glyph: 'spark' },
+    shield: { shape: 'circle', ring: ['#4F8DBA', '#2F6F9A'], fill: '#DDEEF8', pose: 'think', glyph: 'check' },
+    trophy: { shape: 'circle', ring: ['#D7A443', '#B8862A'], fill: '#FBEFC9', pose: 'cheer', glyph: 'trophy' },
+    star: { shape: 'circle', ring: ['#E0953A', '#C77A1E'], fill: '#FCE8CF', pose: 'cheer', glyph: 'star' },
+    flame: { shape: 'circle', ring: ['#D9705A', '#C4553A'], fill: '#FBE1D8', pose: 'wave', glyph: 'flame' },
+    book: { shape: 'circle', ring: ['#8670C2', '#6B54A8'], fill: '#E9E2F6', pose: 'think', glyph: 'book' },
+  };
+
+  const f1 = (n) => n.toFixed(1);
+  const poly = (pts) => `M${pts.map(([x, y]) => `${f1(x)} ${f1(y)}`).join(' L')} Z`;
+  const ring = (n, r, rot = -Math.PI / 2) => Array.from({ length: n }, (_, i) => {
+    const a = rot + (i / n) * Math.PI * 2;
+    return [60 + Math.cos(a) * r, 60 + Math.sin(a) * r];
+  });
+
+  /** Garis bentuk medali dengan "jari-jari" r di sekitar titik (60, 60). */
+  function outline(shape, r) {
+    const k = r / 56;
+    switch (shape) {
+      case 'hex': return poly(ring(6, r * 1.04, -Math.PI / 2));
+      case 'octa': return poly(ring(8, r * 1.03, -Math.PI / 2 + Math.PI / 8));
+      case 'diamond': return poly(ring(4, r * 1.12, -Math.PI / 2));
+      case 'burst': return poly(Array.from({ length: 32 }, (_, i) => ring(32, i % 2 ? r * 0.9 : r * 1.02)[i]));
+      case 'squircle': { const s = r * 0.9; return `M${f1(60 - s)} ${f1(60 - s + 22 * k)} Q${f1(60 - s)} ${f1(60 - s)} ${f1(60 - s + 22 * k)} ${f1(60 - s)} H${f1(60 + s - 22 * k)} Q${f1(60 + s)} ${f1(60 - s)} ${f1(60 + s)} ${f1(60 - s + 22 * k)} V${f1(60 + s - 22 * k)} Q${f1(60 + s)} ${f1(60 + s)} ${f1(60 + s - 22 * k)} ${f1(60 + s)} H${f1(60 - s + 22 * k)} Q${f1(60 - s)} ${f1(60 + s)} ${f1(60 - s)} ${f1(60 + s - 22 * k)} Z`; }
+      case 'shield': {
+        const t = 60 - r; const w = r * 0.88;
+        return `M60 ${f1(t)} L${f1(60 + w)} ${f1(t + 13 * k)} V${f1(60 + 2 * k)} C${f1(60 + w)} ${f1(60 + 32 * k)} ${f1(60 + 26 * k)} ${f1(60 + 50 * k)} 60 ${f1(60 + r + 2 * k)} C${f1(60 - 26 * k)} ${f1(60 + 50 * k)} ${f1(60 - w)} ${f1(60 + 32 * k)} ${f1(60 - w)} ${f1(60 + 2 * k)} V${f1(t + 13 * k)} Z`;
+      }
+      default: return `M${60 - r} 60 A${r} ${r} 0 1 0 ${60 + r} 60 A${r} ${r} 0 1 0 ${60 - r} 60 Z`;
+    }
+  }
+
+  const starPath = (cx, cy, R) => poly(Array.from({ length: 10 }, (_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5; const rr = i % 2 ? R * 0.45 : R;
+    return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr];
+  }));
+
+  /** Pita nama di bawah medali; lebarnya mengikuti panjang teks. */
+  function ribbonSVG(text, color) {
+    const w = Math.min(108, 22 + text.length * 6.6); const x = 60 - w / 2;
+    return `<g class="sb-ribbon">
+      <path d="M${f1(x - 7)} 95 L${f1(x + 4)} 95 L${f1(x + 4)} 111 L${f1(x - 7)} 111 L${f1(x - 2)} 103 Z" fill="${color}" opacity="0.75"/>
+      <path d="M${f1(x + w + 7)} 95 L${f1(x + w - 4)} 95 L${f1(x + w - 4)} 111 L${f1(x + w + 7)} 111 L${f1(x + w + 2)} 103 Z" fill="${color}" opacity="0.75"/>
+      <rect x="${f1(x)}" y="91" width="${f1(w)}" height="17" rx="3" fill="${color}"/>
+      <text x="60" y="103.2" text-anchor="middle" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="9.5" font-weight="800" letter-spacing="0.6" fill="#fff">${text.toUpperCase()}</text>
+    </g>`;
+  }
+
+  let gradSeq = 0;
+
+  /** Medali pencapaian. `key` = id pencapaian (desain khusus) atau nama ikon. */
+  function badge(key, opts = {}) {
+    const d = DESIGN[key] || BADGE[key] || BADGE[opts.fallback] || BADGE.star;
+    const cls = `sela-badge${opts.className ? ' ' + opts.className : ''}`;
+    const label = opts.label ? `role="img" aria-label="${opts.label}"` : 'aria-hidden="true"';
+    const gid = `sbg${++gradSeq}`;
+    const [c1, c2] = d.ring;
+    const out = d.shape === 'star' || d.shape === 'flames' ? 'circle' : d.shape;
+    let back = '';
+    if (d.shape === 'star') {
+      back = `<path d="${starPath(60, 62, 62)}" fill="url(#${gid})" stroke="${c2}" stroke-width="2" stroke-linejoin="round"/>`;
+    } else if (d.shape === 'flames') {
+      back = Array.from({ length: 10 }, (_, i) => `<path d="M60 -2 C67 8 70 14 60 22 C50 14 53 8 60 -2 Z" fill="${d.flame}" transform="rotate(${i * 36} 60 60)"/>`).join('');
+    }
+    const ticks = out === 'circle' ? `<g stroke="#fff" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round">${ring(24, 50).map(([x1, y1], i) => { const [x2, y2] = ring(24, 54)[i]; return `<path d="M${f1(x1)} ${f1(y1)} L${f1(x2)} ${f1(y2)}"/>`; }).join('')}</g>` : '';
+    const laurel = d.laurel ? `<g fill="${c2}" opacity="0.9">${[0, 1, 2, 3, 4].map((i) => `<ellipse cx="${18 + i * 2}" cy="${74 - i * 11}" rx="3.2" ry="6.5" transform="rotate(${-30 + i * 14} ${18 + i * 2} ${74 - i * 11})"/><ellipse cx="${102 - i * 2}" cy="${74 - i * 11}" rx="3.2" ry="6.5" transform="rotate(${30 - i * 14} ${102 - i * 2} ${74 - i * 11})"/>`).join('')}</g>` : '';
+    const stars = d.stars ? Array.from({ length: d.stars }, (_, i) => `<path d="${starPath(60 + (i - (d.stars - 1) / 2) * 15, 15, 7.2)}" fill="${d.starFill || '#F6C945'}" stroke="#10261B" stroke-width="1.4" stroke-linejoin="round"/>`).join('') : '';
+    const crown = d.crown ? `<path d="M44 26 L46 12 L53 19 L60 8 L67 19 L74 12 L76 26 Z" fill="${d.accent}" stroke="#10261B" stroke-width="2" stroke-linejoin="round"/><circle cx="60" cy="8" r="2.6" fill="${d.accent}" stroke="#10261B" stroke-width="1.5"/>` : '';
+    const glyph = (GLYPH[d.glyph] || GLYPH.star).replace(/CLR/g, c2);
+    const corner = d.stars ? '' : `<g transform="translate(80 4)"><circle cx="14" cy="14" r="15" fill="${c2}" stroke="#fff" stroke-width="3"/>${glyph}</g>`;
+    const shine = `<path d="${outline(out, 46)}" fill="none" stroke="#fff" stroke-opacity="0.6" stroke-width="1.5"/>`;
+    return `<svg class="${cls}" viewBox="0 0 120 120" ${label} focusable="false">
+      <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
+      ${d.ribbon ? '' : `<path d="M38 96 L30 118 L42 112 L48 120 L54 100 Z" fill="${c2}" opacity="0.85"/><path d="M82 96 L90 118 L78 112 L72 120 L66 100 Z" fill="${c2}" opacity="0.85"/>`}
+      ${back}${laurel}
+      <path d="${outline(out, d.shape === 'flames' ? 48 : 56)}" fill="url(#${gid})" stroke-linejoin="round"/>
+      ${ticks}
+      <path d="${outline(out, d.shape === 'flames' ? 40 : 46)}" fill="${d.fill}"/>
+      ${shine}
+      <g transform="translate(29 ${d.ribbon ? 22 : 25}) scale(0.5)">${figure(d.pose)}</g>
+      ${crown}${stars}${corner}
+      ${d.ribbon ? ribbonSVG(d.ribbon, d.rib) : ''}
+    </svg>`;
+  }
+
+  global.Mascot = { svg, levelArt, scene, badge };
+})(window);

@@ -31,6 +31,7 @@ import './data/slide-index.js';
 import './widgets.js';
 import './figures.js';
 import './slides.js';
+import './mascot.js';
 import './dialog.js';
 import './account.js';
 import './app.js';

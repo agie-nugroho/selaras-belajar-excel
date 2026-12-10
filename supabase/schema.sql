@@ -276,12 +276,17 @@ begin
     raise exception 'already lifetime';
   end if;
 
-  -- Tagihan yang tidak dibayar dalam 24 jam kedaluwarsa (kode uniknya bebas lagi).
+  -- Tagihan yang tidak dibayar dalam 60 menit kedaluwarsa (kode uniknya bebas lagi).
+  -- Batas ini harus sama dengan PAY_WINDOW_MS di js/account.js.
   update public.orders set status = 'expired', updated_at = now()
-   where status = 'pending' and created_at < now() - interval '24 hours';
+   where status = 'pending' and created_at < now() - interval '60 minutes';
 
+  -- Kembalikan tagihan yang masih berjalan. Tagihan 'awaiting' (sudah klik
+  -- "Saya sudah bayar") hanya ditahan 24 jam; lewat itu pengguna boleh membuat
+  -- tagihan baru, sementara admin tetap bisa mengonfirmasi yang lama.
   select * into o from public.orders
-   where user_id = v_uid and plan = p_plan and status in ('pending', 'awaiting')
+   where user_id = v_uid and plan = p_plan
+     and (status = 'pending' or (status = 'awaiting' and claimed_at > now() - interval '24 hours'))
    order by created_at desc limit 1;
   if found then return o; end if;
 
@@ -323,7 +328,7 @@ begin
   select * into o from public.orders where id = p_order_id and user_id = auth.uid() for update;
   if not found then raise exception 'unknown order'; end if;
   if o.status <> 'pending' then return o.status; end if;
-  if o.created_at < now() - interval '24 hours' then
+  if o.created_at < now() - interval '60 minutes' then
     update public.orders set status = 'expired', updated_at = now() where id = o.id;
     return 'expired';
   end if;
@@ -334,6 +339,30 @@ $$;
 
 revoke all on function public.claim_order(text) from public, anon;
 grant execute on function public.claim_order(text) to authenticated;
+
+-- Pengguna membatalkan "Saya sudah bayar" yang terlanjur ditekan, supaya
+-- kode QR tampil lagi. Hanya selama batas bayar 60 menit belum lewat.
+create or replace function public.unclaim_order(p_order_id text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  o public.orders;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  select * into o from public.orders where id = p_order_id and user_id = auth.uid() for update;
+  if not found then raise exception 'unknown order'; end if;
+  if o.status <> 'awaiting' then return o.status; end if;
+  if o.created_at < now() - interval '60 minutes' then return o.status; end if;
+  update public.orders set status = 'pending', claimed_at = null, updated_at = now() where id = o.id;
+  return 'pending';
+end;
+$$;
+
+revoke all on function public.unclaim_order(text) from public, anon;
+grant execute on function public.unclaim_order(text) to authenticated;
 
 -- ADMIN: konfirmasi pembayaran dan aktifkan paket.
 create or replace function public.confirm_order(p_order_id text)
@@ -525,7 +554,7 @@ begin
   insert into public.xp_events (user_id, key, amount)
   select v_uid, pi.key,
          case when exists (select 1 from public.unlocks u
-                            where u.user_id = v_uid and u.key = pi.key and u.kind = 'solution' and u.cost > 0)
+                            where u.user_id = v_uid and u.key = pi.key and u.kind = 'solution')
               then least(pi.amount, 5) else pi.amount end
     from public.point_items pi
    where pi.key = any (p_keys)
@@ -542,28 +571,14 @@ set search_path = ''
 as $$
 declare
   v_uid  uuid := auth.uid();
-  v_cost integer;
 begin
   if v_uid is null then raise exception 'not authenticated'; end if;
-  if p_kind = 'hint' then v_cost := 5;
-  elsif p_kind = 'solution' then v_cost := 15;
-  else raise exception 'unknown kind';
-  end if;
-  if not exists (select 1 from public.point_items where key = p_key and key like 'ex:%') then
-    raise exception 'unknown item';
-  end if;
-  -- Satu transaksi per pengguna pada satu waktu, supaya saldo tidak terpakai dua kali.
-  perform pg_advisory_xact_lock(hashtext(v_uid::text));
-  if exists (select 1 from public.unlocks where user_id = v_uid and key = p_key and kind = p_kind) then
-    return public.points_state(v_uid);
-  end if;
-  -- Latihan yang sudah selesai boleh dilihat kuncinya tanpa biaya.
-  if exists (select 1 from public.xp_events where user_id = v_uid and key = p_key) then
-    v_cost := 0;
-  elsif ((public.points_state(v_uid) ->> 'balance')::integer) < v_cost then
-    raise exception 'insufficient points';
-  end if;
-  insert into public.unlocks (user_id, key, kind, cost) values (v_uid, p_key, p_kind, v_cost);
+  if p_kind not in ('hint', 'solution') then raise exception 'unknown kind'; end if;
+  if p_key !~ '^ex:[a-z0-9:-]+$' then raise exception 'unknown item'; end if;
+  -- Petunjuk dan kunci jawaban gratis. Kunci dicatat supaya soal itu hanya
+  -- memberi XP kecil (lihat award_points) bila diselesaikan sesudahnya.
+  insert into public.unlocks (user_id, key, kind, cost) values (v_uid, p_key, p_kind, 0)
+  on conflict do nothing;
   return public.points_state(v_uid);
 end;
 $$;
@@ -610,60 +625,588 @@ grant execute on function public.award_points(text[]) to authenticated;
 grant execute on function public.spend_points(text, text) to authenticated;
 grant execute on function public.leaderboard(integer) to authenticated;
 
--- Daftar item yang bernilai XP: (pelajaran, jumlah latihan, jumlah soal kuis), dari js/data/lessons.js.
-insert into public.point_items (key, amount)
-select 'ex:' || l.id || ':' || i, 20 from (values
-  ('antarmuka', 1, 3),
-  ('input-data', 1, 3),
-  ('rumus-dasar', 2, 3),
-  ('referensi-sel', 2, 3),
-  ('fungsi-dasar', 4, 3),
-  ('format-sel', 1, 3),
-  ('urut-filter', 0, 3),
-  ('logika-if', 3, 3),
-  ('fungsi-kondisional', 4, 3),
-  ('fungsi-teks', 4, 3),
-  ('tanggal-waktu', 4, 3),
-  ('vlookup', 2, 3),
-  ('excel-table', 0, 3),
-  ('cf-validasi', 1, 3),
-  ('grafik', 0, 3),
-  ('index-match', 2, 3),
-  ('xlookup', 3, 3),
-  ('dynamic-array', 4, 3),
-  ('sumproduct', 3, 3),
-  ('error-handling', 2, 3),
-  ('let-lambda', 1, 3),
-  ('pivottable', 0, 3),
-  ('power-query', 0, 3)
-) as l(id, n_ex, n_q), generate_series(0, l.n_ex - 1) as i
-union all
-select 'q:' || l.id || ':' || i, 10 from (values
-  ('antarmuka', 1, 3),
-  ('input-data', 1, 3),
-  ('rumus-dasar', 2, 3),
-  ('referensi-sel', 2, 3),
-  ('fungsi-dasar', 4, 3),
-  ('format-sel', 1, 3),
-  ('urut-filter', 0, 3),
-  ('logika-if', 3, 3),
-  ('fungsi-kondisional', 4, 3),
-  ('fungsi-teks', 4, 3),
-  ('tanggal-waktu', 4, 3),
-  ('vlookup', 2, 3),
-  ('excel-table', 0, 3),
-  ('cf-validasi', 1, 3),
-  ('grafik', 0, 3),
-  ('index-match', 2, 3),
-  ('xlookup', 3, 3),
-  ('dynamic-array', 4, 3),
-  ('sumproduct', 3, 3),
-  ('error-handling', 2, 3),
-  ('let-lambda', 1, 3),
-  ('pivottable', 0, 3),
-  ('power-query', 0, 3)
-) as l(id, n_ex, n_q), generate_series(0, l.n_q - 1) as i
+-- Daftar item yang bernilai XP, dari js/data/lessons.js.
+-- >>> point_items (dibuat otomatis oleh scripts/gen-point-items.cjs; jangan diubah manual)
+-- 34 pelajaran, 91 soal latihan fungsi, 100 tantangan, 576 item.
+insert into public.point_items (key, amount) values
+  ('ex:antarmuka:0', 20),
+  ('q:antarmuka:0', 10),
+  ('q:antarmuka:1', 10),
+  ('q:antarmuka:2', 10),
+  ('sub:antarmuka:0', 5),
+  ('sub:antarmuka:1', 5),
+  ('sub:antarmuka:2', 5),
+  ('sub:antarmuka:3', 5),
+  ('sub:antarmuka:4', 5),
+  ('done:antarmuka', 25),
+  ('ex:input-data:0', 20),
+  ('q:input-data:0', 10),
+  ('q:input-data:1', 10),
+  ('q:input-data:2', 10),
+  ('sub:input-data:0', 5),
+  ('sub:input-data:1', 5),
+  ('sub:input-data:2', 5),
+  ('sub:input-data:3', 5),
+  ('sub:input-data:4', 5),
+  ('sub:input-data:5', 5),
+  ('done:input-data', 25),
+  ('ex:rumus-dasar:0', 20),
+  ('ex:rumus-dasar:1', 20),
+  ('q:rumus-dasar:0', 10),
+  ('q:rumus-dasar:1', 10),
+  ('q:rumus-dasar:2', 10),
+  ('sub:rumus-dasar:0', 5),
+  ('sub:rumus-dasar:1', 5),
+  ('sub:rumus-dasar:2', 5),
+  ('sub:rumus-dasar:3', 5),
+  ('done:rumus-dasar', 25),
+  ('ex:referensi-sel:0', 20),
+  ('ex:referensi-sel:1', 20),
+  ('q:referensi-sel:0', 10),
+  ('q:referensi-sel:1', 10),
+  ('q:referensi-sel:2', 10),
+  ('sub:referensi-sel:0', 5),
+  ('sub:referensi-sel:1', 5),
+  ('sub:referensi-sel:2', 5),
+  ('sub:referensi-sel:3', 5),
+  ('sub:referensi-sel:4', 5),
+  ('done:referensi-sel', 25),
+  ('ex:fungsi-dasar:0', 20),
+  ('ex:fungsi-dasar:1', 20),
+  ('ex:fungsi-dasar:2', 20),
+  ('ex:fungsi-dasar:3', 20),
+  ('q:fungsi-dasar:0', 10),
+  ('q:fungsi-dasar:1', 10),
+  ('q:fungsi-dasar:2', 10),
+  ('sub:fungsi-dasar:0', 5),
+  ('sub:fungsi-dasar:1', 5),
+  ('sub:fungsi-dasar:2', 5),
+  ('sub:fungsi-dasar:3', 5),
+  ('sub:fungsi-dasar:4', 5),
+  ('done:fungsi-dasar', 25),
+  ('ex:persen-pembulatan:0', 20),
+  ('ex:persen-pembulatan:1', 20),
+  ('ex:persen-pembulatan:2', 20),
+  ('ex:persen-pembulatan:3', 20),
+  ('q:persen-pembulatan:0', 10),
+  ('q:persen-pembulatan:1', 10),
+  ('q:persen-pembulatan:2', 10),
+  ('q:persen-pembulatan:3', 10),
+  ('sub:persen-pembulatan:0', 5),
+  ('sub:persen-pembulatan:1', 5),
+  ('sub:persen-pembulatan:2', 5),
+  ('sub:persen-pembulatan:3', 5),
+  ('sub:persen-pembulatan:4', 5),
+  ('sub:persen-pembulatan:5', 5),
+  ('done:persen-pembulatan', 25),
+  ('ex:format-sel:0', 20),
+  ('q:format-sel:0', 10),
+  ('q:format-sel:1', 10),
+  ('q:format-sel:2', 10),
+  ('sub:format-sel:0', 5),
+  ('sub:format-sel:1', 5),
+  ('sub:format-sel:2', 5),
+  ('sub:format-sel:3', 5),
+  ('done:format-sel', 25),
+  ('q:urut-filter:0', 10),
+  ('q:urut-filter:1', 10),
+  ('q:urut-filter:2', 10),
+  ('sub:urut-filter:0', 5),
+  ('sub:urut-filter:1', 5),
+  ('sub:urut-filter:2', 5),
+  ('sub:urut-filter:3', 5),
+  ('sub:urut-filter:4', 5),
+  ('done:urut-filter', 25),
+  ('q:data-besar:0', 10),
+  ('q:data-besar:1', 10),
+  ('q:data-besar:2', 10),
+  ('sub:data-besar:0', 5),
+  ('sub:data-besar:1', 5),
+  ('sub:data-besar:2', 5),
+  ('sub:data-besar:3', 5),
+  ('sub:data-besar:4', 5),
+  ('sub:data-besar:5', 5),
+  ('done:data-besar', 25),
+  ('q:excel-table:0', 10),
+  ('q:excel-table:1', 10),
+  ('q:excel-table:2', 10),
+  ('sub:excel-table:0', 5),
+  ('sub:excel-table:1', 5),
+  ('sub:excel-table:2', 5),
+  ('sub:excel-table:3', 5),
+  ('done:excel-table', 25),
+  ('ex:cek-hasil:0', 20),
+  ('ex:cek-hasil:1', 20),
+  ('ex:cek-hasil:2', 20),
+  ('q:cek-hasil:0', 10),
+  ('q:cek-hasil:1', 10),
+  ('q:cek-hasil:2', 10),
+  ('sub:cek-hasil:0', 5),
+  ('sub:cek-hasil:1', 5),
+  ('sub:cek-hasil:2', 5),
+  ('sub:cek-hasil:3', 5),
+  ('sub:cek-hasil:4', 5),
+  ('done:cek-hasil', 25),
+  ('ex:logika-if:0', 20),
+  ('ex:logika-if:1', 20),
+  ('ex:logika-if:2', 20),
+  ('q:logika-if:0', 10),
+  ('q:logika-if:1', 10),
+  ('q:logika-if:2', 10),
+  ('sub:logika-if:0', 5),
+  ('sub:logika-if:1', 5),
+  ('sub:logika-if:2', 5),
+  ('sub:logika-if:3', 5),
+  ('done:logika-if', 25),
+  ('ex:fungsi-kondisional:0', 20),
+  ('ex:fungsi-kondisional:1', 20),
+  ('ex:fungsi-kondisional:2', 20),
+  ('ex:fungsi-kondisional:3', 20),
+  ('q:fungsi-kondisional:0', 10),
+  ('q:fungsi-kondisional:1', 10),
+  ('q:fungsi-kondisional:2', 10),
+  ('sub:fungsi-kondisional:0', 5),
+  ('sub:fungsi-kondisional:1', 5),
+  ('sub:fungsi-kondisional:2', 5),
+  ('sub:fungsi-kondisional:3', 5),
+  ('sub:fungsi-kondisional:4', 5),
+  ('done:fungsi-kondisional', 25),
+  ('ex:fungsi-teks:0', 20),
+  ('ex:fungsi-teks:1', 20),
+  ('ex:fungsi-teks:2', 20),
+  ('ex:fungsi-teks:3', 20),
+  ('q:fungsi-teks:0', 10),
+  ('q:fungsi-teks:1', 10),
+  ('q:fungsi-teks:2', 10),
+  ('sub:fungsi-teks:0', 5),
+  ('sub:fungsi-teks:1', 5),
+  ('sub:fungsi-teks:2', 5),
+  ('sub:fungsi-teks:3', 5),
+  ('done:fungsi-teks', 25),
+  ('ex:membersihkan-data:0', 20),
+  ('ex:membersihkan-data:1', 20),
+  ('ex:membersihkan-data:2', 20),
+  ('q:membersihkan-data:0', 10),
+  ('q:membersihkan-data:1', 10),
+  ('q:membersihkan-data:2', 10),
+  ('sub:membersihkan-data:0', 5),
+  ('sub:membersihkan-data:1', 5),
+  ('sub:membersihkan-data:2', 5),
+  ('sub:membersihkan-data:3', 5),
+  ('sub:membersihkan-data:4', 5),
+  ('sub:membersihkan-data:5', 5),
+  ('done:membersihkan-data', 25),
+  ('ex:tanggal-waktu:0', 20),
+  ('ex:tanggal-waktu:1', 20),
+  ('ex:tanggal-waktu:2', 20),
+  ('ex:tanggal-waktu:3', 20),
+  ('q:tanggal-waktu:0', 10),
+  ('q:tanggal-waktu:1', 10),
+  ('q:tanggal-waktu:2', 10),
+  ('sub:tanggal-waktu:0', 5),
+  ('sub:tanggal-waktu:1', 5),
+  ('sub:tanggal-waktu:2', 5),
+  ('sub:tanggal-waktu:3', 5),
+  ('done:tanggal-waktu', 25),
+  ('ex:jadwal-tenggat:0', 20),
+  ('ex:jadwal-tenggat:1', 20),
+  ('ex:jadwal-tenggat:2', 20),
+  ('q:jadwal-tenggat:0', 10),
+  ('q:jadwal-tenggat:1', 10),
+  ('q:jadwal-tenggat:2', 10),
+  ('sub:jadwal-tenggat:0', 5),
+  ('sub:jadwal-tenggat:1', 5),
+  ('sub:jadwal-tenggat:2', 5),
+  ('sub:jadwal-tenggat:3', 5),
+  ('done:jadwal-tenggat', 25),
+  ('ex:vlookup:0', 20),
+  ('ex:vlookup:1', 20),
+  ('q:vlookup:0', 10),
+  ('q:vlookup:1', 10),
+  ('q:vlookup:2', 10),
+  ('sub:vlookup:0', 5),
+  ('sub:vlookup:1', 5),
+  ('sub:vlookup:2', 5),
+  ('sub:vlookup:3', 5),
+  ('sub:vlookup:4', 5),
+  ('done:vlookup', 25),
+  ('ex:xlookup:0', 20),
+  ('ex:xlookup:1', 20),
+  ('ex:xlookup:2', 20),
+  ('q:xlookup:0', 10),
+  ('q:xlookup:1', 10),
+  ('q:xlookup:2', 10),
+  ('sub:xlookup:0', 5),
+  ('sub:xlookup:1', 5),
+  ('sub:xlookup:2', 5),
+  ('sub:xlookup:3', 5),
+  ('sub:xlookup:4', 5),
+  ('sub:xlookup:5', 5),
+  ('done:xlookup', 25),
+  ('ex:error-handling:0', 20),
+  ('ex:error-handling:1', 20),
+  ('q:error-handling:0', 10),
+  ('q:error-handling:1', 10),
+  ('q:error-handling:2', 10),
+  ('sub:error-handling:0', 5),
+  ('sub:error-handling:1', 5),
+  ('sub:error-handling:2', 5),
+  ('sub:error-handling:3', 5),
+  ('done:error-handling', 25),
+  ('ex:cf-validasi:0', 20),
+  ('q:cf-validasi:0', 10),
+  ('q:cf-validasi:1', 10),
+  ('q:cf-validasi:2', 10),
+  ('sub:cf-validasi:0', 5),
+  ('sub:cf-validasi:1', 5),
+  ('sub:cf-validasi:2', 5),
+  ('sub:cf-validasi:3', 5),
+  ('done:cf-validasi', 25),
+  ('ex:rekap-bulanan:0', 20),
+  ('ex:rekap-bulanan:1', 20),
+  ('ex:rekap-bulanan:2', 20),
+  ('q:rekap-bulanan:0', 10),
+  ('q:rekap-bulanan:1', 10),
+  ('q:rekap-bulanan:2', 10),
+  ('sub:rekap-bulanan:0', 5),
+  ('sub:rekap-bulanan:1', 5),
+  ('sub:rekap-bulanan:2', 5),
+  ('sub:rekap-bulanan:3', 5),
+  ('sub:rekap-bulanan:4', 5),
+  ('done:rekap-bulanan', 25),
+  ('q:pivottable:0', 10),
+  ('q:pivottable:1', 10),
+  ('q:pivottable:2', 10),
+  ('sub:pivottable:0', 5),
+  ('sub:pivottable:1', 5),
+  ('sub:pivottable:2', 5),
+  ('sub:pivottable:3', 5),
+  ('sub:pivottable:4', 5),
+  ('done:pivottable', 25),
+  ('q:grafik:0', 10),
+  ('q:grafik:1', 10),
+  ('q:grafik:2', 10),
+  ('sub:grafik:0', 5),
+  ('sub:grafik:1', 5),
+  ('sub:grafik:2', 5),
+  ('sub:grafik:3', 5),
+  ('sub:grafik:4', 5),
+  ('done:grafik', 25),
+  ('ex:index-match:0', 20),
+  ('ex:index-match:1', 20),
+  ('q:index-match:0', 10),
+  ('q:index-match:1', 10),
+  ('q:index-match:2', 10),
+  ('sub:index-match:0', 5),
+  ('sub:index-match:1', 5),
+  ('sub:index-match:2', 5),
+  ('sub:index-match:3', 5),
+  ('sub:index-match:4', 5),
+  ('done:index-match', 25),
+  ('ex:dynamic-array:0', 20),
+  ('ex:dynamic-array:1', 20),
+  ('ex:dynamic-array:2', 20),
+  ('ex:dynamic-array:3', 20),
+  ('q:dynamic-array:0', 10),
+  ('q:dynamic-array:1', 10),
+  ('q:dynamic-array:2', 10),
+  ('sub:dynamic-array:0', 5),
+  ('sub:dynamic-array:1', 5),
+  ('sub:dynamic-array:2', 5),
+  ('sub:dynamic-array:3', 5),
+  ('sub:dynamic-array:4', 5),
+  ('sub:dynamic-array:5', 5),
+  ('done:dynamic-array', 25),
+  ('ex:sumproduct:0', 20),
+  ('ex:sumproduct:1', 20),
+  ('ex:sumproduct:2', 20),
+  ('q:sumproduct:0', 10),
+  ('q:sumproduct:1', 10),
+  ('q:sumproduct:2', 10),
+  ('sub:sumproduct:0', 5),
+  ('sub:sumproduct:1', 5),
+  ('sub:sumproduct:2', 5),
+  ('sub:sumproduct:3', 5),
+  ('sub:sumproduct:4', 5),
+  ('done:sumproduct', 25),
+  ('ex:ringkasan-statistik:0', 20),
+  ('ex:ringkasan-statistik:1', 20),
+  ('ex:ringkasan-statistik:2', 20),
+  ('q:ringkasan-statistik:0', 10),
+  ('q:ringkasan-statistik:1', 10),
+  ('q:ringkasan-statistik:2', 10),
+  ('sub:ringkasan-statistik:0', 5),
+  ('sub:ringkasan-statistik:1', 5),
+  ('sub:ringkasan-statistik:2', 5),
+  ('sub:ringkasan-statistik:3', 5),
+  ('done:ringkasan-statistik', 25),
+  ('ex:peringkat-topn:0', 20),
+  ('ex:peringkat-topn:1', 20),
+  ('ex:peringkat-topn:2', 20),
+  ('q:peringkat-topn:0', 10),
+  ('q:peringkat-topn:1', 10),
+  ('q:peringkat-topn:2', 10),
+  ('sub:peringkat-topn:0', 5),
+  ('sub:peringkat-topn:1', 5),
+  ('sub:peringkat-topn:2', 5),
+  ('sub:peringkat-topn:3', 5),
+  ('done:peringkat-topn', 25),
+  ('ex:analisis-pareto:0', 20),
+  ('ex:analisis-pareto:1', 20),
+  ('ex:analisis-pareto:2', 20),
+  ('ex:analisis-pareto:3', 20),
+  ('q:analisis-pareto:0', 10),
+  ('q:analisis-pareto:1', 10),
+  ('q:analisis-pareto:2', 10),
+  ('sub:analisis-pareto:0', 5),
+  ('sub:analisis-pareto:1', 5),
+  ('sub:analisis-pareto:2', 5),
+  ('sub:analisis-pareto:3', 5),
+  ('sub:analisis-pareto:4', 5),
+  ('done:analisis-pareto', 25),
+  ('ex:analisis-tren:0', 20),
+  ('ex:analisis-tren:1', 20),
+  ('ex:analisis-tren:2', 20),
+  ('q:analisis-tren:0', 10),
+  ('q:analisis-tren:1', 10),
+  ('q:analisis-tren:2', 10),
+  ('sub:analisis-tren:0', 5),
+  ('sub:analisis-tren:1', 5),
+  ('sub:analisis-tren:2', 5),
+  ('sub:analisis-tren:3', 5),
+  ('sub:analisis-tren:4', 5),
+  ('sub:analisis-tren:5', 5),
+  ('done:analisis-tren', 25),
+  ('ex:fungsi-keuangan:0', 20),
+  ('ex:fungsi-keuangan:1', 20),
+  ('ex:fungsi-keuangan:2', 20),
+  ('ex:fungsi-keuangan:3', 20),
+  ('q:fungsi-keuangan:0', 10),
+  ('q:fungsi-keuangan:1', 10),
+  ('q:fungsi-keuangan:2', 10),
+  ('sub:fungsi-keuangan:0', 5),
+  ('sub:fungsi-keuangan:1', 5),
+  ('sub:fungsi-keuangan:2', 5),
+  ('sub:fungsi-keuangan:3', 5),
+  ('sub:fungsi-keuangan:4', 5),
+  ('sub:fungsi-keuangan:5', 5),
+  ('done:fungsi-keuangan', 25),
+  ('q:power-query:0', 10),
+  ('q:power-query:1', 10),
+  ('q:power-query:2', 10),
+  ('sub:power-query:0', 5),
+  ('sub:power-query:1', 5),
+  ('sub:power-query:2', 5),
+  ('sub:power-query:3', 5),
+  ('done:power-query', 25),
+  ('ex:studi-kasus:0', 20),
+  ('ex:studi-kasus:1', 20),
+  ('ex:studi-kasus:2', 20),
+  ('q:studi-kasus:0', 10),
+  ('q:studi-kasus:1', 10),
+  ('q:studi-kasus:2', 10),
+  ('sub:studi-kasus:0', 5),
+  ('sub:studi-kasus:1', 5),
+  ('sub:studi-kasus:2', 5),
+  ('sub:studi-kasus:3', 5),
+  ('sub:studi-kasus:4', 5),
+  ('sub:studi-kasus:5', 5),
+  ('sub:studi-kasus:6', 5),
+  ('sub:studi-kasus:7', 5),
+  ('done:studi-kasus', 25),
+  ('ex:fn-sum:0', 20),
+  ('ex:fn-sum:1', 20),
+  ('ex:fn-sum:2', 20),
+  ('ex:fn-average:0', 20),
+  ('ex:fn-average:1', 20),
+  ('ex:fn-average:2', 20),
+  ('ex:fn-count:0', 20),
+  ('ex:fn-count:1', 20),
+  ('ex:fn-counta:0', 20),
+  ('ex:fn-counta:1', 20),
+  ('ex:fn-max:0', 20),
+  ('ex:fn-max:1', 20),
+  ('ex:fn-min:0', 20),
+  ('ex:fn-min:1', 20),
+  ('ex:fn-round:0', 20),
+  ('ex:fn-round:1', 20),
+  ('ex:fn-round:2', 20),
+  ('ex:fn-roundup:0', 20),
+  ('ex:fn-roundup:1', 20),
+  ('ex:fn-rounddown:0', 20),
+  ('ex:fn-rounddown:1', 20),
+  ('ex:fn-mod:0', 20),
+  ('ex:fn-mod:1', 20),
+  ('ex:fn-countif:0', 20),
+  ('ex:fn-countif:1', 20),
+  ('ex:fn-countif:2', 20),
+  ('ex:fn-sumif:0', 20),
+  ('ex:fn-sumif:1', 20),
+  ('ex:fn-sumif:2', 20),
+  ('ex:fn-averageif:0', 20),
+  ('ex:fn-averageif:1', 20),
+  ('ex:fn-countifs:0', 20),
+  ('ex:fn-countifs:1', 20),
+  ('ex:fn-sumifs:0', 20),
+  ('ex:fn-sumifs:1', 20),
+  ('ex:fn-if:0', 20),
+  ('ex:fn-if:1', 20),
+  ('ex:fn-if:2', 20),
+  ('ex:fn-and:0', 20),
+  ('ex:fn-and:1', 20),
+  ('ex:fn-or:0', 20),
+  ('ex:fn-or:1', 20),
+  ('ex:fn-ifs:0', 20),
+  ('ex:fn-ifs:1', 20),
+  ('ex:fn-iferror:0', 20),
+  ('ex:fn-iferror:1', 20),
+  ('ex:fn-left:0', 20),
+  ('ex:fn-left:1', 20),
+  ('ex:fn-right:0', 20),
+  ('ex:fn-right:1', 20),
+  ('ex:fn-mid:0', 20),
+  ('ex:fn-mid:1', 20),
+  ('ex:fn-len:0', 20),
+  ('ex:fn-len:1', 20),
+  ('ex:fn-trim:0', 20),
+  ('ex:fn-trim:1', 20),
+  ('ex:fn-proper:0', 20),
+  ('ex:fn-proper:1', 20),
+  ('ex:fn-concat:0', 20),
+  ('ex:fn-concat:1', 20),
+  ('ex:fn-text:0', 20),
+  ('ex:fn-text:1', 20),
+  ('ex:fn-substitute:0', 20),
+  ('ex:fn-substitute:1', 20),
+  ('ex:fn-year:0', 20),
+  ('ex:fn-year:1', 20),
+  ('ex:fn-month:0', 20),
+  ('ex:fn-month:1', 20),
+  ('ex:fn-datedif:0', 20),
+  ('ex:fn-datedif:1', 20),
+  ('ex:fn-eomonth:0', 20),
+  ('ex:fn-eomonth:1', 20),
+  ('ex:fn-edate:0', 20),
+  ('ex:fn-edate:1', 20),
+  ('ex:fn-weekday:0', 20),
+  ('ex:fn-weekday:1', 20),
+  ('ex:fn-networkdays:0', 20),
+  ('ex:fn-networkdays:1', 20),
+  ('ex:fn-vlookup:0', 20),
+  ('ex:fn-vlookup:1', 20),
+  ('ex:fn-vlookup:2', 20),
+  ('ex:fn-hlookup:0', 20),
+  ('ex:fn-hlookup:1', 20),
+  ('ex:fn-index:0', 20),
+  ('ex:fn-index:1', 20),
+  ('ex:fn-index:2', 20),
+  ('ex:fn-match:0', 20),
+  ('ex:fn-match:1', 20),
+  ('ex:fn-xlookup:0', 20),
+  ('ex:fn-xlookup:1', 20),
+  ('ex:fn-xlookup:2', 20),
+  ('ex:ch-status-target-sales:0', 20),
+  ('ex:ch-email-karyawan:0', 20),
+  ('ex:ch-sisa-anggaran:0', 20),
+  ('ex:ch-stok-pesan-ulang:0', 20),
+  ('ex:ch-pertumbuhan-bulanan:0', 20),
+  ('ex:ch-total-penjualan-andi:0', 20),
+  ('ex:ch-nama-rapi:0', 20),
+  ('ex:ch-total-pengeluaran:0', 20),
+  ('ex:ch-stok-per-kategori:0', 20),
+  ('ex:ch-rata-rata-skor-survei:0', 20),
+  ('ex:ch-harga-member:0', 20),
+  ('ex:ch-rekap-kehadiran:0', 20),
+  ('ex:ch-jumlah-transaksi-kota:0', 20),
+  ('ex:ch-transaksi-terbesar:0', 20),
+  ('ex:ch-harga-plus-ppn:0', 20),
+  ('ex:ch-kategori-belanja:0', 20),
+  ('ex:ch-kode-produk:0', 20),
+  ('ex:ch-jumlah-karyawan-tetap:0', 20),
+  ('ex:ch-tahun-masuk:0', 20),
+  ('ex:ch-hasil-tes-pelamar:0', 20),
+  ('ex:ch-lama-cuti:0', 20),
+  ('ex:ch-selisih-anggaran:0', 20),
+  ('ex:ch-persen-realisasi:0', 20),
+  ('ex:ch-jumlah-faktur-belum:0', 20),
+  ('ex:ch-total-piutang:0', 20),
+  ('ex:ch-bunga-bulanan:0', 20),
+  ('ex:ch-jumlah-barang-atk:0', 20),
+  ('ex:ch-berat-tagih:0', 20),
+  ('ex:ch-jumlah-kardus:0', 20),
+  ('ex:ch-sisa-unit-lepas:0', 20),
+  ('ex:ch-kode-lokasi:0', 20),
+  ('ex:ch-median-transaksi:0', 20),
+  ('ex:ch-data-kosong:0', 20),
+  ('ex:ch-rentang-usia:0', 20),
+  ('ex:ch-peringkat-skor:0', 20),
+  ('ex:ch-rata-rata-kopi-kota:0', 30),
+  ('ex:ch-hak-cuti-besar:0', 30),
+  ('ex:ch-sla-tiket:0', 30),
+  ('ex:ch-total-faktur-ppn:0', 30),
+  ('ex:ch-cicilan-laptop:0', 30),
+  ('ex:ch-subtotal-pesanan:0', 30),
+  ('ex:ch-nilai-stok-gudang:0', 30),
+  ('ex:ch-produk-terlaris:0', 30),
+  ('ex:ch-matriks-produk-kota:0', 30),
+  ('ex:ch-penjualan-periode:0', 30),
+  ('ex:ch-diskon-bertingkat:0', 30),
+  ('ex:ch-harga-dari-katalog:0', 30),
+  ('ex:ch-kontribusi-sales:0', 30),
+  ('ex:ch-masa-kerja:0', 30),
+  ('ex:ch-gaji-rata-divisi:0', 30),
+  ('ex:ch-inisial-nama:0', 30),
+  ('ex:ch-divisi-dari-id:0', 30),
+  ('ex:ch-akhir-kontrak:0', 30),
+  ('ex:ch-hari-kerja-cuti:0', 30),
+  ('ex:ch-jatuh-tempo-termin:0', 30),
+  ('ex:ch-status-faktur:0', 30),
+  ('ex:ch-piutang-per-pelanggan:0', 30),
+  ('ex:ch-nilai-tabungan-rutin:0', 30),
+  ('ex:ch-porsi-biaya:0', 30),
+  ('ex:ch-harga-dari-kode-barang:0', 30),
+  ('ex:ch-jumlah-di-bawah-minimum:0', 30),
+  ('ex:ch-ongkir-zona:0', 30),
+  ('ex:ch-stok-terbanyak-kategori:0', 30),
+  ('ex:ch-kirim-akhir-pekan:0', 30),
+  ('ex:ch-skor-di-atas-rata:0', 30),
+  ('ex:ch-kuartil-atas:0', 30),
+  ('ex:ch-total-tiga-teratas:0', 30),
+  ('ex:ch-simpangan-baku:0', 30),
+  ('ex:ch-kelompok-usia:0', 30),
+  ('ex:ch-komisi-sales:0', 50),
+  ('ex:ch-gaji-dan-lembur:0', 50),
+  ('ex:ch-umur-piutang:0', 50),
+  ('ex:ch-nomor-rak:0', 50),
+  ('ex:ch-segmen-pelanggan:0', 50),
+  ('ex:ch-sales-terbaik:0', 50),
+  ('ex:ch-produk-per-kota:0', 50),
+  ('ex:ch-bonus-capai-target:0', 50),
+  ('ex:ch-penjualan-per-hari:0', 50),
+  ('ex:ch-harga-psikologis:0', 50),
+  ('ex:ch-nama-belakang:0', 50),
+  ('ex:ch-tunjangan-masa-kerja:0', 50),
+  ('ex:ch-gaji-senior-divisi:0', 50),
+  ('ex:ch-jadwal-piket:0', 50),
+  ('ex:ch-nomor-surat:0', 50),
+  ('ex:ch-npv-proyek:0', 50),
+  ('ex:ch-irr-proyek:0', 50),
+  ('ex:ch-denda-keterlambatan:0', 50),
+  ('ex:ch-pajak-berlapis:0', 50),
+  ('ex:ch-sisa-pokok-pinjaman:0', 50),
+  ('ex:ch-tagihan-per-bulan:0', 50),
+  ('ex:ch-daftar-pesan-ulang:0', 50),
+  ('ex:ch-nilai-stok-kritis:0', 50),
+  ('ex:ch-kelas-abc:0', 50),
+  ('ex:ch-perkiraan-stok-habis:0', 50),
+  ('ex:ch-tarif-dua-arah:0', 50),
+  ('ex:ch-korelasi-iklan:0', 50),
+  ('ex:ch-prediksi-tren:0', 50),
+  ('ex:ch-deteksi-pencilan:0', 50),
+  ('ex:ch-pertumbuhan-tahunan:0', 50),
+  ('ex:ch-median-per-kota:0', 50)
 on conflict (key) do update set amount = excluded.amount;
+-- <<< point_items
 
 -- ---------------------------------------------------------------------------
 -- 5. Pengerasan: sanitasi data, ekspor data, hapus akun
@@ -733,7 +1276,8 @@ begin
     'xp',       coalesce((select jsonb_agg(jsonb_build_object('key', key, 'amount', amount, 'at', created_at) order by created_at) from public.xp_events where user_id = v_uid), '[]'::jsonb),
     'unlocks',  coalesce((select jsonb_agg(jsonb_build_object('key', key, 'kind', kind, 'cost', cost, 'at', created_at) order by created_at) from public.unlocks where user_id = v_uid), '[]'::jsonb),
     'payments', coalesce((select jsonb_agg(jsonb_build_object('plan', plan, 'amount', amount, 'status', status, 'at', created_at) order by created_at) from public.payments where user_id = v_uid), '[]'::jsonb),
-    'orders',   coalesce((select jsonb_agg(jsonb_build_object('id', id, 'plan', plan, 'amount', amount, 'status', status, 'at', created_at, 'claimed_at', claimed_at, 'paid_at', paid_at) order by created_at) from public.orders where user_id = v_uid), '[]'::jsonb)
+    'orders',   coalesce((select jsonb_agg(jsonb_build_object('id', id, 'plan', plan, 'amount', amount, 'status', status, 'at', created_at, 'claimed_at', claimed_at, 'paid_at', paid_at) order by created_at) from public.orders where user_id = v_uid), '[]'::jsonb),
+    'certificates', coalesce((select jsonb_agg(to_jsonb(c) - 'user_id' order by issued_at) from public.certificates c where c.user_id = v_uid), '[]'::jsonb)
   );
 end;
 $$;
@@ -789,3 +1333,140 @@ grant execute on function public.delete_orphan_self() to authenticated;
 --   where not exists (select 1 from public.profiles p where p.id = u.id);
 delete from auth.users u
 where not exists (select 1 from public.profiles p where p.id = u.id);
+
+-- ===========================================================================
+-- Patch Sertifikat: sertifikat penyelesaian per level + "Tamat Selaras".
+-- --
+-- Aturan terbit (diperiksa di server):
+--   * pemula / menengah / mahir: semua pelajaran level itu tercatat selesai di
+--     tabel progress, nilai ujian akhir minimal 80%, dan untuk menengah/mahir
+--     paket Pro masih aktif saat ujian.
+--   * selaras: ketiga sertifikat level sudah dimiliki.
+--   * Nama di sertifikat diambil dari profiles.full_name saat terbit.
+-- Satu pengguna hanya punya satu sertifikat per jenis.
+-- ===========================================================================
+
+create table if not exists public.certificates (
+  code       text primary key check (code ~ '^SLR-[0-9A-F]{5}-[0-9A-F]{5}$'),
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  kind       text not null check (kind in ('pemula', 'menengah', 'mahir', 'selaras')),
+  full_name  text not null check (char_length(full_name) between 1 and 80),
+  score      smallint,
+  total      smallint,
+  issued_at  timestamptz not null default now(),
+  unique (user_id, kind)
+);
+
+alter table public.certificates enable row level security;
+
+drop policy if exists "sertifikat: baca milik sendiri" on public.certificates;
+create policy "sertifikat: baca milik sendiri" on public.certificates
+  for select to authenticated using ((select auth.uid()) = user_id);
+
+-- Hanya fungsi di bawah yang boleh menulis.
+revoke all on public.certificates from anon, authenticated;
+grant select on public.certificates to authenticated;
+
+-- Daftar pelajaran per level. Harus sama dengan js/data/lessons.js
+-- (dicek oleh tests/cert.test.js).
+create or replace function public.cert_lessons(p_kind text)
+returns text[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select case p_kind
+    when 'pemula' then array['antarmuka', 'input-data', 'rumus-dasar', 'referensi-sel', 'fungsi-dasar', 'persen-pembulatan', 'format-sel', 'urut-filter', 'data-besar', 'excel-table', 'cek-hasil']
+    when 'menengah' then array['logika-if', 'fungsi-kondisional', 'fungsi-teks', 'membersihkan-data', 'tanggal-waktu', 'jadwal-tenggat', 'vlookup', 'xlookup', 'error-handling', 'cf-validasi', 'rekap-bulanan', 'pivottable', 'grafik']
+    when 'mahir' then array['index-match', 'dynamic-array', 'sumproduct', 'ringkasan-statistik', 'peringkat-topn', 'analisis-pareto', 'analisis-tren', 'fungsi-keuangan', 'power-query', 'studi-kasus']
+  end;
+$$;
+
+create or replace function public.issue_certificate(p_kind text, p_score integer default null, p_total integer default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_name  text;
+  v_plan  text;
+  v_until timestamptz;
+  v_done  jsonb;
+  v_code  text;
+  v_row   public.certificates;
+begin
+  if v_uid is null then raise exception 'not authenticated'; end if;
+  if p_kind is null or p_kind not in ('pemula', 'menengah', 'mahir', 'selaras') then
+    raise exception 'certificate kind';
+  end if;
+
+  -- Sudah punya: kembalikan yang lama, jangan terbitkan ulang.
+  select * into v_row from public.certificates where user_id = v_uid and kind = p_kind;
+  if found then return to_jsonb(v_row) - 'user_id'; end if;
+
+  select full_name, plan, plan_until into v_name, v_plan, v_until from public.profiles where id = v_uid;
+  v_name := btrim(coalesce(v_name, ''));
+  if v_name = '' then raise exception 'certificate name required'; end if;
+
+  if p_kind = 'selaras' then
+    if (select count(*) from public.certificates
+        where user_id = v_uid and kind in ('pemula', 'menengah', 'mahir')) < 3 then
+      raise exception 'certificate requirements';
+    end if;
+    p_score := null;
+    p_total := null;
+  else
+    if p_kind <> 'pemula'
+       and not (coalesce(v_plan, 'free') <> 'free' and (v_until is null or v_until > now())) then
+      raise exception 'certificate plan';
+    end if;
+    select data -> 'done' into v_done from public.progress where user_id = v_uid;
+    if v_done is null or jsonb_typeof(v_done) <> 'object'
+       or not (v_done ?& public.cert_lessons(p_kind)) then
+      raise exception 'certificate requirements';
+    end if;
+    if p_total is null or p_total < 10 or p_total > 30
+       or p_score is null or p_score < 0 or p_score > p_total
+       or p_score * 100 < p_total * 80 then
+      raise exception 'certificate score';
+    end if;
+  end if;
+
+  loop
+    v_code := 'SLR-' || upper(substr(md5(gen_random_uuid()::text), 1, 5))
+           || '-' || upper(substr(md5(gen_random_uuid()::text), 1, 5));
+    begin
+      insert into public.certificates (code, user_id, kind, full_name, score, total)
+      values (v_code, v_uid, p_kind, left(v_name, 80), p_score, p_total)
+      returning * into v_row;
+      exit;
+    exception when unique_violation then
+      -- Kode bentrok, atau sertifikat yang sama baru saja terbit dari tab lain.
+      select * into v_row from public.certificates where user_id = v_uid and kind = p_kind;
+      if found then exit; end if;
+    end;
+  end loop;
+
+  return to_jsonb(v_row) - 'user_id';
+end;
+$$;
+revoke all on function public.issue_certificate(text, integer, integer) from public, anon;
+grant execute on function public.issue_certificate(text, integer, integer) to authenticated;
+
+-- Verifikasi publik: siapa pun yang punya kodenya boleh melihat isi sertifikat.
+create or replace function public.verify_certificate(p_code text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select to_jsonb(c) - 'user_id'
+  from public.certificates c
+  where c.code = upper(btrim(p_code))
+    and upper(btrim(p_code)) ~ '^SLR-[0-9A-F]{5}-[0-9A-F]{5}$';
+$$;
+revoke all on function public.verify_certificate(text) from public;
+grant execute on function public.verify_certificate(text) to anon, authenticated;

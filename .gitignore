@@ -18,3 +18,9 @@ dist/
 
 .vercel
 .env*
+
+# Proyek video demo (berkas besar)
+video/
+
+# Gambar QRIS asli: hanya untuk kerja lokal
+public/qris.jpeg

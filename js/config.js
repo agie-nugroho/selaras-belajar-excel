@@ -32,8 +32,13 @@
     qris: {
       // Gambar QRIS statis, taruh di public/qris.png (atau ubah path ini).
       image: 'qris.png',
+      // Teks QRIS statis (diawali 000201). Bila diisi, halaman bayar membuat QR
+      // yang nominalnya sudah terisi sesuai tagihan, jadi pembayar tidak perlu
+      // mengetik. Ambil dari gambar: node scripts/qris-read.cjs public/qris.png --write
+      // Kosong = pakai gambar di atas dan pembayar mengetik nominal sendiri.
+      payload: '00020101021126610014COM.GO-JEK.WWW01189360091439855391350210G9855391350303UMI51440014ID.CO.QRIS.WWW0215ID10266565510600303UMI5204899953033605802ID5912AGIE NUGROHO6006BEKASI61051751062070703A016304EBAA',
       // Nama merchant persis seperti yang muncul saat QR di-scan.
-      merchant: '',
+      merchant: 'AGIE NUGROHO',
       // Kontak bila paket belum aktif (mis. 'https://wa.me/62812xxxx' atau 'mailto:...').
       contact: '',
     },
@@ -54,9 +59,9 @@
         period: 'selamanya',
         blurb: 'Untuk mulai dari nol dan melihat apakah cara belajarnya cocok.',
         features: [
-          '10 pelajaran level Pemula',
+          '11 pelajaran level Pemula',
           'Modul animasi, latihan, dan kuis',
-          'Lab spreadsheet dan halaman Referensi',
+          'Soal pertama tiap latihan, 10 tantangan, dan Referensi',
           'Progres tersimpan di akun',
         ],
       },
@@ -68,7 +73,7 @@
         days: 30,
         blurb: 'Untuk mengejar target cepat, misalnya persiapan tes kerja.',
         features: [
-          'Semua 39 pelajaran, Pemula sampai Mahir',
+          'Semua 34 pelajaran, latihan, dan tantangan',
           'Latihan VLOOKUP, XLOOKUP, dynamic array, LET',
           'Materi PivotTable dan Power Query',
           'Sekali bayar, tidak diperpanjang otomatis',

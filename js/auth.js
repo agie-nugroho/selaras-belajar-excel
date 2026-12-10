@@ -377,7 +377,7 @@
         }
       }
       if (data.session && oauthReturn !== null && fromEmail) {
-        const to = oauthReturn.startsWith('#/') ? oauthReturn : '#/kurikulum';
+        const to = oauthReturn.startsWith('#/') ? oauthReturn : '#/belajar';
         if (document.querySelector('main[aria-busy="true"]')) history.replaceState(null, '', location.pathname + to);
         else location.hash = to;
       }
@@ -397,7 +397,7 @@
       // Email baru saja dikonfirmasi lewat tautan: langsung masuk dan sambut.
       if (confirmLink && !state.recovery) {
         flash('Email terkonfirmasi. Selamat datang di Selaras, ' + (result.user.name || 'teman belajar') + '!');
-        const to = '#/kurikulum';
+        const to = '#/belajar';
         if (document.querySelector('main[aria-busy="true"]')) history.replaceState(null, '', location.pathname + to);
         else location.hash = to;
       }
@@ -503,7 +503,7 @@
     },
 
     async signInWithGoogle(returnTo) {
-      try { sessionStorage.setItem(OAUTH_KEY, returnTo || '#/kurikulum'); } catch (e) { /* diblokir */ }
+      try { sessionStorage.setItem(OAUTH_KEY, returnTo || '#/belajar'); } catch (e) { /* diblokir */ }
       const { error } = await this.client.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: this.base(), queryParams: { prompt: 'select_account' } },
@@ -565,6 +565,12 @@
       return data;
     },
 
+    async unclaimOrder(orderId) {
+      const { data, error } = await this.client.rpc('unclaim_order', { p_order_id: orderId });
+      if (error) throw mapOrderError(error);
+      return data;
+    },
+
     async orders(limit) {
       const { data, error } = await this.client.from('orders')
         .select(ORDER_COLS)
@@ -622,6 +628,31 @@
       await this.client.auth.signOut({ scope: 'local' }).catch(() => {});
     },
   };
+
+  /* ---------- Sertifikat (bantuan) ---------- */
+
+  const CERT_KINDS = ['pemula', 'menengah', 'mahir', 'selaras'];
+  const CERT_CODE = /^SLR-[0-9A-F]{5}-[0-9A-F]{5}$/;
+  // Mode pratinjau lokal: sertifikat hanya tersimpan di peramban ini.
+  const LOCAL_CERTS = 'selaras:sertifikat-lokal';
+  const publicCert = (c) => ({ code: c.code, kind: c.kind, full_name: c.full_name, score: c.score, total: c.total, issued_at: c.issued_at });
+  const CERT_MSG = {
+    name: 'Isi nama lengkapmu di Pengaturan akun dulu. Nama itu yang tercetak di sertifikat.',
+    requirements: 'Server belum mencatat semua pelajaran di level ini selesai. Tunggu beberapa detik lalu coba lagi.',
+    score: 'Nilai ujian belum mencapai 80%.',
+    plan: 'Sertifikat level ini butuh paket Pro yang masih aktif.',
+    setup: 'Sertifikat sedang disiapkan dan belum bisa diterbitkan. Progres belajarmu tetap tersimpan, jadi sertifikat bisa diambil begitu fiturnya aktif.',
+  };
+  function certError(err) {
+    const msg = String((err && err.message) || '');
+    if (/certificate name required/.test(msg)) return new AuthError(CERT_MSG.name, 'name');
+    if (/certificate requirements/.test(msg)) return new AuthError(CERT_MSG.requirements, 'requirements');
+    if (/certificate score/.test(msg)) return new AuthError(CERT_MSG.score, 'score');
+    if (/certificate plan/.test(msg)) return new AuthError(CERT_MSG.plan, 'plan');
+    const code = err && err.code;
+    if (['PGRST202', 'PGRST205', '42P01', '42883'].includes(code) || /could not find the (function|table)|schema cache|relation .*certificates.* does not exist/i.test(msg)) return new AuthError(CERT_MSG.setup, 'setup');
+    return mapSupabaseError(err);
+  }
 
   /* ---------- Status & API publik ---------- */
 
@@ -866,6 +897,13 @@
       return adapter.claimOrder(orderId);
     },
 
+    /** Membatalkan "Saya sudah bayar" yang terlanjur ditekan: tagihan kembali menampilkan QR. */
+    async unclaimOrder(orderId) {
+      requireUser();
+      if (adapter.name !== 'supabase' || !/^[A-Za-z0-9-]{8,50}$/.test(orderId)) throw new AuthError('Tagihan tidak ditemukan.', 'order');
+      return adapter.unclaimOrder(orderId);
+    },
+
     /** Satu order milik pengguna (RLS memastikan order orang lain tidak terbaca). */
     async order(orderId) {
       requireUser();
@@ -941,6 +979,57 @@
       saveTimer = setTimeout(flushProgress, 900);
     },
     flushProgress,
+
+    /* ---------- Sertifikat ---------- */
+
+    /** Sertifikat milik pengguna yang sedang masuk, urut dari yang terlama. */
+    async certificates() {
+      const user = requireUser();
+      if (adapter.name !== 'supabase') return readJSON(LOCAL_CERTS, []).filter((c) => c.uid === user.id).map(publicCert);
+      const { data, error } = await adapter.client.from('certificates').select('code, kind, full_name, score, total, issued_at').order('issued_at');
+      if (error) throw certError(error);
+      return data || [];
+    },
+
+    /**
+     * Menerbitkan sertifikat. Server memeriksa ulang syaratnya (pelajaran selesai,
+     * nilai ujian, paket), jadi progres terbaru dikirim dulu.
+     */
+    async issueCertificate(kind, score, total) {
+      const user = requireUser();
+      if (!CERT_KINDS.includes(kind)) throw new AuthError('Jenis sertifikat tidak dikenal.', 'cert');
+      if (adapter.name !== 'supabase') {
+        const all = readJSON(LOCAL_CERTS, []);
+        const old = all.find((c) => c.uid === user.id && c.kind === kind);
+        if (old) return publicCert(old);
+        const name = String(user.name || '').trim();
+        if (!name) throw new AuthError(CERT_MSG.name, 'name');
+        const hex = toHex(crypto.getRandomValues(new Uint8Array(5)).buffer).toUpperCase();
+        const rec = { uid: user.id, code: `SLR-${hex.slice(0, 5)}-${hex.slice(5, 10)}`, kind, full_name: name.slice(0, 80), score: kind === 'selaras' ? null : score, total: kind === 'selaras' ? null : total, issued_at: new Date().toISOString() };
+        all.push(rec);
+        writeJSON(LOCAL_CERTS, all);
+        return publicCert(rec);
+      }
+      await flushProgress();
+      const { data, error } = await adapter.client.rpc('issue_certificate', { p_kind: kind, p_score: score, p_total: total });
+      if (error) throw certError(error);
+      return data;
+    },
+
+    /** Isi sertifikat dari kodenya, untuk siapa pun (tanpa masuk). null bila tidak ada. */
+    async verifyCertificate(code) {
+      await ready;
+      const c = String(code || '').trim().toUpperCase();
+      if (!CERT_CODE.test(c)) return null;
+      if (adapter.name !== 'supabase') {
+        const rec = readJSON(LOCAL_CERTS, []).find((x) => x.code === c);
+        return rec ? publicCert(rec) : null;
+      }
+      const { data, error } = await adapter.client.rpc('verify_certificate', { p_code: c });
+      if (error) throw certError(error);
+      return data || null;
+    },
+    certCode: CERT_CODE,
 
     /** Memanggil fungsi database (RPC). Hanya untuk mode Supabase dan pengguna yang masuk. */
     async rpc(fn, args) {

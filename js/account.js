@@ -80,7 +80,7 @@
       const btn = box.querySelector('[data-google]');
       btn.addEventListener('click', async () => {
         alertBox(form, '');
-        const to = takeReturn('#/kurikulum');
+        const to = takeReturn('#/belajar');
         try {
           await busy(btn, () => Auth.signInWithGoogle(to));
         } catch (err) {
@@ -336,7 +336,7 @@
               ${['Lunas', 'Belum', 'Lunas', 'Lunas', 'Belum'].map((t, r) => `<text class="aa-t" x="100" y="${64 + r * 20}">${t}</text><text class="aa-n" x="232" y="${64 + r * 20}" text-anchor="end">${[120, 85, 240, 60, 95][r]}</text>`).join('')}
               <rect class="aa-card" x="186" y="122" width="124" height="70" rx="12"/>
               <text class="aa-card-k" x="202" y="146">Progres kamu</text>
-              <text class="aa-card-v" x="202" y="174">12/39</text>
+              <text class="aa-card-v" x="202" y="174">12/34</text>
               <circle class="aa-ring-bg" cx="282" cy="160" r="15"/><circle class="aa-ring" cx="282" cy="160" r="15" pathLength="100" stroke-dasharray="52 100"/>
             </svg>
           </figure>
@@ -383,7 +383,7 @@
         if (!password) { fieldError(form, 'f-pw', 'Isi kata sandi.'); form.querySelector('#f-pw').focus(); return; }
         try {
           await busy(form.querySelector('.auth-submit'), () => Auth.signIn({ email, password }));
-          location.hash = takeReturn('#/kurikulum');
+          location.hash = takeReturn('#/belajar');
         } catch (err) {
           if (err.code === 'invalid') {
             alertWithLinks(form, 'Email atau kata sandi salah. Periksa ejaan email dan huruf besar/kecil kata sandi.', 'error',
@@ -456,7 +456,7 @@
             });
             return;
           }
-          location.hash = takeReturn('#/kurikulum');
+          location.hash = takeReturn('#/belajar');
         } catch (err) {
           if (err.code === 'exists') {
             alertWithLinks(form, 'Email ini sudah punya akun.', 'info', [['#/masuk', 'Masuk dengan email ini'], ['#/lupa-sandi', 'Lupa kata sandi?']]);
@@ -592,10 +592,10 @@
         ? `<p class="test-banner">${ICON.lock}<span><strong>Pembayaran masih mode uji.</strong> Checkout bisa dicoba dari awal sampai akhir, tetapi tidak ada uang yang ditarik.</span></p>`
         : '';
       const rows = [
-        ['Level Pemula', '10 pelajaran: antarmuka, input data, rumus, referensi sel, fungsi dasar, persen & pembulatan, format, urut & filter, data besar, memeriksa hasil', true, true],
-        ['Level Menengah', '14 pelajaran: IF, logika lanjutan, SUMIFS/COUNTIFS, statistik ringkas, sebaran & pencilan, teks, membersihkan data, tanggal, tenggat & piutang, rekap bulanan, VLOOKUP, Excel Table, format bersyarat, grafik', false, true],
-        ['Level Mahir', '15 pelajaran: INDEX-MATCH, XLOOKUP, dynamic array, TAKE/VSTACK, peringkat & Top N, Pareto, SUMPRODUCT, analisis tren, korelasi, fungsi keuangan, IFERROR, LET, PivotTable, Power Query, studi kasus', false, true],
-        ['Lab spreadsheet', 'Lembar kerja bebas untuk mencoba rumus apa pun', true, true],
+        ['Level Pemula', '11 pelajaran: antarmuka, input data, rumus, referensi sel, fungsi dasar, persen & pembulatan, format, urut & filter, data besar, Excel Table, memeriksa hasil', true, true],
+        ['Level Menengah', '13 pelajaran: IF, SUMIF/COUNTIF, teks, membersihkan data, tanggal, tenggat & piutang, VLOOKUP, XLOOKUP, IFERROR, format bersyarat & validasi, rekap bulanan, PivotTable, grafik', false, true],
+        ['Level Mahir', '10 pelajaran: INDEX-MATCH, dynamic array, SUMPRODUCT, statistik ringkas, peringkat & Top N, Pareto, analisis tren, fungsi keuangan, Power Query, studi kasus', false, true],
+        ['Latihan & Tantangan', 'Soal pertama tiap fungsi dan 10 tantangan gratis; semuanya terbuka di paket berbayar', true, true],
         ['Referensi fungsi', 'Kamus fungsi dan pintasan keyboard', true, true],
       ];
       main.innerHTML = `
@@ -636,7 +636,7 @@
             <section class="faq" aria-labelledby="faq-h">
               <h2 id="faq-h" class="compare-title">Pertanyaan yang sering muncul</h2>
               <details><summary>Perlu akun untuk belajar yang gratis?</summary><p>Tidak wajib. Tanpa akun, progres tersimpan di peramban yang kamu pakai. Dengan akun, progres ikut tersimpan di akunmu sehingga aman bila kamu ganti perangkat.</p></details>
-              <details><summary>Apa bedanya 30 Hari dan Akses Penuh?</summary><p>Isinya sama: semua 39 pelajaran. Paket 30 Hari berlaku 30 hari sejak pembayaran dikonfirmasi. Akses Penuh dibayar sekali dan tidak punya tanggal berakhir.</p></details>
+              <details><summary>Apa bedanya 30 Hari dan Akses Penuh?</summary><p>Isinya sama: semua 34 pelajaran. Paket 30 Hari berlaku 30 hari sejak pembayaran dikonfirmasi. Akses Penuh dibayar sekali dan tidak punya tanggal berakhir.</p></details>
               <details><summary>Apakah ada tagihan otomatis?</summary><p>Tidak. Kedua paket dibayar sekali. Paket 30 Hari tidak diperpanjang otomatis; bila ingin lanjut, kamu bisa menambah 30 hari lagi atau pindah ke Akses Penuh.</p></details>
               <details><summary>Apa yang terjadi saat paket 30 Hari habis?</summary><p>Akunmu kembali ke paket Gratis. Progres tidak hilang. Pelajaran Menengah dan Mahir terkunci lagi sampai kamu membeli paket lagi.</p></details>
               <details><summary>Bisa bayar pakai apa?</summary><p>${CFG.testPayments
@@ -656,6 +656,63 @@
     /** Hanya tautan https, mailto, atau wa.me yang dipakai sebagai kontak. */
     const contactUrl = () => (/^(https:\/\/|mailto:)/.test(QR.contact || '') ? QR.contact : '');
     const contactText = (before, after) => (contactUrl() ? `${before}<a href="${esc(contactUrl())}" rel="noopener" target="_blank">hubungi kami</a>${after}` : '');
+
+    /**
+     * Membuat QRIS bernominal dari teks QRIS statis (CFG.qris.payload) dan
+     * memasangnya di <img>. Bila teksnya rusak, kembali ke gambar statis.
+     */
+    async function fillDynamicQr(root, qrImg, order, staticImg, missing) {
+      const box = root.querySelector('.qr-missing');
+      const save = root.querySelector('.qr-save a');
+      const fallback = (why) => {
+        console.warn('[Selaras] QRIS bernominal gagal dibuat:', why);
+        if (!qrImg.isConnected) return;
+        if (!staticImg) return missing();
+        // Gambar statis: pembayar mengetik nominal sendiri.
+        const step = root.querySelector('.qr-step-amount');
+        if (step) step.innerHTML = `Masukkan nominal <strong>${rupiah(order.amount)}</strong> persis, lalu bayar.`;
+        qrImg.alt = 'Kode QRIS' + (QR.merchant ? ' ' + QR.merchant : '');
+        qrImg.src = staticImg;
+        qrImg.hidden = false;
+        box.hidden = true;
+        if (save) save.href = staticImg;
+      };
+      try {
+        const [{ default: qrcode }] = await Promise.all([import('qrcode-generator'), import('./qris.js')]);
+        const info = global.QRIS.inspect(QR.payload);
+        if (!info.ok) return fallback(info.error);
+        if (info.dynamic) return fallback('teks QRIS sudah dinamis; pakai QRIS statis.');
+        const qr = qrcode(0, 'M');
+        qr.addData(global.QRIS.withAmount(QR.payload, order.amount));
+        qr.make();
+        const n = qr.getModuleCount();
+        const cell = 8;
+        const quiet = 4;
+        const size = (n + quiet * 2) * cell;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#000';
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+        }
+        const url = canvas.toDataURL('image/png');
+        if (!qrImg.isConnected) return;
+        qrImg.src = url;
+        qrImg.hidden = false;
+        box.hidden = true;
+        if (save) save.href = url;
+        if (!QR.merchant && info.merchant) {
+          const cap = root.querySelector('.qr-figure figcaption');
+          cap.querySelector('strong').textContent = info.merchant;
+          cap.hidden = false;
+        }
+      } catch (e) {
+        fallback(e && e.message);
+      }
+    }
 
     function checkout(planId) {
       const plan = paidPlans.find((p) => p.id === planId);
@@ -761,10 +818,12 @@
     const ORDER_TEXT = {
       awaiting: ['Menunggu konfirmasi', 'Terima kasih. Pembayaranmu sedang dicocokkan dengan mutasi QRIS. Paket aktif begitu dikonfirmasi, dan halaman ini akan memperbarui sendiri.'],
       rejected: ['Pembayaran tidak ditemukan', 'Kami belum menemukan pembayaran dengan nominal ini, jadi tagihan ditutup.'],
-      expired: ['Tagihan kedaluwarsa', 'Tagihan tidak dibayar dalam 24 jam. Buat tagihan baru untuk melanjutkan.'],
+      expired: ['Tagihan kedaluwarsa', 'Batas waktu pembayaran (60 menit) sudah lewat. Buat tagihan baru untuk melanjutkan.'],
       refunded: ['Pembayaran dikembalikan', 'Dana sudah dikembalikan dan akses dari pesanan ini dibatalkan.'],
     };
-    const PAY_WINDOW_MS = 24 * 3600e3;
+    // Harus sama dengan interval di create_order/claim_order/unclaim_order (supabase/schema.sql).
+    const PAY_WINDOW_MS = 60 * 60e3;
+    const deadlineOf = (order) => new Date(order.created_at).getTime() + PAY_WINDOW_MS;
 
     function payment(orderId) {
       if (!Auth.user()) {
@@ -797,6 +856,8 @@
           checkoutDone(paidPlans.find((p) => p.id === order.plan) || paidPlans[0], true);
           return;
         }
+        // Lewat batas waktu: tampilkan kedaluwarsa tanpa menunggu server menandainya.
+        if (order && order.status === 'pending' && Date.now() > deadlineOf(order)) order = Object.assign({}, order, { status: 'expired' });
         if (order) render(order);
         else if (!failed || tries > 2) renderStatus(null);
         // Konfirmasi manual bisa makan waktu: periksa tiap 15 detik selama ±30 menit.
@@ -816,8 +877,11 @@
 
       function renderPending(order) {
         const plan = paidPlans.find((p) => p.id === order.plan) || paidPlans[0];
-        const deadline = new Date(new Date(order.created_at).getTime() + PAY_WINDOW_MS);
+        const deadline = new Date(deadlineOf(order));
         const img = /^[\w./-]+$/.test(QR.image || '') ? QR.image : '';
+        // Ada teks QRIS di config: QR dibuat di sini dengan nominal tagihan sudah terisi.
+        const dyn = !!String(QR.payload || '').trim();
+        const showImg = img || dyn;
         root.innerHTML = `
           <nav class="crumbs" aria-label="Jejak halaman"><a href="#/harga">Harga</a><span aria-hidden="true">/</span><span aria-current="page">Bayar</span></nav>
           <h1 class="checkout-title" tabindex="-1">Bayar dengan QRIS</h1>
@@ -830,17 +894,20 @@
                 <p class="qr-hint">Termasuk kode unik <strong>${rupiah(order.unique_code)}</strong>. Nominal yang berbeda membuat pembayaranmu tidak bisa dikenali.</p>
               </div>
               <figure class="qr-figure">
-                ${img ? `<img class="qr-img" src="${esc(img)}" alt="Kode QRIS${QR.merchant ? ' ' + esc(QR.merchant) : ''}" width="260" height="260">` : ''}
-                <div class="qr-missing" ${img ? 'hidden' : ''}>${ICON.qris}<span>Kode QR belum dipasang.</span></div>
-                ${QR.merchant ? `<figcaption>Atas nama <strong>${esc(QR.merchant)}</strong></figcaption>` : ''}
+                ${dyn ? `<img class="qr-img" alt="Kode QRIS${QR.merchant ? ' ' + esc(QR.merchant) : ''} dengan nominal ${rupiah(order.amount)}" width="260" height="260" hidden>`
+                  : img ? `<img class="qr-img" src="${esc(img)}" alt="Kode QRIS${QR.merchant ? ' ' + esc(QR.merchant) : ''}" width="260" height="260">` : ''}
+                <div class="qr-missing" ${img && !dyn ? 'hidden' : ''} aria-live="polite">${ICON.qris}<span>${dyn ? 'Menyiapkan kode QR…' : 'Kode QR belum dipasang.'}</span></div>
+                <figcaption ${QR.merchant ? '' : 'hidden'}>Atas nama <strong>${esc(QR.merchant || '')}</strong></figcaption>
               </figure>
-              ${img ? `<p class="qr-save"><a class="btn btn-ghost btn-sm" href="${esc(img)}" download="QRIS-Selaras.png">Simpan gambar QR</a><small>Bayar dari ponsel yang sama? Simpan gambar ini lalu unggah di menu scan QRIS aplikasimu.</small></p>` : ''}
+              ${showImg ? `<p class="qr-save"><a class="btn btn-ghost btn-sm" ${dyn ? '' : `href="${esc(img)}"`} download="QRIS-Selaras-${order.amount}.png">Simpan gambar QR</a><small>Bayar dari ponsel yang sama? Simpan gambar ini lalu unggah di menu scan QRIS aplikasimu.</small></p>` : ''}
               <ol class="qr-steps">
                 <li>Buka m-banking atau e-wallet, pilih <strong>Scan QRIS</strong>, lalu scan kode di atas.</li>
-                <li>Masukkan nominal <strong>${rupiah(order.amount)}</strong> persis, lalu bayar.</li>
+                ${dyn ? `<li class="qr-step-amount">Nominal <strong>${rupiah(order.amount)}</strong> sudah terisi otomatis. Jangan diubah, lalu bayar.</li>`
+                  : `<li>Masukkan nominal <strong>${rupiah(order.amount)}</strong> persis, lalu bayar.</li>`}
                 <li>Setelah berhasil, tekan <strong>Saya sudah bayar</strong>.</li>
               </ol>
               <button class="btn btn-primary btn-lg co-pay" type="button" data-claim>Saya sudah bayar</button>
+              <p class="qr-timer" role="timer" aria-live="off"><span>Sisa waktu bayar</span><strong data-left>--:--</strong></p>
               <p class="qr-deadline">Bayar sebelum <strong>${fmtDateTime(deadline)}</strong>. Setelah itu tagihan kedaluwarsa.</p>
             </div>
             <aside class="co-summary" aria-label="Ringkasan tagihan">
@@ -858,12 +925,15 @@
         if (qrImg) {
           const missing = () => {
             qrImg.remove();
-            root.querySelector('.qr-missing').hidden = false;
+            const box = root.querySelector('.qr-missing');
+            box.querySelector('span').textContent = 'Kode QR belum dipasang.';
+            box.hidden = false;
             const save = root.querySelector('.qr-save');
             if (save) save.remove();
           };
           qrImg.addEventListener('error', missing);
-          if (qrImg.complete && !qrImg.naturalWidth) missing();
+          if (dyn) fillDynamicQr(root, qrImg, order, img, missing);
+          else if (qrImg.complete && !qrImg.naturalWidth) missing();
         }
         const copyBtn = root.querySelector('[data-copy]');
         copyBtn.addEventListener('click', async () => {
@@ -873,6 +943,7 @@
             setTimeout(() => { if (copyBtn.isConnected) copyBtn.textContent = 'Salin nominal'; }, 2000);
           } catch (e) { /* clipboard tidak tersedia: nominal tetap terlihat */ }
         });
+        startTimer(order);
         const claimBtn = root.querySelector('[data-claim]');
         const wrap = root.querySelector('.qr-pay');
         claimBtn.addEventListener('click', async () => {
@@ -887,17 +958,37 @@
         });
       }
 
+      // Hitung mundur batas bayar. Berhenti sendiri saat halaman ditinggalkan.
+      let timer = 0;
+      function startTimer(order) {
+        clearInterval(timer);
+        const end = deadlineOf(order);
+        const tick = () => {
+          const out = root.querySelector('[data-left]');
+          if (!out || location.hash !== route) { clearInterval(timer); return; }
+          const left = Math.max(0, end - Date.now());
+          const m = Math.floor(left / 60e3), s = Math.floor(left / 1e3) % 60;
+          out.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+          out.closest('.qr-timer').classList.toggle('is-low', left < 5 * 60e3);
+          if (!left) { clearInterval(timer); render(Object.assign({}, order, { status: 'expired' })); }
+        };
+        tick();
+        timer = setInterval(tick, 1000);
+      }
+
       function renderStatus(order) {
+        clearInterval(timer);
         const status = order ? order.status : 'unknown';
         const [title, msg] = ORDER_TEXT[status] || ['Tagihan tidak ditemukan', 'Tagihan ini tidak ada atau bukan milik akunmu.'];
         const wait = status === 'awaiting';
         const acts = [];
+        if (wait && Date.now() < deadlineOf(order)) acts.push('<button class="btn btn-ghost btn-lg" type="button" data-unclaim>Belum bayar? Tampilkan kode QR lagi</button>');
         if (status === 'rejected' || status === 'expired') acts.push(`<a class="btn btn-primary btn-lg" href="#/langganan/${esc(order.plan)}">Buat tagihan baru</a>`);
         acts.push('<a class="btn btn-ghost btn-lg" href="#/akun">Lihat akun</a>');
         const extra = [];
         if (order) extra.push(`Nomor ${esc(order.id)} · ${rupiah(order.amount)}.`);
         if (order && order.note && status !== 'awaiting') extra.push(`Catatan: ${esc(order.note)}`);
-        const help = contactText((wait || status === 'rejected') ? 'Ada kendala? ' : '', ' dengan menyertakan nomor tagihan.');
+        const help = contactText((wait || status === 'rejected') ? 'Ada kendala? ' : status === 'expired' ? 'Sudah terlanjur bayar? ' : '', ' dengan menyertakan nomor tagihan.');
         root.innerHTML = `
           <div class="co-done">
             <span class="co-done-ico ${wait ? 'is-wait' : 'is-bad'}" aria-hidden="true">${wait ? '' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>'}</span>
@@ -905,9 +996,22 @@
             <h1 class="checkout-title" tabindex="-1">${esc(title)}</h1>
             <p class="co-done-msg">${esc(msg)}</p>
             ${extra.length ? `<p class="co-done-meta">${extra.join(' ')}</p>` : ''}
-            ${(wait || status === 'rejected') && help ? `<p class="co-done-meta">${help}</p>` : ''}
+            ${(wait || status === 'rejected' || status === 'expired') && help ? `<p class="co-done-meta">${help}</p>` : ''}
             <div class="co-done-actions">${acts.join('')}</div>
+            <div class="form-alert" role="alert" hidden></div>
           </div>`;
+        const undo = root.querySelector('[data-unclaim]');
+        if (undo) undo.addEventListener('click', async () => {
+          const box = root.querySelector('.co-done');
+          alertBox(box, '');
+          try {
+            let next;
+            await busy(undo, async () => { next = await Auth.unclaimOrder(order.id); });
+            render(Object.assign({}, order, { status: next }));
+          } catch (err) {
+            alertBox(box, err.message, 'error');
+          }
+        });
       }
 
       check();
@@ -975,7 +1079,7 @@
                 <section class="acct-card acct-prog" aria-labelledby="ac-prog">
                   <div class="acct-card-head">
                     <h2 id="ac-prog" class="acct-h">Progres</h2>
-                    <a class="acct-head-link" href="#/kurikulum">Buka kurikulum →</a>
+                    <a class="acct-head-link" href="#/belajar">Buka halaman Belajar →</a>
                   </div>
                   <p class="acct-big">${done}<span>/${lessons.length} pelajaran</span></p>
                   <div class="acct-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progres keseluruhan"><i style="width:${pct}%"></i></div>
@@ -1168,7 +1272,7 @@
       main.innerHTML = `
         <section class="locked">
           <div class="container locked-inner">
-            <nav class="crumbs" aria-label="Jejak halaman"><a href="#/kurikulum">Kurikulum</a><span aria-hidden="true">/</span><span>${esc(level.name)}</span></nav>
+            <nav class="crumbs" aria-label="Jejak halaman"><a href="#/belajar">Belajar</a><span aria-hidden="true">/</span><span>${esc(level.name)}</span></nav>
             <div class="locked-card">
               <span class="locked-ico" aria-hidden="true">${ICON.lock}</span>
               <p class="eyebrow">Level ${esc(level.name)} · Pelajaran berbayar</p>
@@ -1198,8 +1302,50 @@
         return;
       }
       const planId = Auth.plan();
-      slot.innerHTML = `<a href="#/akun" data-nav="akun" class="nav-user" aria-label="Akun ${esc(user.name || user.email)}"><span class="avatar avatar-sm" aria-hidden="true">${esc(initial(user.name, user.email))}</span><span class="nav-user-name">${esc((user.name || user.email).split(' ')[0])}</span>${planId !== 'free' ? '<span class="plan-chip is-pro is-tiny">Pro</span>' : ''}</a>`;
+      const ico = (d) => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`;
+      slot.innerHTML = `<div class="nav-menu">
+        <button type="button" class="nav-user" aria-expanded="false" aria-controls="nav-dd" aria-label="Menu akun ${esc(user.name || user.email)}"><span class="avatar avatar-sm" aria-hidden="true">${esc(initial(user.name, user.email))}</span><span class="nav-user-name">${esc((user.name || user.email).split(' ')[0])}</span>${planId !== 'free' ? '<span class="plan-chip is-pro is-tiny">Pro</span>' : ''}<svg class="nav-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>
+        <div class="nav-dd" id="nav-dd" hidden>
+          <div class="nav-dd-head"><span class="avatar" aria-hidden="true">${esc(initial(user.name, user.email))}</span><div><strong>${esc(user.name || 'Pengguna Selaras')}</strong><span>${esc(user.email)}</span></div></div>
+          <a href="#/dashboard" data-nav="dashboard">${ico('M3 3h6v8H3zM11 3h6v5h-6zM11 10h6v7h-6zM3 13h6v4H3z')}Dashboard</a>
+          <a href="#/profil" data-nav="profil">${ico('M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 17c.8-3 3.4-4.5 6.5-4.5s5.7 1.5 6.5 4.5')}Profil saya</a>
+          <a href="#/sertifikat" data-nav="sertifikat">${ico('M5 3h10v9H5zM7.5 12l-1 5 3.5-2 3.5 2-1-5M8 6.5h4M8 9h4')}Sertifikat</a>
+          <a href="#/akun" data-nav="akun">${ico('M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4')}Pengaturan akun</a>
+          <button type="button" class="nav-dd-out" data-act="nav-signout">${ico('M8 3H4v14h4M13 6l4 4-4 4M17 10H8')}Keluar</button>
+        </div>
+      </div>`;
     }
+
+    /* Menu avatar: buka/tutup, klik di luar, Escape, dan keluar akun. */
+    function closeNavMenu(focusBtn) {
+      const btn = document.querySelector('#nav-account .nav-user');
+      const dd = document.getElementById('nav-dd');
+      if (!btn || !dd || dd.hidden) return;
+      dd.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      if (focusBtn) btn.focus();
+    }
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('#nav-account .nav-user');
+      if (btn) {
+        const dd = document.getElementById('nav-dd');
+        const open = dd.hidden;
+        dd.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+        if (open) { const first = dd.querySelector('a'); if (first) first.focus(); }
+        return;
+      }
+      const out = e.target.closest('[data-act="nav-signout"]');
+      if (out) {
+        out.disabled = true;
+        try { await Auth.signOut(); location.hash = '#/'; } catch (err) { out.disabled = false; }
+        return;
+      }
+      if (e.target.closest('#nav-dd a')) { closeNavMenu(false); return; }
+      if (!e.target.closest('#nav-dd')) closeNavMenu(false);
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('#nav-dd:not([hidden])')) closeNavMenu(true); });
+    global.addEventListener('hashchange', () => closeNavMenu(false));
 
     return { signIn, signUp, forgot, newPassword, pricing, checkout, payment, account, lockedLesson, renderNav };
   }

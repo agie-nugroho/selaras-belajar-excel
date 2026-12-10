@@ -1,0 +1,6 @@
+# Tidak ikut diunggah saat deploy ke Vercel
+public/qris.jpeg
+video/
+dist/
+.env*
+.claude/

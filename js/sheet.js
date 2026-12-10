@@ -477,6 +477,12 @@
       this.selBox.className = 'sel-box';
       this.selBox.setAttribute('aria-hidden', 'true');
       scroll.appendChild(this.selBox);
+      // Bingkai putus-putus untuk sel/rentang yang sedang ditunjuk saat menulis rumus.
+      this.refBox = document.createElement('div');
+      this.refBox.className = 'ref-box';
+      this.refBox.setAttribute('aria-hidden', 'true');
+      this.refBox.hidden = true;
+      scroll.appendChild(this.refBox);
       this.root.classList.add('has-selbox');
       if (!o.editable && global.ResizeObserver) {
         let raf0 = 0;
@@ -565,6 +571,26 @@
       const box = this.selBox;
       if (!box) return;
       const { r0, r1, c0, c1 } = this.range();
+      this.placeBox(box, r0, c0, r1, c1);
+      if (!box.classList.contains('is-ready')) requestAnimationFrame(() => box.classList.add('is-ready'));
+    }
+
+    showRefBox() {
+      const box = this.refBox;
+      if (!box) return;
+      const ref = this.editing && this.lastRef;
+      if (!ref) { box.hidden = true; return; }
+      const a = ref.anchor;
+      const z = ref.cur;
+      const r0 = ref.kind === 'col' ? 0 : Math.min(a.r, z.r);
+      const r1 = ref.kind === 'col' ? this.model.rows - 1 : Math.max(a.r, z.r);
+      box.hidden = false;
+      this.placeBox(box, r0, Math.min(a.c, z.c), r1, Math.max(a.c, z.c));
+      const td = this.tds[z.r][z.c];
+      if (td && td.scrollIntoView) td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    placeBox(box, r0, c0, r1, c1) {
       const sc = this.scroll;
       const b = sc.getBoundingClientRect();
       if (!b.width) return;
@@ -575,7 +601,6 @@
       box.style.transform = `translate(${left}px, ${top}px)`;
       box.style.width = (z.right - a.left + 1) + 'px';
       box.style.height = (z.bottom - a.top + 1) + 'px';
-      if (!box.classList.contains('is-ready')) requestAnimationFrame(() => box.classList.add('is-ready'));
     }
 
     /**
@@ -878,6 +903,13 @@
       const head = e.target.closest && e.target.closest('th.col-head, th.row-head, th.corner');
       if (head && this.scroll.contains(head)) {
         e.preventDefault();
+        if (this.editing && head.classList.contains('col-head') && this.canInsertRef()) {
+          this.insertColRef(+head.dataset.c, e.shiftKey);
+          this.refDrag = 'col';
+          const upCol = () => { this.refDrag = null; document.removeEventListener('mouseup', upCol); };
+          document.addEventListener('mouseup', upCol);
+          return;
+        }
         if (this.editing) this.commitEdit(false);
         this.scroll.focus({ preventScroll: true });
         if (head.classList.contains('corner')) { this.selectHeader('all'); return; }
@@ -890,9 +922,13 @@
       }
       const pos = this.cellFromEvent(e);
       if (!pos) return;
-      if (this.editing && this.canInsertRef()) {
+      if (this.editing && this.canInsertRef() && !e.target.closest('.cell-editor')) {
         e.preventDefault();
         this.insertRef(pos.r, pos.c, e.shiftKey);
+        // Seperti Excel: tahan dan seret untuk memilih rentang (A1 → A1:C5).
+        this.refDrag = 'cell';
+        const upRef = () => { this.refDrag = null; document.removeEventListener('mouseup', upRef); };
+        document.addEventListener('mouseup', upRef);
         return;
       }
       if (this.opts.onPick && this.opts.onPick(pos.r, pos.c, e)) { e.preventDefault(); return; }
@@ -908,6 +944,16 @@
 
     onMouseOver(e) {
       if (this.filling) { this.onFillOver(e); return; }
+      if (this.refDrag && this.editing) {
+        if (this.refDrag === 'col') {
+          const head = e.target.closest && e.target.closest('th.col-head');
+          if (head && this.lastRef && this.lastRef.cur.c !== +head.dataset.c) this.insertColRef(+head.dataset.c, true);
+          return;
+        }
+        const pos = this.cellFromEvent(e);
+        if (pos && this.lastRef && (pos.r !== this.lastRef.cur.r || pos.c !== this.lastRef.cur.c)) this.insertRef(pos.r, pos.c, true);
+        return;
+      }
       if (this.headDrag) {
         const head = e.target.closest && e.target.closest(this.headDrag === 'col' ? 'th.col-head' : 'th.row-head');
         if (head) this.selectHeader(this.headDrag, +(this.headDrag === 'col' ? head.dataset.c : head.dataset.r), true);
@@ -1016,6 +1062,7 @@
 
     onEditorInput(source) {
       this.lastRef = null;
+      this.showRefBox();
       this.syncEditors(source);
       if (this.assist) this.assist.update(source);
     }
@@ -1058,12 +1105,35 @@
       if (k === 'Enter') { e.preventDefault(); this.commitEdit(); this.move(e.shiftKey ? -1 : 1, 0, false, false); this.scroll.focus({ preventScroll: true }); return; }
       if (k === 'Tab') { e.preventDefault(); this.commitEdit(); this.move(0, e.shiftKey ? -1 : 1, false, false); this.scroll.focus({ preventScroll: true }); return; }
       if (k === 'Escape') { e.preventDefault(); this.cancelEdit(); this.scroll.focus({ preventScroll: true }); return; }
-      if (this.editing.mode === 'enter' && this.editing.inCell && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) {
-        const val = e.target.value;
-        if (val[0] === '=' && REF_TRIGGER.test(val)) return;
+      if (k === 'F4') { e.preventDefault(); this.toggleAbsolute(e.target); return; }
+      if (k === 'F2') {
+        // Seperti Excel: F2 berpindah antara mode Edit (panah menggeser kursor teks)
+        // dan mode Enter (panah menunjuk sel).
+        e.preventDefault();
+        this.editing.mode = this.editing.mode === 'edit' ? 'enter' : 'edit';
+        this.lastRef = null;
+        this.showRefBox();
+        return;
+      }
+      const arrows = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+      if (this.editing.mode === 'enter' && this.editing.inCell && arrows[k] && this.canInsertRef()) {
+        // Mode tunjuk: panah memilih sel untuk rumus, Shift+panah memperluas rentang,
+        // Ctrl+panah melompat ke ujung data.
+        e.preventDefault();
+        const d = arrows[k];
+        const pointing = this.lastRef && this.lastRef.kind === 'cell' && e.target.selectionStart === this.lastRef.end;
+        const from = pointing ? this.lastRef.cur : { r: this.editing.r, c: this.editing.c };
+        let [r, c] = [from.r + d[0], from.c + d[1]];
+        if (e.ctrlKey || e.metaKey) [r, c] = this.jump(from.r, from.c, d[0], d[1]);
+        r = Math.max(0, Math.min(this.model.rows - 1, r));
+        c = Math.max(0, Math.min(this.model.cols - 1, c));
+        this.insertRef(r, c, e.shiftKey && pointing);
+        return;
+      }
+      if (this.editing.mode === 'enter' && this.editing.inCell && arrows[k]) {
         e.preventDefault();
         this.commitEdit();
-        const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k];
+        const d = arrows[k];
         this.move(d[0], d[1], false, false);
         this.scroll.focus({ preventScroll: true });
       }
@@ -1093,27 +1163,56 @@
     }
 
     insertRef(r, c, extend) {
+      const keep = extend && this.lastRef && this.lastRef.kind === 'cell';
+      const a = keep ? this.lastRef.anchor : { r, c };
+      const text = a.r === r && a.c === c
+        ? XL.toAddress(r, c)
+        : `${XL.toAddress(Math.min(a.r, r), Math.min(a.c, c))}:${XL.toAddress(Math.max(a.r, r), Math.max(a.c, c))}`;
+      this.writeRef(text, { kind: 'cell', anchor: a, cur: { r, c } });
+    }
+
+    /** Referensi satu kolom penuh (A:A) atau beberapa kolom (A:C). */
+    insertColRef(c, extend) {
+      const keep = extend && this.lastRef && this.lastRef.kind === 'col';
+      const a = keep ? this.lastRef.anchor : { r: 0, c };
+      const col = (i) => XL.toAddress(0, i).replace(/\d+$/, '');
+      const text = `${col(Math.min(a.c, c))}:${col(Math.max(a.c, c))}`;
+      this.writeRef(text, { kind: 'col', anchor: a, cur: { r: 0, c } });
+    }
+
+    /** Menulis referensi di kursor; referensi yang baru disisipkan diganti, bukan ditambah. */
+    writeRef(text, info) {
       const input = this.editing.input;
       const val = input.value;
       const caret = input.selectionStart == null ? val.length : input.selectionStart;
-      let start = caret;
-      let text = XL.toAddress(r, c);
-      if (this.lastRef && caret === this.lastRef.end) {
-        start = this.lastRef.start;
-        if (extend) {
-          const a = this.lastRef.anchor;
-          text = `${XL.toAddress(Math.min(a.r, r), Math.min(a.c, c))}:${XL.toAddress(Math.max(a.r, r), Math.max(a.c, c))}`;
-        }
-      }
-      const next = val.slice(0, start) + text + val.slice(caret);
-      input.value = next;
+      const start = this.lastRef && caret === this.lastRef.end ? this.lastRef.start : caret;
+      input.value = val.slice(0, start) + text + val.slice(caret);
       const end = start + text.length;
       input.focus();
       input.setSelectionRange(end, end);
-      const anchor = this.lastRef && extend ? this.lastRef.anchor : { r, c };
-      this.lastRef = { start, end, anchor };
+      this.lastRef = Object.assign({ start, end }, info);
+      this.showRefBox();
       this.syncEditors(input);
       if (this.assist) this.assist.update(input);
+    }
+
+    /** F4: kunci baris/kolom referensi di kursor ($A$1 → A$1 → $A1 → A1). */
+    toggleAbsolute(input) {
+      const val = input.value;
+      if (val[0] !== '=') return false;
+      const s0 = input.selectionStart == null ? val.length : input.selectionStart;
+      const s1 = input.selectionEnd == null ? s0 : input.selectionEnd;
+      const res = XL.toggleAbsolute(val, s0, s1);
+      if (!res) return false;
+      input.value = res.value;
+      input.setSelectionRange(res.start, res.end);
+      // Referensi yang baru diklik ikut bergeser, supaya klik berikutnya tetap menggantinya.
+      if (this.lastRef && s0 === s1 && s0 === this.lastRef.end) this.lastRef.end = res.end;
+      else this.lastRef = null;
+      this.showRefBox();
+      this.syncEditors(input);
+      if (this.assist) this.assist.update(input);
+      return true;
     }
 
     commitEdit(refocus, fillRange) {
@@ -1123,6 +1222,7 @@
       this.editRange = null;
       this.editing = null;
       this.lastRef = null;
+      if (this.refBox) this.refBox.hidden = true;
       if (this.assist) this.assist.hide();
       if (ed.inCell) {
         ed.input.remove();
@@ -1158,6 +1258,7 @@
       this.editing = null;
       this.editRange = null;
       this.lastRef = null;
+      if (this.refBox) this.refBox.hidden = true;
       if (this.assist) this.assist.hide();
       if (ed.inCell) {
         ed.input.remove();

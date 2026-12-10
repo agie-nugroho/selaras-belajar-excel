@@ -1881,6 +1881,65 @@
       .replace(REF_RE, (m, pre, d1, col, d2, row) => pre + d1 + col.toUpperCase() + d2 + row));
   }
 
+  /**
+   * F4 seperti Excel: mengubah referensi di posisi kursor (atau di dalam teks
+   * yang diblok) berurutan A1 → $A$1 → A$1 → $A1 → A1. Range A1:B2 diubah
+   * kedua ujungnya sekaligus. Hasil null bila tidak ada referensi di sana.
+   */
+  function toggleAbsolute(src, selStart, selEnd) {
+    if (selEnd == null) selEnd = selStart;
+    const inString = new Array(src.length).fill(false);
+    let quoted = false;
+    for (let i = 0; i < src.length; i++) {
+      if (src[i] === '"') { inString[i] = true; quoted = !quoted; continue; }
+      inString[i] = quoted;
+    }
+    const refs = [];
+    const re = new RegExp(REF_RE.source, 'g');
+    let m;
+    while ((m = re.exec(src))) {
+      const start = m.index + m[1].length;
+      if (inString[start]) continue;
+      refs.push({ start, end: m.index + m[0].length, col: m[3], row: m[5], d1: m[2], d2: m[4] });
+    }
+    // Gabungkan A1:B2 menjadi satu kelompok.
+    const groups = [];
+    refs.forEach((ref) => {
+      const last = groups[groups.length - 1];
+      if (last && last.parts.length === 1 && src[last.end] === ':' && ref.start === last.end + 1) {
+        last.parts.push(ref);
+        last.end = ref.end;
+      } else {
+        groups.push({ start: ref.start, end: ref.end, parts: [ref] });
+      }
+    });
+    const hit = selStart === selEnd
+      ? groups.filter((g) => selStart >= g.start && selStart <= g.end).slice(-1)
+      : groups.filter((g) => g.end > selStart && g.start < selEnd);
+    if (!hit.length) return null;
+    const first = hit[0].parts[0];
+    const state = (first.d1 ? 2 : 0) + (first.d2 ? 1 : 0); // 0 A1, 3 $A$1, 1 A$1, 2 $A1
+    const next = { 0: 3, 3: 1, 1: 2, 2: 0 }[state];
+    const d1 = next & 2 ? '$' : '';
+    const d2 = next & 1 ? '$' : '';
+    let out = '';
+    let pos = 0;
+    let shift = 0;
+    let caret = selStart;
+    hit.forEach((g) => {
+      g.parts.forEach((ref) => {
+        const text = d1 + ref.col.toUpperCase() + d2 + ref.row;
+        out += src.slice(pos, ref.start) + text;
+        shift += text.length - (ref.end - ref.start);
+        pos = ref.end;
+      });
+      caret = g.end + shift;
+    });
+    out += src.slice(pos);
+    if (selStart === selEnd) return { value: out, start: caret, end: caret };
+    return { value: out, start: Math.min(selStart, hit[0].start), end: caret };
+  }
+
   const DATE_FUNCS = new Set(['DATE', 'TODAY', 'EOMONTH', 'EDATE', 'WORKDAY']);
 
   Object.assign(XL, {
@@ -1905,6 +1964,7 @@
     serialFromYMD,
     ymdFromSerial,
     shiftFormula,
+    toggleAbsolute,
     normalizeFormula,
     functionsUsed,
     hasReference,

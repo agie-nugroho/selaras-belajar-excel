@@ -6,12 +6,12 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://gvvotdudovfgcuxkqusp.supabase.co wss://gvvotdudovfgcuxkqusp.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Selaras — Belajar Excel, sel demi sel</title>
-  <meta name="description" content="Selaras: platform belajar Excel berbahasa Indonesia. 39 pelajaran dari pemula sampai mahir, masing-masing dengan modul animasi, materi, latihan rumus interaktif, dan kuis.">
+  <meta name="description" content="Selaras: platform belajar Excel berbahasa Indonesia. 34 pelajaran dari pemula sampai mahir, masing-masing dengan modul animasi, materi, latihan rumus interaktif, dan kuis.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#0B3D2A">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Selaras — Belajar Excel, sel demi sel">
-  <meta property="og:description" content="39 pelajaran Excel berbahasa Indonesia dengan modul animasi, latihan rumus interaktif, kuis, XP, dan pencapaian.">
+  <meta property="og:description" content="34 pelajaran Excel berbahasa Indonesia dengan modul animasi, latihan rumus interaktif, kuis, XP, dan pencapaian.">
   <meta property="og:locale" content="id_ID">
   <meta property="og:site_name" content="Selaras">
   <meta property="og:url" content="https://selaras-pied.vercel.app/">
@@ -26,10 +26,44 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="js/boot.js"></script>
+  <style>
+    /* Layar muat: gayanya ditulis di sini karena CSS utama baru tiba bersama JavaScript. */
+    .boot-splash{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#F7F5F0;color:#3B4741;font:500 14px/1.5 'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif;transition:opacity .35s ease,visibility .35s}
+    html[data-theme="dark"] .boot-splash{background:#0F1512;color:#BFCBC4}
+    .boot-splash.is-done{opacity:0;visibility:hidden;pointer-events:none}
+    .bs-inner{display:grid;justify-items:center;gap:18px;text-align:center;padding:24px}
+    .bs-mark{width:64px;height:64px}
+    .bs-bg{fill:#0B3D2A}.bs-grid{stroke:#CFE8D9;stroke-width:1.6;stroke-linecap:round;fill:none}.bs-cell{fill:#C8F169;animation:bs-hop 2.4s cubic-bezier(.65,0,.35,1) infinite}
+    html[data-theme="dark"] .bs-bg{fill:#C8F169}html[data-theme="dark"] .bs-grid{stroke:#0B3D2A}html[data-theme="dark"] .bs-cell{fill:#0B3D2A}
+    @keyframes bs-hop{0%,20%{transform:translate(0,0)}25%,45%{transform:translate(0,10px)}50%,70%{transform:translate(-10px,10px)}75%,95%{transform:translate(-10px,0)}100%{transform:translate(0,0)}}
+    .bs-word{font-size:20px;font-weight:700;letter-spacing:-.01em;color:#14201A;margin:0}
+    html[data-theme="dark"] .bs-word{color:#E8EFEA}
+    .bs-bar{width:140px;height:3px;border-radius:3px;background:rgba(15,90,60,.14);overflow:hidden}
+    .bs-bar i{display:block;width:40%;height:100%;border-radius:inherit;background:#0F5A3C;animation:bs-slide 1.2s ease-in-out infinite}
+    html[data-theme="dark"] .bs-bar{background:rgba(108,203,152,.18)}html[data-theme="dark"] .bs-bar i{background:#6CCB98}
+    @keyframes bs-slide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+    .bs-msg{margin:0;min-height:1.5em}
+    .bs-slow{margin:0;font-size:13px;opacity:0;animation:bs-show .4s ease 9s forwards}
+    .bs-slow a{color:inherit;font-weight:700}
+    @keyframes bs-show{to{opacity:1}}
+    html[data-motion="reduce"] .bs-cell,html[data-motion="reduce"] .bs-bar i{animation:none}
+    html[data-motion="reduce"] .bs-slow{animation-duration:0s}
+  </style>
   <link rel="preconnect" href="https://gvvotdudovfgcuxkqusp.supabase.co" crossorigin>
   <script type="module" src="./js/main.js"></script>
 </head>
 <body>
+  <div class="boot-splash" id="boot-splash" role="status" aria-live="polite">
+    <div class="bs-inner">
+      <svg class="bs-mark" viewBox="0 0 32 32" aria-hidden="true"><rect class="bs-bg" width="32" height="32" rx="8"/><path class="bs-grid" d="M7 16h18M16 7v18"/><rect class="bs-cell" x="17" y="7" width="8" height="8" rx="1.5"/></svg>
+      <p class="bs-word">Selaras</p>
+      <span class="bs-bar" aria-hidden="true"><i></i></span>
+      <p class="bs-msg">Menyiapkan lembar kerja…</p>
+      <p class="bs-slow">Koneksi sedang lambat. Tunggu sebentar, atau <a href="">muat ulang</a>.</p>
+    </div>
+  </div>
+  <div class="load-bar" aria-hidden="true"><i></i></div>
+  <noscript><style>.boot-splash{display:none}</style></noscript>
   <a class="skip-link" href="#main">Langsung ke konten</a>
 
   <header class="site-header">
@@ -50,15 +84,16 @@
       <nav id="site-nav" class="site-nav" aria-label="Navigasi utama">
         <div class="nav-links">
           <a href="#/" data-nav="home">Beranda</a>
-          <a href="#/kurikulum" data-nav="kurikulum">Kurikulum</a>
-          <a href="#/lab" data-nav="lab">Lab</a>
+          <a href="#/belajar" data-nav="belajar">Belajar</a>
+          <a href="#/latihan" data-nav="latihan">Latihan</a>
+          <a href="#/tantangan" data-nav="tantangan">Tantangan</a>
           <a href="#/referensi" data-nav="referensi">Referensi</a>
           <a href="#/dataset" data-nav="dataset">Dataset</a>
           <a href="#/harga" data-nav="harga">Harga</a>
         </div>
         <div class="nav-tools">
           <span class="nav-progress" id="nav-progress" aria-live="polite"></span>
-          <a href="#/peringkat" class="nav-xp" id="nav-xp" data-nav="peringkat" title="Level dan saldo XP kamu. Klik untuk melihat peringkat dan pencapaian."><span class="nav-lv" id="nav-lv">Lv 1</span><span class="xp-gem" aria-hidden="true"></span><span class="nav-xp-n">30</span> XP</a>
+          <a href="#/dashboard" class="nav-xp" id="nav-xp" data-nav="dashboard" title="Dashboard: level, XP, badge, dan progres belajarmu"><span class="nd-ring" id="nav-ring" style="--p:0" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 3h6v8H3zM11 3h6v5h-6zM11 10h6v7h-6zM3 13h6v4H3z"/></svg></span><span class="nd-text"><span class="nd-k">Dashboard</span><span class="nd-v"><span class="nav-lv" id="nav-lv">Lv 1</span><span class="xp-gem" aria-hidden="true"></span><span class="nav-xp-n">30</span>&nbsp;XP</span></span></a>
           <div class="nav-account" id="nav-account"></div>
         </div>
       </nav>
@@ -78,12 +113,12 @@
       </div>
       <nav class="footer-nav" aria-label="Navigasi footer">
         <p class="footer-h">Belajar</p>
-        <a href="#/kurikulum">Kurikulum</a>
+        <a href="#/belajar">Belajar</a>
         <a href="#/pelajaran/antarmuka">Pelajaran pertama</a>
       </nav>
       <nav class="footer-nav" aria-label="Alat bantu">
         <p class="footer-h">Alat</p>
-        <a href="#/lab">Lab</a>
+        <a href="#/tantangan">Tantangan</a>
         <a href="#/referensi">Referensi</a>
         <a href="#/dataset">Dataset</a>
         <a href="#/harga">Harga</a>
