@@ -55,7 +55,7 @@ npm run preview   # mencoba hasil build di http://localhost:4173
 ## Deploy
 
 - **GitHub Pages**: otomatis lewat `.github/workflows/deploy.yml` setiap push ke `main` (tes, audit dependensi, build, terbit). Pages tidak bisa mengirim header HTTP, jadi perlindungannya hanya CSP lewat meta tag.
-- **Vercel** (aktif): https://selaras-pied.vercel.app, proyek `selaras` di team `agie-nug`. Deploy manual: `npm run build`, lalu jalankan `vercel deploy --prod` dari folder berisi `dist` + `vercel.json` + `.vercel/project.json` (tanpa riwayat git, karena team Hobby memblokir deploy dari commit yang penulisnya tidak dikenali).
+- **Vercel** (aktif): https://selaras.my.id (cadangan: https://selaras-pied.vercel.app), proyek `selaras` di team `agie-nug`. Deploy manual: `npm run build`, lalu jalankan `vercel deploy --prod` dari folder berisi `dist` + `vercel.json` + `.vercel/project.json` (tanpa riwayat git, karena team Hobby memblokir deploy dari commit yang penulisnya tidak dikenali).
 - **Vercel / Netlify / Cloudflare Pages** (disarankan untuk keamanan penuh): impor repo ini, perintah build `npm run build`, folder keluaran `dist`. Header keamanan (CSP, HSTS, X-Frame-Options, dll.) dibaca dari `vercel.json` atau `public/_headers`.
 
 ## Menyiapkan Supabase
