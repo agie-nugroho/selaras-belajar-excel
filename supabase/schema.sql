@@ -187,6 +187,7 @@ grant execute on function public.activate_test_plan(text) to authenticated;
 --        select public.reject_order('SLR-...', 'alasan');
 --        select public.refund_order('SLR-...');        -- setelah uang dikembalikan
 --      Fungsi admin tidak bisa dipanggil dari peramban (tidak ada grant).
+--   Pemberitahuan WA/email ke admin saat ada klaim: supabase/patch-notif-order.sql.
 
 -- Mode uji dimatikan: tanpa ini pengguna yang masuk bisa memanggil
 -- activate_test_plan() sendiri dan mendapat paket berbayar gratis.
