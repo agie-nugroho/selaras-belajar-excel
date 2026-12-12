@@ -3,9 +3,10 @@
 --
 -- Cara kerja: saat pembeli menekan "Saya sudah bayar" (status order jadi
 -- 'awaiting'), trigger mengirim pesan lewat pg_net ke:
---   - Telegram kamu (bot sendiri, gratis, paling mudah),
---   - email kamu (Resend, gratis 3.000 email/bulan), dan/atau
---   - WhatsApp kamu sendiri (CallMeBot, gratis; pendaftarannya kadang ditutup).
+--   - WhatsApp kamu sendiri lewat TextMeBot ($1/bulan, demo gratis 2 hari),
+--   - WhatsApp kamu sendiri lewat CallMeBot (gratis; pendaftarannya kadang ditutup),
+--   - Telegram (bot sendiri, gratis), dan/atau
+--   - email (Resend, gratis 3.000 email/bulan).
 -- Saluran yang secret-nya belum diisi dilewati. Pengiriman berjalan di latar
 -- belakang: kalau gagal, pembeli tetap bisa menyelesaikan klaimnya.
 --
@@ -19,6 +20,9 @@ create extension if not exists pg_net with schema extensions;
 --    Hanya isi saluran yang mau dipakai. Untuk mengganti nilai nanti:
 --      select vault.update_secret(id, '<nilai baru>') from vault.secrets where name = 'notif_wa_phone';
 --
+--    WhatsApp (TextMeBot, textmebot.com):
+--      select vault.create_secret('<62812xxxxxxx>', 'notif_tmb_phone');
+--      select vault.create_secret('<apikey TextMeBot>', 'notif_tmb_apikey');
 --    Telegram (bot dari @BotFather):
 --      select vault.create_secret('<token bot>', 'notif_tg_token');
 --      select vault.create_secret('<chat id kamu>', 'notif_tg_chat');
@@ -43,6 +47,8 @@ declare
   v_rskey  text;
   v_tgtok  text;
   v_tgchat text;
+  v_tmbph  text;
+  v_tmbkey text;
   v_hasil  text := '';
 begin
   select max(decrypted_secret) filter (where name = 'notif_wa_phone'),
@@ -50,11 +56,23 @@ begin
          max(decrypted_secret) filter (where name = 'notif_email_to'),
          max(decrypted_secret) filter (where name = 'notif_resend_key'),
          max(decrypted_secret) filter (where name = 'notif_tg_token'),
-         max(decrypted_secret) filter (where name = 'notif_tg_chat')
-    into v_phone, v_wakey, v_to, v_rskey, v_tgtok, v_tgchat
+         max(decrypted_secret) filter (where name = 'notif_tg_chat'),
+         max(decrypted_secret) filter (where name = 'notif_tmb_phone'),
+         max(decrypted_secret) filter (where name = 'notif_tmb_apikey')
+    into v_phone, v_wakey, v_to, v_rskey, v_tgtok, v_tgchat, v_tmbph, v_tmbkey
     from vault.decrypted_secrets
    where name in ('notif_wa_phone', 'notif_wa_apikey', 'notif_email_to', 'notif_resend_key',
-                  'notif_tg_token', 'notif_tg_chat');
+                  'notif_tg_token', 'notif_tg_chat', 'notif_tmb_phone', 'notif_tmb_apikey');
+
+  if v_tmbph is not null and v_tmbkey is not null then
+    perform net.http_get(
+      url    := 'https://api.textmebot.com/send.php',
+      params := jsonb_build_object('recipient', v_tmbph, 'apikey', v_tmbkey,
+                                   'text', '*' || p_judul || '*' || chr(10) || p_isi),
+      timeout_milliseconds := 10000
+    );
+    v_hasil := v_hasil || 'wa-textmebot ';
+  end if;
 
   if v_tgtok is not null and v_tgchat is not null then
     perform net.http_post(
