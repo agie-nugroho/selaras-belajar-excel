@@ -67,6 +67,8 @@ begin
   if v_tmbph is not null and v_tmbkey is not null then
     perform net.http_get(
       url    := 'https://api.textmebot.com/send.php',
+      headers := jsonb_build_object('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+                                    'Accept', 'text/html,*/*'),
       params := jsonb_build_object('recipient', v_tmbph, 'apikey', v_tmbkey,
                                    'text', '*' || p_judul || '*' || chr(10) || p_isi),
       timeout_milliseconds := 10000
@@ -87,6 +89,8 @@ begin
   if v_phone is not null and v_wakey is not null then
     perform net.http_get(
       url    := 'https://api.callmebot.com/whatsapp.php',
+      headers := jsonb_build_object('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+                                    'Accept', 'text/html,*/*'),
       params := jsonb_build_object('phone', v_phone, 'apikey', v_wakey,
                                    'text', '*' || p_judul || '*' || chr(10) || p_isi),
       timeout_milliseconds := 10000
