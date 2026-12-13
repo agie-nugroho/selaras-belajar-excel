@@ -103,7 +103,7 @@ begin
       url     := 'https://api.resend.com/emails',
       headers := jsonb_build_object('Authorization', 'Bearer ' || v_rskey,
                                     'Content-Type', 'application/json'),
-      body    := jsonb_build_object('from', 'Selaras <onboarding@resend.dev>',
+      body    := jsonb_build_object('from', 'Selaras <notif@selaras.my.id>',
                                     'to', jsonb_build_array(v_to),
                                     'subject', p_judul,
                                     'text', p_isi),
