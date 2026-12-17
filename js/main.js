@@ -20,6 +20,7 @@ import '../css/account.css';
 
 import './config.js';
 import './auth.js';
+import './analytics.js';
 import './points.js';
 import './gamify.js';
 import './formula.js';

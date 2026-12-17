@@ -3877,7 +3877,7 @@
   /* ------------------------------------------------------------------ */
 
   function viewLegal(kind) {
-    const updated = '4 Desember 2026';
+    const updated = '14 Desember 2026';
     const privacy = `
       <h2>Data yang kami simpan</h2>
       <ul>
@@ -3887,7 +3887,9 @@
         <li><strong>Paket:</strong> paket aktif dan riwayat pesanan (nomor pesanan, paket, nominal tagihan, dan status). Pembayaran QRIS terjadi di aplikasi bank atau e-wallet kamu; kami tidak pernah menerima data kartu, rekening, atau PIN.</li>
       </ul>
       <h2>Yang disimpan di perangkatmu</h2>
-      <p>Tanpa akun, progres, XP, ukuran kolom, tema, dan pengaturan animasi disimpan di <em>localStorage</em> peramban ini saja. Kami tidak memakai cookie iklan, pelacak pihak ketiga, atau analitik.</p>
+      <p>Tanpa akun, progres, XP, ukuran kolom, tema, dan pengaturan animasi disimpan di <em>localStorage</em> peramban ini saja. Kami tidak memakai cookie iklan.</p>
+      <h2>Analitik</h2>
+      <p>Untuk memahami bagian mana yang dipakai dan mana yang membingungkan, Selaras memakai PostHog: halaman yang dibuka, tombol yang diklik, jenis perangkat, dan perkiraan negara. Setelah masuk, data itu dikaitkan dengan ID acak akunmu, bukan email atau nama. Isi kolom isian dan rekaman layar tidak dikirim. Bila peramban kamu mengaktifkan <em>Do Not Track</em>, analitik tidak berjalan.</p>
       <h2>Bagaimana data dilindungi</h2>
       <ul>
         <li>Koneksi ke server memakai HTTPS.</li>
@@ -3898,7 +3900,7 @@
       <h2>Hak kamu</h2>
       <p>Dari halaman <a href="#/akun">Akun</a> kamu bisa mengubah nama, mengunduh seluruh datamu dalam format JSON, dan menghapus akun beserta semua datanya secara permanen.</p>
       <h2>Layanan pihak ketiga</h2>
-      <p>Selaras memakai Supabase untuk akun dan database. Bila kamu memilih <strong>Masuk dengan Google</strong>, Google membagikan nama, alamat email, dan tautan foto profil akun Google-mu ke layanan autentikasi Supabase; kata sandi Google tidak pernah kami terima. Pembayaran memakai QRIS yang diproses oleh bank atau e-wallet yang kamu pakai untuk memindai; admin Selaras hanya melihat email akun, nomor pesanan, dan nominal untuk mencocokkan pembayaran. Huruf dan pustaka situs di-host sendiri, jadi tidak ada permintaan ke Google Fonts atau CDN lain.</p>`;
+      <p>Selaras memakai Supabase untuk akun dan database, serta PostHog untuk analitik penggunaan. Bila kamu memilih <strong>Masuk dengan Google</strong>, Google membagikan nama, alamat email, dan tautan foto profil akun Google-mu ke layanan autentikasi Supabase; kata sandi Google tidak pernah kami terima. Pembayaran memakai QRIS yang diproses oleh bank atau e-wallet yang kamu pakai untuk memindai; admin Selaras hanya melihat email akun, nomor pesanan, dan nominal untuk mencocokkan pembayaran. Huruf dan pustaka situs di-host sendiri, jadi tidak ada permintaan ke Google Fonts atau CDN lain.</p>`;
     const terms = `
       <h2>Penggunaan</h2>
       <p>Materi Selaras untuk belajar pribadi. Jangan menyalin materi untuk dijual kembali, mencoba membobol akun lain, atau mengganggu layanan (misalnya mengirim permintaan otomatis dalam jumlah besar).</p>

@@ -24,6 +24,14 @@
     siteUrl: 'https://selaras.my.id/',
     supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd2dm90ZHVkb3ZmZ2N1eGtxdXNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNjM2NjgsImV4cCI6MjExMTkzOTY2OH0.oPWxFVcW-Y3agVMfuPjmlucQEnNQOaDHHqDAoUwfDSM',
 
+    // Analitik PostHog (js/analytics.js). Kosongkan key untuk mematikan.
+    // key: Project API key (phc_..., kunci publik) dari PostHog → Project settings.
+    // host: US Cloud. Bila diganti, sesuaikan juga connect-src di index.html dan vercel.json.
+    posthog: {
+      key: 'phc_BUBrerAcxCBk7yY7Rz54dJBhN854DhKNWm3dzCHsnDLo',
+      host: 'https://us.i.posthog.com',
+    },
+
     // Pembayaran lewat QRIS statis, dikonfirmasi manual oleh admin
     // (lihat bagian 3b di supabase/schema.sql).
     // 'qris' = pembayaran sungguhan; 'test' = mode uji tanpa uang (hanya
