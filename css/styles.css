@@ -1352,7 +1352,7 @@ html[data-motion="reduce"] .bh-demo-card { transform: none; }
   /* Simpan PDF di halaman materi: semua sub-materi, tanpa kontrol */
   @page { size: A4 landscape; margin: 0; } /* bawaan: sertifikat */
   @page materi { size: A4 portrait; margin: 14mm; }
-  body.is-printing-materi { background: #fff; page: materi; }
+  body.is-printing-materi { background: #fff; page: materi; -webkit-print-color-adjust: exact; print-color-adjust: exact; } /* tanpa ini Chrome mencetak sorotan tembus pandang jadi putih pekat dan isi sel tertutup */
   body.is-printing-materi :is(.crumbs, .lh-facts, .lh-goals, .toast-stack, .xp-toast, .notes, .panel-head, .panel-nav, .demo-replay, .sub-mascot, .sub-time) { display: none !important; }
   body.is-printing-materi .reader { display: block; }
   body.is-printing-materi .sub, body.is-printing-materi .sub[hidden] { display: block !important; border: 0; box-shadow: none; padding: 0 0 8mm; animation: none; }
@@ -1362,7 +1362,7 @@ html[data-motion="reduce"] .bh-demo-card { transform: none; }
   html:has(body.is-printing-materi) { background: #fff; }
   body.is-printing-materi .lesson-hero { background: none; border: 0; }
   body.is-printing-materi .lesson-hero::after { display: none; }
-  body.is-printing-materi .sub-head { display: block; break-after: avoid; }
+  body.is-printing-materi .sub-head { display: block; break-inside: avoid; break-after: avoid; }
   body.is-printing-materi .demo-grid td.out .out-v { opacity: 1; transform: none; animation: none; }
 }
 
@@ -2040,7 +2040,8 @@ html[data-motion="reduce"] .gm-flame.is-on .badge-ico { animation: none; }
 .prose { max-width: 88ch; }
 .ex-prompt { max-width: none; }
 .quiz-q { padding: var(--s5) var(--s6); }
-.quiz-opts { grid-template-columns: 1fr; }
+.quiz-opts { grid-template-columns: minmax(0, 1fr); }
+.quiz-opt > span:last-child, .quiz-q legend > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 @media (min-width: 48em) { .quiz-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 60em) {
   .lh-inner { grid-template-columns: minmax(0, 1fr); gap: var(--s3); padding-top: var(--s4); padding-bottom: var(--s4); }
