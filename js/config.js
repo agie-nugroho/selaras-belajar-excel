@@ -68,7 +68,7 @@
         blurb: 'Untuk mulai dari nol dan melihat apakah cara belajarnya cocok.',
         features: [
           '11 pelajaran level Pemula',
-          'Modul animasi, latihan, dan kuis',
+          'Materi dengan contoh bergerak, latihan, dan kuis',
           'Soal pertama tiap latihan, 10 tantangan, dan Referensi',
           'Progres tersimpan di akun',
         ],

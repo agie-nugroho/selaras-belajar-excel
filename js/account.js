@@ -248,7 +248,7 @@
         title,
         sub: `Kami mengirim email ke <strong>${esc(addr)}</strong>.`,
         body: `<div class="form-alert" role="status" data-resend-alert hidden></div>
-          <ol class="auth-steps">${steps.map((t) => `<li>${t}</li>`).join('')}</ol>
+          <ol class="auth-steps">${steps.map((t) => `<li><span>${t}</span></li>`).join('')}</ol>
           <p class="auth-hint">${note}</p>
           <div class="auth-actions">
             <a class="btn btn-primary btn-lg auth-submit" href="#/masuk" data-to-signin>Ke halaman masuk</a>

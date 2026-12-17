@@ -8,11 +8,9 @@
   const { levels, lessons } = global.CURRICULUM;
   const CFG = global.SELARAS_CONFIG || {};
   const REF = global.REFERENCE;
-  // Data slide dan dataset dimuat terpisah (lihat lazyData); jumlah slide per
-  // pelajaran sudah tersedia sejak awal untuk Beranda dan Belajar.
-  const SLIDE_COUNT = global.SLIDE_COUNT || {};
+  // Data contoh rumus, dataset, soal harian, dan tantangan dimuat terpisah (lihat lazyData).
   const LAZY_DATA = {
-    slides: { ready: () => !!global.SLIDES, load: () => import('./data/slides.js') },
+    demos: { ready: () => !!global.DEMOS, load: () => import('./data/demos.js') },
     datasets: { ready: () => !!global.DATASETS, load: () => import('./data/datasets.js') },
     drills: { ready: () => !!global.DRILLS, load: () => import('./data/drills.js') },
     challenges: { ready: () => !!global.CHALLENGES, load: () => import('./data/challenges.js') },
@@ -418,16 +416,13 @@
   /* ------------------------------------------------------------------ */
 
   const STEP_INFO = {
-    modul: { name: 'Modul', title: 'Modul animasi' },
     materi: { name: 'Materi', title: 'Materi' },
     latihan: { name: 'Latihan', title: 'Latihan' },
     kuis: { name: 'Kuis', title: 'Kuis' },
   };
 
   function stepsOf(lesson) {
-    const s = [];
-    if (SLIDE_COUNT[lesson.id]) s.push('modul');
-    s.push('materi');
+    const s = ['materi'];
     if (lesson.exercises.length) s.push('latihan');
     if (lesson.quiz.length) s.push('kuis');
     return s;
@@ -462,7 +457,7 @@
     return first ? { lesson: first, resume: false } : null;
   }
 
-  /** Titik kecil per tahapan: modul, materi, latihan, kuis. */
+  /** Titik kecil per tahapan: materi, latihan, kuis. */
   function stepDots(lesson) {
     const done = store.isDone(lesson.id);
     return `<span class="step-dots" aria-hidden="true">${stepsOf(lesson).map((s) => `<i class="${done || stepDone(lesson, s) ? 'on' : ''}" title="${STEP_INFO[s].name}"></i>`).join('')}</span>`;
@@ -587,7 +582,7 @@
 
     const total = lessons.length;
     const exCount = lessons.reduce((a, l) => a + l.exercises.length, 0);
-    const slideCount = lessons.reduce((a, l) => a + (SLIDE_COUNT[l.id] || 0), 0);
+    const demoCount = lessons.reduce((a, l) => a + l.body.split('data-demo=').length - 1, 0);
     const quizCount = lessons.reduce((a, l) => a + l.quiz.length, 0);
 
     const lvHtml = levels.map((lv, k) => {
@@ -617,7 +612,7 @@
           <div class="bh-copy">
             <p class="bh-eyebrow"><span class="bh-dot" aria-hidden="true"></span>Platform belajar Excel berbahasa Indonesia</p>
             <h1 class="bh-title" id="bh-title" tabindex="-1">Belajar Excel,<br><em>sel demi sel.</em></h1>
-            <p class="bh-lede">Selaras membawamu dari sel pertama sampai XLOOKUP, dynamic array, dan PivotTable. Setiap pelajaran berjalan dalam empat langkah: modul animasi, materi, latihan rumus yang diperiksa langsung, lalu kuis.</p>
+            <p class="bh-lede">Selaras membawamu dari sel pertama sampai XLOOKUP, dynamic array, dan PivotTable. Setiap pelajaran berjalan dalam tiga langkah: materi dengan contoh bergerak, latihan rumus yang diperiksa langsung, lalu kuis.</p>
             <div class="bh-actions">
               ${primary}
               <a class="btn btn-outline-light btn-lg" href="#/belajar">Lihat materi belajar</a>
@@ -638,7 +633,7 @@
         <div class="container">
           <dl class="bh-stats">
             <div><dt>Pelajaran</dt><dd>${total}</dd></div>
-            <div><dt>Slide modul</dt><dd>${slideCount}</dd></div>
+            <div><dt>Contoh bergerak</dt><dd>${demoCount}</dd></div>
             <div><dt>Latihan rumus</dt><dd>${exCount}</dd></div>
             <div><dt>Soal kuis</dt><dd>${quizCount}</dd></div>
             <div><dt>Fungsi di referensi</dt><dd>${REF.functions.length}</dd></div>
@@ -654,7 +649,7 @@
           </div>
           <ol class="map-grid">
             ${[
-              ['belajar', '01', 'Belajar', 'Jalur utama. Tiga level berurutan dari Pemula ke Mahir; tiap pelajaran berisi modul, materi bertahap, latihan di lembar kerja, dan kuis.', `${total} pelajaran · ${levels.length} level`, 'Mulai belajar'],
+              ['belajar', '01', 'Belajar', 'Jalur utama. Tiga level berurutan dari Pemula ke Mahir; tiap pelajaran berisi materi singkat, latihan di lembar kerja, dan kuis.', `${total} pelajaran · ${levels.length} level`, 'Mulai belajar'],
               ['latihan', '02', 'Latihan', 'Soal pendek per fungsi untuk melatih satu rumus sampai hafal. Cocok untuk pemanasan 5 menit sebelum kerja.', '', 'Buka Latihan'],
               ['tantangan', '03', 'Tantangan', 'Kasus kerja nyata yang menggabungkan beberapa fungsi: rekap penjualan, gaji, stok. Urut dari Mudah ke Sulit.', '', 'Lihat Tantangan'],
               ['referensi', '04', 'Referensi', 'Kamus cepat saat lupa: sintaks fungsi beserta contohnya, pintasan keyboard, dan arti istilah yang sering bikin bingung.', `${REF.functions.length} fungsi · ${REF.shortcuts.reduce((a, g) => a + g.items.length, 0)} pintasan · ${REF.glossary.reduce((a, g) => a + g.items.length, 0)} istilah`, 'Buka Referensi'],
@@ -720,25 +715,21 @@
       <section class="brand-flow" aria-labelledby="flow-title">
         <div class="container">
           <div class="section-head" data-reveal>
-            <div><p class="eyebrow">Alur belajar</p><h2 class="h2" id="flow-title">Empat langkah di setiap pelajaran</h2></div>
+            <div><p class="eyebrow">Alur belajar</p><h2 class="h2" id="flow-title">Tiga langkah di setiap pelajaran</h2></div>
             <p>Urutannya sama di semua pelajaran, jadi kamu selalu tahu sedang di mana dan apa berikutnya. Progres tiap langkah tersimpan otomatis.</p>
           </div>
           <ol class="flow">
             <li class="flow-step" data-reveal style="--rd:0ms">
-              <div class="flow-art flow-art--modul" aria-hidden="true"><span></span><span></span><span></span></div>
-              <span class="flow-no">1</span><h3>Modul</h3><p>Slide animasi yang memperlihatkan rumus diketik dan dihitung. Bisa disimpan sebagai PDF.</p>
+              <div class="flow-art flow-art--materi" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+              <span class="flow-no">1</span><h3>Materi</h3><p>Penjelasan singkat dengan bahasa sehari-hari. Contoh rumusnya bergerak, jadi kamu melihat cara kerjanya.</p>
             </li>
             <li class="flow-step" data-reveal style="--rd:90ms">
-              <div class="flow-art flow-art--materi" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-              <span class="flow-no">2</span><h3>Materi</h3><p>Penjelasan lengkap yang dipecah per sub-materi, dibaca satu per satu.</p>
+              <div class="flow-art flow-art--latihan" aria-hidden="true"><code>=SUM(</code></div>
+              <span class="flow-no">2</span><h3>Latihan</h3><p>Tulis rumus di spreadsheet latihan dan periksa jawabanmu langsung.</p>
             </li>
             <li class="flow-step" data-reveal style="--rd:180ms">
-              <div class="flow-art flow-art--latihan" aria-hidden="true"><code>=SUM(</code></div>
-              <span class="flow-no">3</span><h3>Latihan</h3><p>Tulis rumus di spreadsheet latihan dan periksa jawabanmu langsung.</p>
-            </li>
-            <li class="flow-step" data-reveal style="--rd:270ms">
               <div class="flow-art flow-art--kuis" aria-hidden="true"><span></span><span class="on"></span><span></span></div>
-              <span class="flow-no">4</span><h3>Kuis</h3><p>Pertanyaan singkat untuk memastikan konsepnya melekat sebelum lanjut.</p>
+              <span class="flow-no">3</span><h3>Kuis</h3><p>Pertanyaan singkat untuk memastikan konsepnya melekat sebelum lanjut.</p>
             </li>
           </ol>
         </div>
@@ -927,7 +918,7 @@
         </div>
         <section aria-labelledby="lh-path">
           <h2 class="lh-h2" id="lh-path">Jalur belajar <span>(${levels.length})</span></h2>
-          <p class="lh-sub">Urutan yang disarankan. Tiap level berisi pelajaran pendek: modul, materi, latihan di lembar, lalu kuis.</p>
+          <p class="lh-sub">Urutan yang disarankan. Tiap level berisi pelajaran pendek: materi, latihan di lembar, lalu kuis.</p>
           <ol class="lh-grid">${levels.map(card).join('')}</ol>
         </section>
       </div>`;
@@ -962,7 +953,6 @@
       const done = store.isDone(l.id);
       const steps = stepsOf(l);
       const subs = subTitles(l);
-      const slides = SLIDE_COUNT[l.id] || 0;
       const base = `#/pelajaran/${l.id}`;
       const mark = (ok) => `<span class="cs-mark${ok ? ' is-on' : ''}">${ok ? CHECK : ''}</span>`;
       const status = !lOpen ? `<span class="cl-status is-locked" title="Terkunci">${LOCK}<span class="visually-hidden">terkunci</span></span>`
@@ -970,7 +960,6 @@
         : `<span class="cl-status">${stepDots(l)}</span>`;
       const meta = [`${subs.length} sub-materi`, l.exercises.length ? `${l.exercises.length} latihan` : '', l.quiz.length ? `${l.quiz.length} kuis` : '', `${l.minutes} mnt`].filter(Boolean).join(' · ');
       const rows = [];
-      if (steps.includes('modul')) rows.push(`<li><a class="cs-row" href="${base}/modul">${mark(done || stepDone(l, 'modul'))}<span class="cs-kind">Modul</span><span class="cs-t">Gambaran besar dalam ${slides} slide</span></a></li>`);
       subs.forEach((t, k) => rows.push(`<li><a class="cs-row" href="${base}/materi" data-goto-sub="${l.id}:${k}">${mark(done || stepDone(l, 'materi') || Points.has(`sub:${l.id}:${k}`))}<span class="cs-kind">Materi ${k + 1}</span><span class="cs-t">${esc(t)}</span></a></li>`));
       if (steps.includes('latihan')) rows.push(`<li><a class="cs-row" href="${base}/latihan">${mark(done || stepDone(l, 'latihan'))}<span class="cs-kind">Latihan</span><span class="cs-t">${l.exercises.length} soal di lembar kerja</span></a></li>`);
       if (steps.includes('kuis')) rows.push(`<li><a class="cs-row" href="${base}/kuis">${mark(done || stepDone(l, 'kuis'))}<span class="cs-kind">Kuis</span><span class="cs-t">${l.quiz.length} pertanyaan pilihan ganda</span></a></li>`);
@@ -1040,7 +1029,7 @@
               <div class="cl-head">
                 <div>
                   <h2 id="cc-list">Daftar pelajaran</h2>
-                  <p class="cl-hint">Klik pelajaran untuk melihat isinya. Tiap pelajaran berjalan urut: Modul, Materi, Latihan, lalu Kuis.</p>
+                  <p class="cl-hint">Klik pelajaran untuk melihat isinya. Tiap pelajaran berjalan urut: Materi, Latihan, lalu Kuis.</p>
                 </div>
               </div>
               <div class="curr-tools">
@@ -1177,7 +1166,6 @@
     const prev = lessons[lesson.index - 1];
     const next = lessons[lesson.index + 1];
     const steps = stepsOf(lesson);
-    const slides = (global.SLIDES && global.SLIDES[lesson.id]) || [];
     const subs = splitBody(lesson.body);
     const base = `#/pelajaran/${lesson.id}`;
     const nextStepOf = (s) => steps[steps.indexOf(s) + 1];
@@ -1202,17 +1190,10 @@
         ${extra}
       </header>`;
 
-    const modulPanel = steps.includes('modul') ? `
-      <section class="panel" data-panel="modul" aria-labelledby="ph-modul" hidden>
-        ${panelHead('modul', `Gambaran besar dalam ${slides.length} slide. Pindah slide dengan tombol panah, keyboard, atau geser di layar sentuh.`,
-          '<button class="btn btn-ghost btn-sm" type="button" data-print><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7L8 10.2 11.2 7M3 12.5h10"/></svg>Simpan PDF</button>')}
-        <div class="deck-host"></div>
-        <div class="panel-nav"><p class="panel-note">Sudah sampai slide terakhir? Lanjutkan ke materi lengkap.</p>${goNext('modul')}</div>
-      </section>` : '';
-
     const materiPanel = `
       <section class="panel" data-panel="materi" aria-labelledby="ph-materi" hidden>
-        ${panelHead('materi', `${subs.length} sub-materi. Baca berurutan; contoh interaktif di dalamnya bisa langsung dicoba.`)}
+        ${panelHead('materi', `${subs.length} bagian pendek. Baca berurutan, lihat contoh rumusnya bergerak, dan coba langsung yang interaktif.`,
+          '<button class="btn btn-ghost btn-sm" type="button" data-print><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7L8 10.2 11.2 7M3 12.5h10"/></svg>Simpan PDF</button>')}
         <div class="reader">
           <nav class="reader-toc" aria-label="Sub-materi">
             <div class="toc-head"><p class="reader-toc-title">Sub-materi</p><span class="toc-progress" data-toc-progress></span></div>
@@ -1274,7 +1255,6 @@
               <p class="lh-summary">${esc(lesson.summary)}</p>
               <ul class="lh-facts">
                 <li>${lesson.minutes} menit</li>
-                ${slides.length ? `<li>${slides.length} slide</li>` : ''}
                 <li>${subs.length} sub-materi</li>
                 ${lesson.exercises.length ? `<li>${lesson.exercises.length} latihan</li>` : ''}
                 ${lesson.quiz.length ? `<li>${lesson.quiz.length} kuis</li>` : ''}
@@ -1300,7 +1280,6 @@
           </div>
         </nav>
         <div class="container lesson-body">
-          ${modulPanel}
           ${materiPanel}
           ${latihanPanel}
           ${kuisPanel}
@@ -1354,7 +1333,6 @@
     /* ----- Status tahapan ----- */
 
     function stepMeta(s) {
-      if (s === 'modul') return stepDone(lesson, s) ? 'Selesai' : `${slides.length} slide`;
       if (s === 'materi') return stepDone(lesson, s) ? 'Selesai' : `${subs.length} bagian`;
       if (s === 'latihan') {
         const n = lesson.exercises.filter((_, i) => store.solved(lesson.id, i)).length;
@@ -1421,21 +1399,23 @@
       if (btn) btn.focus();
     });
 
-    /* ----- Langkah 1: Modul ----- */
+    /* ----- Langkah 1: Materi ----- */
 
-    let deck = null;
-    function initModul() {
-      const meta = { no: pad(lesson.no), level: lv.name, title: lesson.title };
-      deck = new XL.SlideDeck(panels.modul.querySelector('.deck-host'), slides, meta, {
-        finishLabel: 'Lanjut ke Materi',
-        onLast() { if (store.setStepFlag(lesson.id, 'modul')) refresh(); },
-        onFinish() { location.hash = `${base}/materi`; },
-      });
-      onLeave(() => deck.destroy());
-      panels.modul.querySelector('[data-print]').addEventListener('click', () => XL.printDeck(slides, meta));
+    /** Membuka dialog cetak untuk seluruh materi; di sana bisa pilih "Simpan sebagai PDF". */
+    function printMateri() {
+      const oldTitle = document.title;
+      const root = document.documentElement;
+      const oldTheme = root.dataset.theme;
+      root.dataset.theme = 'light'; // Kertasnya putih, jadi tinta mode gelap tidak akan terbaca.
+      document.body.classList.add('is-printing-materi');
+      document.title = `Selaras - ${pad(lesson.no)} - ${lesson.title}`;
+      global.addEventListener('afterprint', () => {
+        document.body.classList.remove('is-printing-materi');
+        document.title = oldTitle;
+        if (oldTheme) root.dataset.theme = oldTheme; else delete root.dataset.theme;
+      }, { once: true });
+      global.print();
     }
-
-    /* ----- Langkah 2: Materi ----- */
 
     let subIndex = 0;
     const subKey = (k) => `sub:${lesson.id}:${k}`;
@@ -1462,6 +1442,8 @@
       });
       XL.mountWidgets(host);
       XL.mountFigures(host);
+      XL.mountDemos(host, (global.DEMOS && global.DEMOS[lesson.id]) || []);
+      panels.materi.querySelector('[data-print]').addEventListener('click', printMateri);
       const toc = panels.materi.querySelector('.reader-toc');
       const tocToggle = toc.querySelector('.toc-toggle');
       const setTocOpen = (open) => { toc.classList.toggle('is-open', open); tocToggle.setAttribute('aria-expanded', String(open)); };
@@ -1517,7 +1499,7 @@
       }
     }
 
-    /* ----- Langkah 3: Latihan ----- */
+    /* ----- Langkah 2: Latihan ----- */
 
     let exIndex = 0;
     function initLatihan() {
@@ -1552,13 +1534,13 @@
       });
     }
 
-    /* ----- Langkah 4: Kuis ----- */
+    /* ----- Langkah 3: Kuis ----- */
 
     function initKuis() {
       panels.kuis.querySelectorAll('[data-q]').forEach((el, i) => setupQuiz(lesson, i, el, refresh));
     }
 
-    const INIT = { modul: initModul, materi: initMateri, latihan: initLatihan, kuis: initKuis };
+    const INIT = { materi: initMateri, latihan: initLatihan, kuis: initKuis };
 
     function scrollToSteps() {
       // Stepper menempel (sticky), jadi posisinya sendiri tidak bisa dipakai.
@@ -1580,8 +1562,6 @@
         if (a.dataset.step === s) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
       });
       if (!inited[s]) { inited[s] = true; INIT[s](); }
-      else if (s === 'modul' && deck) deck.go(deck.i, true);
-      if (s !== 'modul' && deck) deck.clearTimers();
       refresh();
       if (fromNav) {
         scrollToSteps();
@@ -3530,7 +3510,7 @@
           <section class="dash-card sf-how" aria-labelledby="sf-how-h">
             <h2 id="sf-how-h" class="dash-card-t">Cara mendapatkannya</h2>
             <ol class="sf-steps">
-              <li><strong>Tamatkan semua pelajaran di satu level.</strong> <span>Modul, materi, latihan, dan kuis di tiap pelajaran.</span></li>
+              <li><strong>Tamatkan semua pelajaran di satu level.</strong> <span>Materi, latihan, dan kuis di tiap pelajaran.</span></li>
               <li><strong>Lulus ujian akhir.</strong> <span>${EXAM_N} soal pilihan ganda yang diambil acak dari materi level itu. Lulus bila benar minimal ${EXAM_MIN} soal (${Math.round(EXAM_PASS * 100)}%). Tanpa batas waktu, dan boleh diulang dengan soal baru.</span></li>
               <li><strong>Sertifikat terbit atas namamu.</strong> <span>Bisa diunduh sebagai gambar atau PDF, ditambahkan ke LinkedIn, dan dicek keasliannya lewat kode.</span></li>
             </ol>
@@ -3989,7 +3969,7 @@
     main.removeAttribute('aria-busy'); // sisa halaman sebelumnya yang belum selesai memuat
 
     // Halaman pelajaran dan dataset butuh data yang dimuat terpisah: tunggu dulu.
-    const need = parts[0] === 'pelajaran' ? ['slides'] : parts[0] === 'dataset' ? ['datasets'] : parts[0] === 'latihan' ? ['drills'] : parts[0] === 'tantangan' ? ['challenges'] : (parts[0] === 'dashboard' || parts[0] === 'profil') ? ['drills', 'challenges'] : [];
+    const need = parts[0] === 'pelajaran' ? ['demos'] : parts[0] === 'dataset' ? ['datasets'] : parts[0] === 'latihan' ? ['drills'] : parts[0] === 'tantangan' ? ['challenges'] : (parts[0] === 'dashboard' || parts[0] === 'profil') ? ['drills', 'challenges'] : [];
     const wait = lazyData(need);
     if (wait) {
       main.setAttribute('aria-busy', 'true');
@@ -4228,10 +4208,10 @@
     route();
     hideBootSplash();
     showFlash();
-    // Muat data slide dan dataset di latar belakang saat peramban senggang, supaya
+    // Muat data contoh rumus dan dataset di latar belakang saat peramban senggang, supaya
     // halaman pelajaran terbuka seketika dan tetap tersedia saat offline.
     const idle = global.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
-    const prefetch = () => idle(() => { const w = lazyData(['slides', 'datasets']); if (w) w.catch(() => {}); });
+    const prefetch = () => idle(() => { const w = lazyData(['demos', 'datasets']); if (w) w.catch(() => {}); });
     if (document.readyState === 'complete') prefetch();
     else global.addEventListener('load', prefetch, { once: true });
     let lastSig = JSON.stringify([u && u.id, Auth.plan(), u && u.name]);

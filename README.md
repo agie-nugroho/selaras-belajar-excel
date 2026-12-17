@@ -1,6 +1,6 @@
 # Selaras — Belajar Excel, sel demi sel
 
-Platform belajar Microsoft Excel berbahasa Indonesia: 34 pelajaran dari Pemula sampai Mahir. Setiap pelajaran punya empat langkah: modul animasi, materi, latihan rumus yang diperiksa langsung, dan kuis.
+Platform belajar Microsoft Excel berbahasa Indonesia: 34 pelajaran dari Pemula sampai Mahir. Setiap pelajaran punya tiga langkah: materi dengan contoh rumus bergerak, latihan rumus yang diperiksa langsung, dan kuis.
 
 ## Fitur
 
@@ -34,7 +34,7 @@ js/sheet.js           Model dan tampilan lembar kerja
 js/app.js             Router dan halaman
 js/gamify.js          Level, check-in harian, pencapaian
 js/auth.js            Login (Supabase, atau mode pratinjau lokal)
-js/data/              Isi pelajaran, slide, dan referensi fungsi
+js/data/              Isi pelajaran, contoh rumus bergerak, dan referensi fungsi
 supabase/schema.sql   Tabel, RLS, dan fungsi server
 public/qris.png       Gambar QRIS toko (dipasang sendiri, lihat di bawah)
 tests/                Tes mesin rumus
