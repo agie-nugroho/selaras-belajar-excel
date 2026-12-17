@@ -1646,7 +1646,7 @@ table.data { font-size: var(--fs-sm); }
   .prose { font-size: 1.03rem; line-height: 1.78; }
   .prose code { white-space: normal; overflow-wrap: anywhere; }
   .prose .fig { margin-left: 0; margin-right: 0; }
-  .reader-nav { position: sticky; bottom: 0; z-index: 5; margin: var(--s5) calc(var(--s5) * -1) 0; padding: var(--s3) var(--s5); background: var(--paper); border-top: 1px solid var(--line); }
+  .reader-nav { position: sticky; bottom: 0; z-index: 5; --tepi: clamp(16px, 3vw, 24px); margin: var(--s5) calc(var(--tepi) * -1) 0; padding: var(--s3) var(--tepi); background: var(--paper); border-top: 1px solid var(--line); }
   .reader-count { white-space: nowrap; font-size: var(--fs-xs); }
 }
 @media (max-width: 32.5em) {
