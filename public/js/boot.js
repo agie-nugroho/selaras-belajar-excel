@@ -8,7 +8,12 @@
   var root = document.documentElement;
   var read = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
 
-  root.dataset.motion = read('xlbelajar:motion') === 'reduce' ? 'reduce' : 'full';
+  // Pilihan di footer menang; kalau belum pernah memilih, ikuti setelan perangkat.
+  var motion = read('xlbelajar:motion');
+  if (motion !== 'reduce' && motion !== 'full') {
+    motion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full';
+  }
+  root.dataset.motion = motion;
 
   var theme = read('xlbelajar:theme');
   if (theme !== 'dark' && theme !== 'light') {

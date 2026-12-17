@@ -95,8 +95,8 @@
         <text x="58" y="56" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="${C.lime}">=IF(…)</text>
         <path d="M110 76 H30 L16 88 L30 100 H110 Z" fill="#fff" stroke="${C.line}"/>
         <text x="66" y="92" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" fill="${C.ink}">"Lulus" / "Ulang"</text>
-        <rect x="40" y="0" width="44" height="22" rx="11" fill="${C.lime}"/>
-        <text x="62" y="15" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10" font-weight="800" fill="${C.ink}">LOGIKA</text>
+        <rect x="40" y="106" width="44" height="22" rx="11" fill="${C.lime}"/>
+        <text x="62" y="121" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10" font-weight="800" fill="${C.ink}">LOGIKA</text>
       </g>
       <g transform="translate(192 40) scale(0.98)">${figure('think')}</g>`,
     mahir: () => `${bg('#E4F1EC')}

@@ -878,10 +878,10 @@
       const here = nx && nx.lesson.level === L.id;
       return `<li><a class="lh-card" href="#/belajar/${L.id}">
           <span class="lh-art">${M ? M.levelArt(L.id) : ''}
-            <span class="lh-badges"><span class="lh-badge">Langkah ${k + 1}</span><span class="lh-badge ${free ? 'is-free' : 'is-pro'}">${free ? 'Gratis' : LOpen ? 'Pro · terbuka' : `${LOCK} Pro`}</span></span>
             ${here ? '<span class="lh-here">Kamu di sini</span>' : ''}
           </span>
           <span class="lh-body">
+            <span class="lh-badges"><span class="lh-badge">Langkah ${k + 1}</span><span class="lh-badge ${free ? 'is-free' : 'is-pro'}">${free ? 'Gratis' : LOpen ? 'Pro · terbuka' : `${LOCK} Pro`}</span></span>
             <span class="lh-k">Level ${L.num}</span>
             <span class="lh-t">${esc(L.name)}</span>
             <span class="lh-d">${esc(L.desc)}</span>
@@ -2392,7 +2392,7 @@
       <div class="container pt">
         ${pageHero({ kind: 'tantangan', eyebrow: 'Kasus kerja', title: 'Tantangan', lede: 'Kasus yang butuh beberapa fungsi sekaligus, dari rekap penjualan sampai umur piutang. Yang gratis tampil paling atas, lalu urut dari Mudah ke Sulit.',
           facts: [[list.length, 'kasus'], [nFree, 'gratis'], [xpTotal, 'XP tersedia']],
-          link: `<a class="ph-link" href="#/latihan">Belum lancar satu fungsi? <strong>Latihan per fungsi ${ARROW}</strong></a>` })}
+          link: `<a class="ph-link" href="#/latihan">Belum lancar satu fungsi? <strong>Latihan per <span class="nb">fungsi ${ARROW}</span></strong></a>` })}
         <section class="ch-progress" aria-label="Progres dan status langganan">
           <div class="ch-progress-main">
             <p class="pt-card-t">Progres kamu</p>
@@ -2463,7 +2463,7 @@
       if (!b || b.disabled) return;
       chState.page = Number(b.dataset.pg);
       apply();
-      main.querySelector('.ch-tools').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      main.querySelector('.ch-tools').scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' });
     });
     q.addEventListener('input', () => { chState.q = q.value; chState.page = 0; apply(); });
     for (const [id, key] of [['ch-lv', 'lv'], ['ch-domain', 'domain'], ['ch-status', 'status']]) {
@@ -3492,7 +3492,7 @@
       <span class="sf-medal${s.state === 'owned' || s.state === 'ready' ? '' : ' is-dim'}">${M ? M.badge(c.medal) : ''}</span>
       <div class="sf-body">
         <p class="sf-k">${L ? `Level ${L.num} · ${esc(L.name)}` : 'Sertifikat utama'}</p>
-        <h3 class="sf-t">${esc(c.title)}</h3>
+        <h2 class="sf-t">${esc(c.title)}</h2>
         <p class="sf-d">${desc}</p>
         ${body}
         ${cta ? `<div class="sf-act">${cta}</div>` : ''}
@@ -3855,8 +3855,6 @@
           <section aria-labelledby="lb-h">
             <h2 class="sec-h" id="lb-h">Papan peringkat</h2>
             <div id="lb-body" aria-live="polite"><p class="lb-empty">Memuat peringkat…</p></div>
-            <h2 class="sec-h" id="ach-h" style="margin-top:var(--s7)">Pencapaian</h2>
-            <div aria-labelledby="ach-h">${achievementsHTML()}</div>
           </section>
           <aside class="lb-side">
             <div class="lb-card">
@@ -3878,6 +3876,10 @@
             </div>
           </aside>
         </div>
+        <section class="lb-ach" aria-labelledby="ach-h">
+          <h2 class="sec-h" id="ach-h">Pencapaian</h2>
+          ${achievementsHTML()}
+        </section>
       </div>`;
 
     const body = document.getElementById('lb-body');
@@ -3970,10 +3972,11 @@
   function viewNotFound() {
     main.innerHTML = `
       <div class="container notfound">
+        ${global.Mascot ? global.Mascot.svg('think', { className: 'notfound-m' }) : ''}
         <p class="eyebrow">#REF!</p>
         <h1 class="display" tabindex="-1">Halaman ini tidak ditemukan</h1>
-        <p>Alamatnya mungkin salah ketik, atau pelajarannya sudah dipindahkan.</p>
-        <p><a class="btn btn-primary" href="#/belajar">Ke halaman Belajar</a></p>
+        <p>Alamatnya mungkin salah ketik, atau halamannya sudah dipindahkan.</p>
+        <div class="btns"><a class="btn btn-primary" href="#/belajar">Lihat semua pelajaran</a><a class="btn btn-ghost" href="#/">Ke beranda</a></div>
       </div>`;
     return 'Halaman tidak ditemukan';
   }
@@ -4101,7 +4104,9 @@
     document.title = navKey === 'home' ? `${SITE} — ${title}` : `${title} · ${SITE}`;
     document.body.dataset.page = navKey || 'other';
     acct.renderNav();
-    nav.querySelectorAll('[data-nav]').forEach((a) => {
+    // Menu bawah disembunyikan di halaman mengerjakan (pelajaran, soal, ujian, bayar) dan formulir akun.
+    document.body.classList.toggle('is-focus', ['latihan-harian', 'masuk', 'daftar', 'lupa-sandi', 'sandi-baru'].includes(parts[0]) || (parts.length > 1 && ['pelajaran', 'latihan', 'tantangan', 'ujian', 'langganan', 'pembayaran'].includes(parts[0])));
+    document.querySelectorAll('[data-nav]').forEach((a) => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });

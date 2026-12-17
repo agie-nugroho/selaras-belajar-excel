@@ -94,9 +94,9 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
 
 /* ---------- Halaman masuk/daftar ---------- */
 .auth { padding: var(--s8) 0 var(--s9); }
-.auth-inner { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: var(--s8); align-items: start; }
+.auth-inner { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: var(--s6); align-items: stretch; }
 .auth-card {
-  display: grid; gap: var(--s4);
+  display: grid; gap: var(--s4); align-content: center;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl);
   padding: var(--s7) var(--s6); box-shadow: var(--shadow);
 }
@@ -364,7 +364,7 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
   .auth-inner { grid-template-columns: minmax(0, 1fr); max-width: 560px; margin: 0 auto; gap: var(--s5); }
   .auth-aside { position: static; padding: var(--s5); }
   .auth-art { display: none; }
-  .plans { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
+  .plans { gap: var(--s3); }
   .checkout-grid { grid-template-columns: minmax(0, 1fr); }
   .co-summary { position: static; order: -1; }
   .qr-pay ~ .co-summary { order: 0; }
@@ -474,3 +474,6 @@ html[data-motion="reduce"] .co-done-ico.is-wait::after { animation: none; }
 .qr-timer.is-low strong { color: var(--red); }
 .qr-deadline { margin: 0; font-size: var(--fs-xs); color: var(--ink-3); text-align: center; }
 .qr-id { font-family: var(--font-mono, monospace); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+@media (max-width: 719.98px) { .plans { grid-template-columns: minmax(0, 1fr); max-width: 560px; } }
+/* Tiga kolom sempit: label naik ke tepi kartu supaya tidak menutupi nama paket. */
+@media (min-width: 720px) and (max-width: 1100px) { .plan .plan-flag { top: -13px; } }
