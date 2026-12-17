@@ -154,7 +154,7 @@
     s += pill(12, 140 - 4 - 46, 'Name Box', { size: 11 });
     s += pill(626, 140 - 4 - 46, 'Formula Bar', { size: 11, anchor: 'end' });
     s += pill(206, 305, 'Tab worksheet', { size: 11 });
-    s += pill(330, 333, 'Status Bar', { size: 11 });
+    s += pill(14, 333, 'Status Bar', { size: 11 });
     s += pill(470, 236, 'Sel aktif D3', { size: 11, fill: C.deep, color: C.lime });
     return { svg: svg(W, 360, s, '', 'Tampilan jendela Excel dengan label Ribbon, Name Box, Formula Bar, tab worksheet, dan Status Bar'), cap: 'Sel D3 aktif. Kotak kiri atas menunjukkan alamatnya, kotak fx menunjukkan rumusnya, dan selnya menampilkan hasil.' };
   };

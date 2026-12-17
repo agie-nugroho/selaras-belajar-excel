@@ -288,6 +288,15 @@
     return { raw: text };
   }
 
+  /** Tambah (d=1) atau kurangi (d=-1) jumlah angka desimal pada kode format. */
+  function bumpDecimals(code, d) {
+    if (code && XL.isDateCode(code)) return code;
+    return (code && !/^general$/i.test(code) ? code : '0').replace(/0(?:\.([0#]+))?(?=[^0#.]*$)/, (m, dec = '') => {
+      const n = Math.max(0, Math.min(10, dec.length + d));
+      return n ? '0.' + '0'.repeat(n) : '0';
+    });
+  }
+
   function rawToEditText(cell) {
     if (!cell) return '';
     const raw = cell.raw;
@@ -324,7 +333,10 @@
         highlight: null,         // { r1, c1, r2, c2 }
         initial: null,           // { r, c }
         layoutKey: null,         // kunci localStorage untuk mengingat lebar kolom & tinggi baris
+        chrome: null,            // { file, tab } -> bingkai ala Excel (judul, ribbon, tab lembar)
       }, opts || {});
+      // Baris Excel lebih rapat; di layar sentuh tetap 28 supaya mudah diketuk.
+      this.rowH = this.opts.chrome && !(global.matchMedia && matchMedia('(pointer: coarse)').matches) ? 24 : 28;
       this.id = 'sheet' + (++uid);
       this.sel = { r: 0, c: 0, r2: 0, c2: 0 };
       if (this.opts.initial) this.sel = { r: this.opts.initial.r, c: this.opts.initial.c, r2: this.opts.initial.r, c2: this.opts.initial.c };
@@ -352,13 +364,30 @@
       const m = this.model;
       this.root.classList.add('sheet');
       this.root.innerHTML = '';
+      this.root.style.setProperty('--row-h', this.rowH + 'px');
+      const chrome = o.chrome ? XL.sheetChrome(this, o.chrome) : null;
+      if (chrome) {
+        this.root.classList.add('sheet--xl');
+        this.root.appendChild(chrome.top);
+      }
 
       if (o.formulaBar) {
         const bar = document.createElement('div');
         bar.className = 'sheet-bar';
-        this.nameBox = document.createElement('output');
+        this.nameBox = document.createElement('input');
         this.nameBox.className = 'sheet-namebox';
-        this.nameBox.setAttribute('aria-label', 'Sel aktif');
+        this.nameBox.type = 'text';
+        this.nameBox.spellcheck = false;
+        this.nameBox.autocomplete = 'off';
+        this.nameBox.setAttribute('aria-label', 'Name Box: sel aktif. Ketik alamat lalu Enter untuk berpindah.');
+        this.nameBox.addEventListener('focus', () => this.nameBox.select());
+        this.nameBox.addEventListener('blur', () => this.updateSelection(false));
+        this.nameBox.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' && e.key !== 'Escape') return;
+          e.preventDefault();
+          if (e.key === 'Enter') this.goTo(this.nameBox.value);
+          this.scroll.focus({ preventScroll: true });
+        });
         const fx = document.createElement('span');
         fx.className = 'sheet-fx';
         fx.textContent = 'fx';
@@ -369,7 +398,21 @@
         this.barInput.spellcheck = false;
         this.barInput.autocomplete = 'off';
         this.barInput.setAttribute('aria-label', 'Isi sel aktif');
-        bar.append(this.nameBox, fx, this.barInput);
+        if (o.editable) {
+          // Tombol ✕ dan ✓ seperti di Formula Bar; hanya aktif saat sel sedang diisi.
+          const ok = document.createElement('span');
+          ok.className = 'sheet-okno';
+          ok.innerHTML = '<button type="button" data-ed="no" tabindex="-1" title="Batal (Esc)" aria-label="Batalkan isi sel">✕</button><button type="button" data-ed="ok" tabindex="-1" title="Simpan (Enter)" aria-label="Simpan isi sel">✓</button>';
+          ok.addEventListener('mousedown', (e) => e.preventDefault());
+          ok.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-ed]');
+            if (!b || !this.editing) return;
+            if (b.dataset.ed === 'ok') this.commitEdit(true);
+            else { this.cancelEdit(); this.scroll.focus({ preventScroll: true }); }
+          });
+          bar.classList.add('has-okno');
+          bar.append(this.nameBox, ok, fx, this.barInput);
+        } else bar.append(this.nameBox, fx, this.barInput);
         this.root.appendChild(bar);
         this.barInput.addEventListener('focus', () => this.onBarFocus());
         this.barInput.addEventListener('input', () => this.onEditorInput(this.barInput));
@@ -511,9 +554,11 @@
       this.live.setAttribute('aria-live', 'polite');
       this.root.appendChild(this.live);
 
+      if (chrome) this.root.appendChild(chrome.foot);
       if (o.statusBar) {
         this.status = document.createElement('div');
         this.status.className = 'sheet-status';
+        this.status.innerHTML = '<span></span><span></span>';
         this.root.appendChild(this.status);
       }
 
@@ -641,7 +686,7 @@
     setRowHeight(r, h) {
       h = Math.max(20, Math.min(240, Math.round(h)));
       this.rowEls[r].style.setProperty('--row-h', h + 'px');
-      this.rowEls[r].classList.toggle('is-sized', h !== 28);
+      this.rowEls[r].classList.toggle('is-sized', h !== this.rowH);
     }
 
     /** Lebar yang pas untuk isi terpanjang di kolom (klik ganda pada batas kolom). */
@@ -672,7 +717,7 @@
       // Klik ganda pada batas: kolom menyesuaikan isi, baris kembali ke tinggi semula.
       if (this.lastGrip && this.lastGrip.el === grip && now - this.lastGrip.t < 350) {
         this.lastGrip = null;
-        if (isCol) this.autoFitCol(idx); else this.setRowHeight(idx, 28);
+        if (isCol) this.autoFitCol(idx); else this.setRowHeight(idx, this.rowH);
         this.afterResize();
         return;
       }
@@ -725,7 +770,7 @@
       const k = this.opts.layoutKey;
       if (!k) return;
       const heights = {};
-      this.rowEls.forEach((tr, r) => { const h = tr.style.getPropertyValue('--row-h'); if (h && h !== '28px') heights[r] = parseInt(h, 10); });
+      this.rowEls.forEach((tr, r) => { const h = tr.style.getPropertyValue('--row-h'); if (h && h !== this.rowH + 'px') heights[r] = parseInt(h, 10); });
       try { localStorage.setItem('xlbelajar:layout:' + k, JSON.stringify({ w: this.widths, h: heights })); } catch (e) { /* abaikan */ }
     }
 
@@ -743,7 +788,7 @@
     /** Kembalikan lebar kolom & tinggi baris ke ukuran awal. */
     resetLayout() {
       this.widths.forEach((w, c) => this.setColWidth(c, this.opts.colWidths[c] || this.opts.defaultColWidth));
-      this.rowEls.forEach((tr, r) => this.setRowHeight(r, 28));
+      this.rowEls.forEach((tr, r) => this.setRowHeight(r, this.rowH));
       this.afterResize();
     }
 
@@ -794,7 +839,7 @@
       this.prevSel.push(active);
 
       const addr = XL.toAddress(this.sel.r, this.sel.c);
-      if (this.nameBox) this.nameBox.textContent = multi ? `${XL.toAddress(r0, c0)}:${XL.toAddress(r1, c1)}` : addr;
+      if (this.nameBox && document.activeElement !== this.nameBox) this.nameBox.value = multi ? `${XL.toAddress(r0, c0)}:${XL.toAddress(r1, c1)}` : addr;
       if (this.barInput && !this.editing) {
         this.barInput.value = rawToEditText(this.model.getCell(this.sel.r, this.sel.c));
         this.barInput.readOnly = !this.canEdit(this.sel.r, this.sel.c);
@@ -810,7 +855,7 @@
     scrollToActive() {
       const td = this.tds[this.sel.r][this.sel.c];
       const sc = this.scroll;
-      const headH = 28;
+      const headH = this.rowH;
       const headW = 40;
       const top = td.offsetTop;
       const left = td.offsetLeft;
@@ -822,16 +867,20 @@
 
     updateStatus() {
       if (!this.status) return;
+      const ed = this.editing;
+      this.root.classList.toggle('is-typing', !!ed);
+      this.status.firstChild.textContent = !ed ? 'Siap' : ed.mode === 'edit' ? 'Edit' : 'Masukkan';
+      this.say('');
+      if (ed) return;
       const { r0, r1, c0, c1 } = this.range();
       if (r0 === r1 && c0 === c1) {
         const entry = this.model.values.get(key(this.sel.r, this.sel.c));
         const cell = this.model.getCell(this.sel.r, this.sel.c);
-        if (entry && isErr(entry.v) && entry.v.message) this.status.textContent = `${entry.v.code}: ${entry.v.message}`;
+        if (entry && isErr(entry.v) && entry.v.message) this.say(`${entry.v.code}: ${entry.v.message}`);
         else if (entry && entry.spillFrom) {
           const [or, oc] = entry.spillFrom.split(':').map(Number);
-          this.status.textContent = `Hasil spill dari rumus di ${XL.toAddress(or, oc)}`;
-        } else if (cell && this.opts.isLocked && this.opts.isLocked(this.sel.r, this.sel.c) && this.opts.editable) this.status.textContent = 'Sel ini terkunci.';
-        else this.status.textContent = 'Siap';
+          this.say(`Hasil spill dari rumus di ${XL.toAddress(or, oc)}`);
+        } else if (cell && this.opts.isLocked && this.opts.isLocked(this.sel.r, this.sel.c) && this.opts.editable) this.say('Sel ini terkunci.');
         return;
       }
       let count = 0;
@@ -849,7 +898,70 @@
       if (numCount) parts.push(`Rata-rata: ${XL.formatValue(sum / numCount, '#,##0.##')}`);
       parts.push(`Hitung: ${count}`);
       if (numCount) parts.push(`Jumlah: ${XL.formatValue(sum, '#,##0.##')}`);
-      this.status.textContent = parts.join('   ·   ');
+      this.say(parts.join('   ·   '));
+    }
+
+    /** Keterangan di sisi kanan bilah status. */
+    say(text) {
+      if (this.status) this.status.lastChild.textContent = text;
+    }
+
+    /** Name Box: pindah ke alamat atau range yang diketik, misalnya C5 atau B2:D6. */
+    goTo(text) {
+      const p = String(text).split(':').map((t) => XL.parseAddress(t));
+      if (p.length > 2 || p.some((a) => !a || a.r < 0 || a.r >= this.model.rows || a.c >= this.model.cols)) return false;
+      const z = p[1] || p[0];
+      this.sel = { r: p[0].r, c: p[0].c, r2: z.r, c2: z.c };
+      this.updateSelection();
+      return true;
+    }
+
+    /** AutoSum: usulkan SUM dari deret angka di atas sel, atau di kirinya. */
+    autoSum() {
+      const { r, c } = this.sel;
+      if (!this.canEdit(r, c)) { this.say('Sel ini terkunci. Pilih sel kosong dulu.'); return; }
+      const num = (rr, cc) => { const e = this.model.values.get(key(rr, cc)); return !!e && typeof e.v === 'number'; };
+      let r0 = r; let c0 = c;
+      while (r0 > 0 && num(r0 - 1, c)) r0--;
+      if (r0 === r) while (c0 > 0 && num(r, c0 - 1)) c0--;
+      const rg = r0 < r ? [r0, c, r - 1, c] : c0 < c ? [r, c0, r, c - 1] : null;
+      this.startEdit('enter', rg ? `=SUM(${XL.toAddress(rg[0], rg[1])}:${XL.toAddress(rg[2], rg[3])})` : '=SUM(');
+    }
+
+    /** Ganti format angka semua sel pilihan yang boleh diubah. */
+    setFormat(fn) {
+      const { r0, r1, c0, c1 } = this.range();
+      const changes = [];
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          if (!this.canEdit(r, c)) continue;
+          const cell = this.model.getCell(r, c);
+          changes.push({ r, c, raw: cell ? cell.raw : '', f: fn(cell ? cell.f : null) });
+        }
+      }
+      if (changes.length) this.apply(changes); else this.say('Sel ini terkunci, formatnya tidak bisa diubah.');
+    }
+
+    /** Warnai sel yang dirujuk rumus yang sedang diketik, seperti Excel. */
+    paintRefs(text) {
+      (this.refMarks || []).forEach((el) => el.remove());
+      this.refMarks = [];
+      if (!text || text[0] !== '=') return;
+      const seen = [];
+      const bare = text.replace(/"[^"]*"?/g, (m) => ' '.repeat(m.length));
+      for (const m of bare.matchAll(/(?<![A-Za-z0-9_$.!])(\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?(?![A-Za-z0-9_(])/g)) {
+        const a = XL.parseAddress(m[1]);
+        const z = m[2] ? XL.parseAddress(m[2]) : a;
+        const id = [Math.min(a.r, z.r), Math.min(a.c, z.c), Math.max(a.r, z.r), Math.max(a.c, z.c)];
+        if (id[0] < 0 || id[2] >= this.model.rows || id[3] >= this.model.cols || seen.includes(String(id))) continue;
+        seen.push(String(id));
+        const box = document.createElement('div');
+        box.className = 'ref-mark';
+        box.dataset.k = (seen.length - 1) % 5;
+        this.scroll.appendChild(box);
+        this.placeBox(box, ...id);
+        this.refMarks.push(box);
+      }
     }
 
     /* ---------- Seleksi & navigasi ---------- */
@@ -1058,6 +1170,8 @@
       this.sel.c2 = c;
       this.updateSelection(false);
       this.editing = { r, c, mode: 'edit', original: this.barInput.value, input: this.barInput, inCell: false };
+      this.paintRefs(this.barInput.value);
+      this.updateStatus();
     }
 
     onEditorInput(source) {
@@ -1070,6 +1184,8 @@
     syncEditors(source) {
       if (!this.editing) return;
       const val = source.value;
+      this.paintRefs(val);
+      this.updateStatus();
       if (this.barInput && source !== this.barInput) this.barInput.value = val;
       if (!this.editing.inCell) {
         const td = this.tds[this.editing.r][this.editing.c];
@@ -1222,6 +1338,7 @@
       this.editRange = null;
       this.editing = null;
       this.lastRef = null;
+      this.paintRefs();
       if (this.refBox) this.refBox.hidden = true;
       if (this.assist) this.assist.hide();
       if (ed.inCell) {
@@ -1258,6 +1375,7 @@
       this.editing = null;
       this.editRange = null;
       this.lastRef = null;
+      this.paintRefs();
       if (this.refBox) this.refBox.hidden = true;
       if (this.assist) this.assist.hide();
       if (ed.inCell) {
@@ -1541,5 +1659,6 @@
   XL.SheetModel = SheetModel;
   XL.SheetView = SheetView;
   XL.interpretInput = interpretInput;
+  XL.bumpDecimals = bumpDecimals;
   XL.DATE_FMT = DATE_FMT;
 })(window);

@@ -26,6 +26,7 @@ import './gamify.js';
 import './formula.js';
 import './sheet.js';
 import './formula-assist.js';
+import './ribbon.js';
 import './data/lessons.js';
 import './data/reference.js';
 import './widgets.js';

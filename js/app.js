@@ -463,12 +463,12 @@
     return `<span class="step-dots" aria-hidden="true">${stepsOf(lesson).map((s) => `<i class="${done || stepDone(lesson, s) ? 'on' : ''}" title="${STEP_INFO[s].name}"></i>`).join('')}</span>`;
   }
 
-  /** Membuat SheetModel dari data latihan. */
-  function buildModel(data, size) {
+  /** Membuat SheetModel dari data latihan. minRows/minCols menambah sel kosong di tepi seperti lembar Excel. */
+  function buildModel(data, size, minRows = 0, minCols = 0) {
     const width = data.reduce((m, r) => Math.max(m, r.length), 0);
     const rows = size ? size[0] : Math.max(data.length + 2, 6);
     const cols = size ? size[1] : Math.max(width + 1, 4);
-    return new XL.SheetModel(rows, cols).load(data);
+    return new XL.SheetModel(Math.max(rows, minRows), Math.max(cols, minCols)).load(data);
   }
 
   /* Fungsi yang dijalankan saat pindah halaman (hentikan timer, dsb.). */
@@ -1130,6 +1130,56 @@
 
   let lessonPage = null; // { id, show(step) } untuk pelajaran yang sedang terbuka
 
+  /** Lembar soal yang sel jawabannya sudah diisi kunci dan dihitung. */
+  function solvedModel(ex) {
+    const m = buildModel(ex.data, ex.size, SHEET_ROWS, SHEET_COLS);
+    const target = rangeCells(ex.answer, ex.fill);
+    for (const { r, c } of target.cells) m.setCell(r, c, XL.shiftFormula(ex.solution, r - target.a.r, c - target.a.c), ex.answerFormat || undefined);
+    return m.recalc();
+  }
+
+  /**
+   * Potongan lembar yang menunjukkan hasil akhir: sel jawaban, label barisnya,
+   * dan judul kolomnya. Hanya nilai yang ditampilkan, rumusnya tetap rahasia.
+   */
+  function expectedHTML(ex, showNeed = true) {
+    const m = solvedModel(ex);
+    const { a, b } = rangeCells(ex.answer, ex.fill);
+    let { r: r1, c: c1 } = b;
+    // Hasil yang meluber (spill) ikut ditampilkan semua.
+    for (const [k, v] of m.values) {
+      if (v.spillFrom !== `${a.r}:${a.c}`) continue;
+      const [r, c] = k.split(':').map(Number);
+      r1 = Math.max(r1, r); c1 = Math.max(c1, c);
+    }
+    const raw = (r, c) => { const cell = r >= 0 && c >= 0 ? m.getCell(r, c) : null; return cell && cell.raw !== '' && cell.raw !== null ? cell : null; };
+    // Label baris: kolom paling kiri yang masih menyambung dengan sel jawaban.
+    let lab = a.c;
+    if (b.r > a.r) while (lab > 0 && !raw(a.r, lab - 1)) lab--; // lewati kolom jawaban soal lain yang masih kosong
+    while (raw(a.r, lab - 1)) lab--;
+    const isLabel = (r, c) => { const cell = raw(r, c); return !!cell && (cell.s === 'h' || (typeof cell.raw === 'string' && cell.raw[0] !== '=')); };
+    const cols = lab < a.c && raw(a.r, lab) ? [lab] : [];
+    for (let c = a.c; c <= c1; c++) cols.push(c);
+    const rows = isLabel(a.r - 1, a.c) ? [a.r - 1] : [];
+    for (let r = a.r; r <= r1; r++) rows.push(r);
+    const inAns = (r, c) => r >= a.r && c >= a.c;
+    const td = (r, c) => {
+      const v = m.valueAt(r, c);
+      const cls = [inAns(r, c) ? 'is-out' : '', typeof v === 'number' ? 'is-num' : '', typeof v === 'boolean' ? 'is-bool' : '', !inAns(r, c) && r < a.r ? 'is-head' : ''].filter(Boolean).join(' ');
+      return `<td${cls ? ` class="${cls}"` : ''}>${esc(m.displayText(r, c))}</td>`;
+    };
+    const need = showNeed && ex.requires ? ex.requires : [];
+    return `
+      <section class="expect" aria-label="Hasil yang diharapkan">
+        <p class="expect-t">Hasil yang diharapkan</p>
+        <div class="expect-scroll" tabindex="0" role="region" aria-label="Tabel hasil yang diharapkan"><table class="expect-grid">
+          <thead><tr><td></td>${cols.map((c) => `<th scope="col">${XL.indexToCol(c)}</th>`).join('')}</tr></thead>
+          <tbody>${rows.map((r) => `<tr><th scope="row">${r + 1}</th>${cols.map((c) => td(r, c)).join('')}</tr>`).join('')}</tbody>
+        </table></div>
+        <p class="expect-d">${r1 > a.r || c1 > a.c ? 'Sel hijau akan' : `Sel <code>${ex.answer}</code> akan`} berisi ini kalau rumusmu benar.${need.length ? ` Pakai fungsi ${need.map((f) => `<code>${f}</code>`).join(' dan ')}.` : ''}${!ex.fill && (r1 > a.r || c1 > a.c) ? ` Cukup isi <code>${ex.answer}</code>, sisanya terisi sendiri.` : ''}</p>
+      </section>`;
+  }
+
   /** Markup satu soal latihan. Dipakai di halaman pelajaran dan Latihan Harian. */
   function exerciseHTML(ex, i, total, nextHtml, opts = {}) {
     const id = opts.idPrefix || 'ex';
@@ -1138,7 +1188,10 @@
           <article class="exercise" id="${id}-${i}" data-ex="${i}" ${tabbed ? `role="tabpanel" aria-labelledby="${id}t-${i}"` : `aria-labelledby="${id}-${i}-t"`}${opts.visible ? '' : ' hidden'}>
             <div class="ex-head"><span class="ex-no">${opts.label || `Soal ${i + 1}/${total}`}</span><h3 class="ex-title" id="${id}-${i}-t">${esc(ex.title)}</h3><span class="ex-badge">${CHECK} Benar</span></div>
             <p class="ex-prompt">${ex.prompt}</p>
-            <div class="ex-sheet"></div>
+            <div class="ex-work">
+              ${expectedHTML(ex)}
+              <div class="ex-sheet"></div>
+            </div>
             <div class="ex-bar">
               <p class="ex-where">Jawaban di <span class="mono">${ex.fill ? `${ex.answer}:${ex.fill}` : ex.answer}</span></p>
               <div class="ex-actions">
@@ -1209,7 +1262,7 @@
             <div class="reader-nav">
               <button class="btn btn-ghost" type="button" data-sub-prev aria-label="Sub-materi sebelumnya">${ARROW_L}<span class="rn-label">Sebelumnya</span></button>
               <span class="reader-count" aria-live="polite"></span>
-              <button class="btn btn-primary" type="button" data-sub-next>Berikutnya ${ARROW}</button>
+              <button class="btn btn-primary" type="button" data-sub-next><span class="rn-next"><small>Berikutnya</small><span data-next-title></span></span> ${ARROW}</button>
               <a class="btn btn-primary" data-sub-done href="${nextStepOf('materi') ? `${base}/${nextStepOf('materi')}` : base}" hidden>${nextStepOf('materi') ? `Lanjut ke ${STEP_INFO[nextStepOf('materi')].name}` : 'Selesai'} ${ARROW}</a>
             </div>
           </div>
@@ -1220,7 +1273,7 @@
       <section class="panel" data-panel="latihan" aria-labelledby="ph-latihan" hidden>
         ${panelHead('latihan', `${lesson.exercises.length} soal. Kerjakan langsung di lembar seperti di Excel, lalu tekan Periksa.`, '<span class="panel-count" data-ex-count></span>')}
         <ol class="how" aria-label="Cara mengerjakan">
-          <li><span>1</span><p>Klik sel yang disorot kuning, lalu ketik rumusnya. Bisa juga lewat bilah <b>fx</b>.</p></li>
+          <li><span>1</span><p>Lihat <b>Hasil yang diharapkan</b>, lalu klik sel kuning dan ketik rumusnya. Bisa juga lewat bilah <b>fx</b>.</p></li>
           <li><span>2</span><p>Sel data dikunci. Sel kosong lain boleh kamu pakai untuk mencoba-coba.</p></li>
           <li><span>3</span><p>Tekan Periksa. Kalau rumus perlu disalin ke bawah, cukup isi sel pertama.</p></li>
         </ol>
@@ -1479,6 +1532,7 @@
       const last = i === subs.length - 1;
       panels.materi.querySelector('[data-sub-prev]').disabled = i === 0;
       panels.materi.querySelector('[data-sub-next]').hidden = last;
+      if (!last) panels.materi.querySelector('[data-next-title]').textContent = subs[i + 1].title;
       panels.materi.querySelector('[data-sub-done]').hidden = !last;
       panels.materi.querySelector('.reader-count').textContent = `${i + 1} / ${subs.length}`;
       const allSeen = store.stepFlag(lesson.id, 'materi');
@@ -1602,11 +1656,15 @@
     return typeof v === 'string' && !XL.isErr(v) ? `"${t}"` : t;
   }
 
+  /** Ukuran lembar minimal, supaya terasa seperti lembar Excel dan ada tempat mencoba-coba. */
+  const SHEET_ROWS = 15;
+  const SHEET_COLS = 12;
+
   function setupExercise(lesson, ex, index, el, onProgress) {
     const xpKey = `ex:${lesson.id}:${index}`;
     const target = rangeCells(ex.answer, ex.fill);
     const fmt = ex.answerFormat;
-    const baseModel = () => buildModel(ex.data, ex.size);
+    const baseModel = () => buildModel(ex.data, ex.size, SHEET_ROWS, SHEET_COLS);
     // Sel jawaban sudah diberi format angka, sama seperti lembar kerja yang disiapkan guru.
     const preparedModel = () => {
       const m = baseModel();
@@ -1622,13 +1680,6 @@
       const cell = base.getCell(r, c);
       return !!(cell && cell.raw !== '');
     };
-    const fillCells = (m, formula) => {
-      for (const { r, c } of target.cells) {
-        const src = XL.shiftFormula(formula, r - target.a.r, c - target.a.c);
-        m.setCell(r, c, src, fmt || undefined);
-      }
-      return m.recalc();
-    };
 
     const fb = el.querySelector('.feedback');
     let solved = !!store.solved(lesson.id, index);
@@ -1636,8 +1687,10 @@
     const view = new XL.SheetView(el.querySelector('.ex-sheet'), model, {
       editable: true,
       isLocked,
-      colWidths: ex.widths || [],
+      colWidths: Array.from({ length: Math.max(...ex.data.map((r) => r.length)) }, (_, c) => (ex.widths || [])[c] || 96),
+      defaultColWidth: 72,
       layoutKey: `ex:${lesson.id}:${index}`,
+      chrome: { file: `${plain(ex.title)}.xlsx`, tab: 'Sheet1' },
       label: `Spreadsheet latihan ${lesson.no}.${index + 1}`,
       highlight: { r1: target.a.r, c1: target.a.c, r2: target.b.r, c2: target.b.c },
       initial: { r: target.a.r, c: target.a.c },
@@ -1646,6 +1699,12 @@
         if (el.classList.contains('is-solved')) { el.classList.remove('is-solved'); setFeedback(null, ''); }
       },
     });
+    // Begitu lembar tampil, geser ke sel jawaban; di HP kolomnya sering di luar layar.
+    new ResizeObserver((_, ro) => {
+      if (!view.scroll.clientWidth) return;
+      ro.disconnect();
+      view.scrollToActive();
+    }).observe(view.scroll);
 
     const setFeedback = (kind, html) => {
       fb.className = 'feedback' + (kind ? ' feedback--' + kind : '');
@@ -1681,7 +1740,7 @@
           const cur = model.getCell(r, c);
           const braw = b ? b.raw : '';
           const craw = cur ? cur.raw : '';
-          if (braw !== craw) changes.push({ r, c, raw: braw, f: b ? b.f : null, s: b ? b.s : null });
+          if (braw !== craw || (b ? b.f : null) != (cur ? cur.f : null)) changes.push({ r, c, raw: braw, f: b ? b.f : null, s: b ? b.s : null });
         }
       }
       if (changes.length) view.setCells(changes);
@@ -1741,7 +1800,7 @@
         if (problem) { setFeedback('bad', problem); return; }
       }
 
-      const expected = fillCells(baseModel(), ex.solution);
+      const expected = solvedModel(ex);
       model.recalc();
       let mismatch = null;
       for (const { r, c } of target.cells) {
@@ -2075,6 +2134,7 @@
               <div><dt>Sel yang diisi</dt><dd><span class="ws-chip mono">${cells}</span></dd></div>
               ${(ex.requires || []).length ? `<div><dt>Fungsi wajib</dt><dd>${ex.requires.map((f) => `<span class="ws-chip mono">${f}</span>`).join('')}</dd></div>` : ''}
             </dl>
+            ${expectedHTML(ex, false)}
             ${o.extra || ''}
             <div class="ws-help">
               <p class="ws-help-t">Bantuan${ex.hints ? ` · ${ex.hints.length} petunjuk` : ''}</p>

@@ -14,11 +14,11 @@ const LV = new Set(['Mudah', 'Sedang', 'Sulit']);
 const DOMAINS = new Set(CHALLENGES.domains.map((x) => x.id));
 
 /** Sama dengan buildModel() di js/app.js. */
-function buildModel(data, size) {
+function buildModel(data, size, minRows = 0, minCols = 0) {
   const width = data.reduce((m, r) => Math.max(m, r.length), 0);
   const rows = size ? size[0] : Math.max(data.length + 2, 6);
   const cols = size ? size[1] : Math.max(width + 1, 4);
-  return new XL.SheetModel(rows, cols).load(data);
+  return new XL.SheetModel(Math.max(rows, minRows), Math.max(cols, minCols)).load(data);
 }
 
 function checkSheet(ex, at, mustUse) {
@@ -38,6 +38,11 @@ function checkSheet(ex, at, mustUse) {
     }
   }
   model.recalc();
+  // Lembar di halaman soal diberi baris/kolom kosong tambahan; hasilnya tidak boleh ikut berubah.
+  const wide = buildModel(ex.data, ex.size, 15, 12);
+  for (let r = a.r; r <= b.r; r++) for (let c = a.c; c <= b.c; c++) wide.setCell(r, c, XL.shiftFormula(ex.solution, r - a.r, c - a.c), ex.answerFormat);
+  wide.recalc();
+  for (let r = 0; r < model.rows; r++) for (let c = 0; c < model.cols; c++) if (model.displayText(r, c) !== wide.displayText(r, c)) bad(at, `${XL.toAddress(r, c)} berubah di lembar besar: ${model.displayText(r, c)} -> ${wide.displayText(r, c)}`);
   for (let r = a.r; r <= b.r; r++) {
     for (let c = a.c; c <= b.c; c++) {
       const v = model.valueAt(r, c);
@@ -66,6 +71,12 @@ for (const fn of DRILLS.fns) {
     checkSheet(ex, at, fn.name);
   });
 }
+
+for (const l of global.CURRICULUM.lessons) {
+  l.exercises.forEach((ex, i) => { count++; checkSheet(ex, `pelajaran ${l.id} #${i + 1}`, null); });
+}
+
+if (XL.bumpDecimals('#,##0', 1) !== '#,##0.0' || XL.bumpDecimals('0.0%', -1) !== '0%' || XL.bumpDecimals(null, 1) !== '0.0' || XL.bumpDecimals('dd/mm/yyyy', 1) !== 'dd/mm/yyyy') bad('format', 'tambah/kurangi desimal salah');
 
 const chSlugs = new Set();
 for (const ch of CHALLENGES.list) {

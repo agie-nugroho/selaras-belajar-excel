@@ -2279,7 +2279,6 @@ span.ws-arrow { visibility: hidden; }
 .ws-pill.is-done { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink); }
 .ws-pill.is-locked { color: var(--ink-3); border-style: dashed; }
 .ws-pill[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
-.ws .ex-sheet { flex: 1; margin: 0; padding: var(--s4); }
 .ws .ex-sheet .sheet { box-shadow: var(--shadow); }
 .ws-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-top: 1px solid var(--line); background: var(--surface); }
 .ws-mini { display: flex; gap: var(--s1); }
@@ -2322,7 +2321,6 @@ span.ws-arrow { visibility: hidden; }
   .pt-table td, .pt-table th { padding: 0 var(--s3); }
   .ws-wrap { width: min(100% - 2 * var(--s4), 1360px); }
   .ws-panel { padding: var(--s4); }
-  .ws .ex-sheet { padding: var(--s3); }
   .ws-top { flex-wrap: wrap; padding: var(--s2) var(--s3); }
   .ws-bottom .ex-actions { width: 100%; }
   .ws-bottom .ex-actions .btn { flex: 1; }
@@ -3256,3 +3254,173 @@ html[data-motion="reduce"] .load-bar i { width: 100%; animation: none; opacity: 
   .ref-bar .tabs button { flex: 1 1 auto; padding: 0 10px; font-size: var(--fs-xs); }
   .ref-bar .search { flex: 1 1 0; min-width: 0; max-width: none; }
 }
+
+/* ==========================================================================
+   Lembar kerja latihan bergaya Excel: judul hijau, ribbon, Name Box, tab lembar.
+   Tetap terang di mode gelap, karena lembar Excel juga putih.
+   ========================================================================== */
+.sheet--xl {
+  --surface: #FFFFFF; --ink: #1F1F1F; --ink-2: #424242; --ink-3: #5F5F5F;
+  --line: #E1E1E1; --line-2: #C8C8C8; --grid-line: #DADADA; --grid-head: #F3F3F3; --grid-head-hl: #CFE5D8;
+  --accent: #107C41; --accent-ink: #0B5C30; --on-accent: #FFFFFF; --red: #B3261E; --xl-hover: #E4E4E4;
+  color-scheme: light; color: var(--ink); border-radius: 8px; border-color: #B9C4BD;
+  font-family: "Aptos Narrow", Calibri, Carlito, "Segoe UI", var(--font-sans);
+}
+.xl-title { display: flex; align-items: center; justify-content: center; height: 32px; padding: 0 var(--s3); background: #107C41; color: #FFFFFF; font: 600 0.8125rem/1 var(--font-sans); }
+.xl-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+.xl-tabs { display: flex; gap: 2px; padding: 0 var(--s2); background: #F3F3F3; }
+.xl-tabs button { position: relative; min-height: 34px; padding: 0 12px; border: 0; background: transparent; color: var(--ink-2); font: 500 0.8125rem/1 var(--font-sans); cursor: pointer; }
+.xl-tabs button:hover { color: var(--ink); background: var(--xl-hover); }
+.xl-tabs button[aria-selected="true"] { color: var(--accent-ink); font-weight: 700; }
+.xl-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 3px; border-radius: 2px; background: var(--accent); }
+.xl-ribbon { display: flex; overflow-x: auto; scrollbar-width: thin; padding: 6px var(--s1) 4px; background: #FFFFFF; border-bottom: 1px solid var(--line-2); }
+.xl-ribbon[hidden] { display: none; }
+.xl-group { flex: none; display: grid; justify-items: center; gap: 2px; padding: 0 var(--s2); border-right: 1px solid var(--line); }
+.xl-group:last-child { border-right: 0; }
+.xl-btns { display: flex; gap: 2px; }
+.xl-cap { font: 500 0.6875rem/1.3 var(--font-sans); color: var(--ink-3); }
+.xl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 34px; height: 32px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font: 500 0.8125rem/1 var(--font-sans); cursor: pointer; }
+.xl-btn:hover { background: var(--xl-hover); }
+.xl-btn:active { background: #D0D0D0; }
+.xl-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.xl-g { font-size: 1.05rem; font-weight: 600; color: var(--accent); }
+.xl-g--sm { font-size: 0.75rem; letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.xl-g--fx { font: italic 400 1rem/1 var(--font-serif); }
+.xl-btn:focus-visible, .xl-tabs button:focus-visible, .sheet-okno button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+input.sheet-namebox { min-width: 0; width: 100%; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: transparent; }
+input.sheet-namebox:focus { outline: none; box-shadow: inset 0 -2px 0 var(--accent); }
+.sheet-bar.has-okno { grid-template-columns: 92px 60px 30px 1fr; }
+.sheet-okno { display: grid; grid-template-columns: 1fr 1fr; }
+.sheet-okno button { border: 0; padding: 0; background: transparent; color: var(--ink-3); font-size: 0.85rem; opacity: 0.45; cursor: default; }
+.sheet.is-typing .sheet-okno button { opacity: 1; cursor: pointer; }
+.sheet.is-typing .sheet-okno button:first-child { color: var(--red); }
+.sheet.is-typing .sheet-okno button:last-child { color: var(--accent); }
+.sheet-status { justify-content: space-between; gap: var(--s3); }
+.sheet-status span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.sheet--xl .sheet-bar { height: 32px; }
+.sheet--xl .sheet-namebox, .sheet--xl .sheet-formula { font-family: inherit; font-size: 0.9375rem; color: var(--ink); }
+.sheet--xl .sheet-grid { font-size: 0.9375rem; }
+.sheet--xl .sheet-grid td { padding: 0 4px; }
+.sheet--xl .sheet-grid thead th, .sheet--xl .sheet-grid .row-head { font-size: 0.8125rem; color: var(--ink-2); font-weight: 400; }
+.sheet--xl .sheet-grid th.hl { color: var(--accent-ink); font-weight: 700; }
+.sheet--xl .sheet-grid thead th.hl { box-shadow: inset 0 -2px 0 var(--accent); }
+.sheet--xl .sheet-grid .row-head.hl { box-shadow: inset -2px 0 0 var(--accent); }
+.sheet--xl .sheet-grid th.is-full, .sheet--xl .sheet-grid th.col-head.is-full:hover { color: #FFFFFF; }
+.sheet--xl .cell-editor { font-family: inherit; font-size: 0.9375rem; padding: 0 3px; animation: none; color: var(--ink); }
+.sheet--xl .sheet-scroll { max-height: 460px; scrollbar-color: #B4B4B4 #F3F3F3; scrollbar-width: thin; }
+.sheet--xl .xl-ribbon { scrollbar-color: #C8C8C8 #FFFFFF; }
+html .sheet--xl .sheet-grid td.is-head { background: #F1F6F3; }
+html .sheet--xl .sheet-grid td.is-target { background: #FFF6CC; }
+html .sheet--xl .sheet-grid td.is-spill { background: #EEF6F1; }
+html .sheet--xl .sheet-grid td.is-target.is-spill { background: #EEF6F1; }
+html .sheet--xl .sheet-grid td.in-sel { background: #DCEBE2; }
+html .sheet--xl .sheet-grid td.fill-preview { background: #EEF6F1; }
+.sheet--xl .sheet-status { height: 26px; font: 500 0.75rem/1 var(--font-sans); color: var(--ink-2); }
+.xl-sheets { display: flex; align-items: stretch; height: 30px; padding: 0 var(--s3) 0 40px; background: #F3F3F3; border-top: 1px solid var(--line-2); }
+.xl-sheet-tab { display: grid; place-items: center; padding: 0 16px; background: #FFFFFF; color: var(--accent-ink); font: 700 0.8125rem/1 var(--font-sans); border-right: 1px solid var(--line-2); border-left: 1px solid var(--line-2); box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Warna sel yang dirujuk rumus saat diketik */
+.ref-mark { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; box-sizing: border-box; border: 2px solid var(--rc); background: color-mix(in srgb, var(--rc) 12%, transparent); --rc: #1F6FD0; }
+.ref-mark[data-k="1"] { --rc: #C0392B; }
+.ref-mark[data-k="2"] { --rc: #7A3FB8; }
+.ref-mark[data-k="3"] { --rc: #A85A00; }
+.ref-mark[data-k="4"] { --rc: #00798C; }
+
+@media (pointer: coarse) {
+  .xl-btn { min-width: 44px; height: 44px; }
+  .xl-tabs button { min-height: 44px; }
+  .sheet--xl .sheet-bar { height: 44px; }
+  .sheet-bar.has-okno { grid-template-columns: 72px 88px 28px 1fr; }
+}
+@media (max-width: 47.5em) {
+  .sheet--xl .sheet-scroll { max-height: 330px; }
+  .xl-cap { display: none; }
+  .sheet--xl .sheet-namebox, .sheet--xl .sheet-formula, .sheet--xl .cell-editor { font-size: 1rem; }
+}
+
+/* ---------- Hasil yang diharapkan ---------- */
+.ex-work { display: grid; gap: var(--s4); }
+.ex-work > * { min-width: 0; }
+.ex-work .ex-sheet { margin-bottom: 0; }
+.ex-work + .ex-bar { margin-top: var(--s4); }
+.expect-t { font-size: var(--fs-sm); font-weight: 700; color: var(--ink); margin-bottom: var(--s2); }
+.expect-d { margin-top: var(--s2); font-size: var(--fs-sm); line-height: 1.6; color: var(--ink-2); }
+.expect-d code { font-size: 0.88em; color: var(--accent-ink); }
+.expect-scroll { width: fit-content; max-width: 100%; overflow-x: auto; border: 1px solid #C8C8C8; border-radius: 6px; background: #FFFFFF; }
+.expect-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.expect-grid { border-collapse: separate; border-spacing: 0; font: 400 0.9375rem/1.3 "Aptos Narrow", Calibri, Carlito, "Segoe UI", var(--font-sans); font-variant-numeric: tabular-nums; color: #1F1F1F; }
+.expect-grid th, .expect-grid td { height: 25px; padding: 0 8px; border-right: 1px solid #DADADA; border-bottom: 1px solid #DADADA; white-space: nowrap; text-align: left; }
+.expect-grid tr > :last-child { border-right: 0; }
+.expect-grid tbody tr:last-child > * { border-bottom: 0; }
+.expect-grid th, .expect-grid thead td { background: #F3F3F3; color: #424242; font-weight: 400; font-size: 0.8125rem; text-align: center; }
+.expect-grid td.is-num { text-align: right; }
+.expect-grid td.is-bool { text-align: center; }
+.expect-grid td.is-head { font-weight: 700; background: #F1F6F3; }
+.expect-grid td.is-out { background: #E3F3E9; color: #0B5C30; font-weight: 700; }
+.expect-grid td.is-out.is-head { background: #F1F6F3; color: #1F1F1F; }
+@media (min-width: 75em) {
+  .ex-work { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: var(--s5); align-items: start; }
+  .ex-work .expect { order: 2; }
+}
+
+.ws .ex-sheet { flex: none; margin: var(--s4); padding: 0; }
+
+/* ==========================================================================
+   Materi: satu kolom baca yang pas, dengan jeda visual di tiap bagian
+   ========================================================================== */
+.lesson-page:has([data-panel="materi"]:not([hidden])) { --container: 1180px; }
+.reader { gap: var(--s7); }
+.sub { padding: var(--s6) clamp(var(--s5), 4vw, var(--s7)) var(--s7); }
+.sub-title { font-size: clamp(1.4rem, 2.2vw, 1.75rem); line-height: 1.2; }
+.prose { max-width: none; line-height: 1.75; }
+.prose > p, .prose > ul, .prose > ol { max-width: 70ch; }
+/* Kalimat pembuka: inti bagian ini, terbaca sekali lirik. */
+.prose > p:first-child { font-size: 1.1875rem; line-height: 1.65; color: var(--ink); }
+.prose h3, .prose h4 { display: flex; align-items: center; gap: 10px; }
+.prose h3::before, .prose h4::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); }
+.prose code { background: var(--accent-soft); color: var(--accent-ink); }
+.prose .syntax code, .prose .trace code { background: none; }
+.prose .syntax code { color: inherit; }
+
+/* Daftar biasa: kotak sel kecil. Daftar urut: nomor langkah yang tersambung garis. */
+.prose > ul { list-style: none; padding: 0; }
+.prose > ul > li { position: relative; padding-left: 26px; }
+.prose > ul > li::before { content: ""; position: absolute; left: 4px; top: 0.62em; width: 9px; height: 9px; border: 2px solid var(--accent); border-radius: 2px; }
+.prose > ol:not(.trace) { list-style: none; padding: 0; counter-reset: langkah; }
+.prose > ol:not(.trace) > li { position: relative; counter-increment: langkah; margin: 0; padding: 2px 0 var(--s4) 46px; }
+.prose > ol:not(.trace) > li::before { content: counter(langkah); position: absolute; left: 0; top: 0; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-ink); font-size: var(--fs-sm); font-weight: 700; line-height: 1; }
+.prose > ol:not(.trace) > li:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 36px; bottom: 2px; width: 2px; background: var(--line); }
+.prose > ol:not(.trace) > li:last-child { padding-bottom: 0; }
+
+/* Tabel dan daftar argumen */
+.prose table.data thead th { background: var(--accent-soft); color: var(--accent-ink); font-size: var(--fs-sm); }
+.prose table.data tbody tr:nth-child(even) { background: var(--surface-2); }
+.prose .args { gap: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; font-size: 0.97rem; }
+.prose .args dt, .prose .args dd { padding: 11px var(--s4); border-top: 1px solid var(--line); }
+.prose .args dt { background: var(--surface-2); }
+.prose .args dt:first-of-type, .prose .args dt:first-of-type + dd { border-top: 0; }
+
+/* Ringkasan: daftar centang */
+.prose .recap { padding: var(--s5) var(--s6); }
+.prose .recap-title { font-size: 1.1rem; }
+.prose .recap ul { list-style: none; padding: 0; }
+.prose .recap li { position: relative; padding-left: 32px; color: var(--ink); }
+.prose .recap li::before { content: "\2713"; position: absolute; left: 0; top: 0.28em; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-size: 0.72rem; font-weight: 700; line-height: 1; }
+
+/* Tombol lanjut menyebut bagian berikutnya supaya pembaca tahu apa yang menanti. */
+.reader-nav [data-sub-next] { min-width: 0; height: auto; min-height: 48px; padding-top: 7px; padding-bottom: 7px; text-align: left; white-space: normal; }
+.rn-next { display: grid; gap: 2px; min-width: 0; line-height: 1.25; }
+.rn-next small { font-size: var(--fs-xs); font-weight: 500; opacity: 0.85; }
+@media (max-width: 47.5em) {
+  .sub { padding: var(--s2) 0 0; }
+  .prose > p:first-child { font-size: 1.1rem; }
+  .rn-next small { font-size: var(--fs-base); font-weight: 600; opacity: 1; }
+  .rn-next [data-next-title] { display: none; }
+  .prose .args { grid-template-columns: minmax(0, 1fr); }
+  .prose .args dt { padding-bottom: 4px; }
+  .prose .args dd, .prose .args dt:first-of-type + dd { border-top: 0; padding-top: 8px; }
+  .prose .recap { padding: var(--s4); }
+}
+@media (max-width: 47.5em) { .ws .ex-sheet { margin: var(--s3); } }
