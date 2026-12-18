@@ -477,3 +477,28 @@ html[data-motion="reduce"] .co-done-ico.is-wait::after { animation: none; }
 @media (max-width: 719.98px) { .plans { grid-template-columns: minmax(0, 1fr); max-width: 560px; } }
 /* Tiga kolom sempit: label naik ke tepi kartu supaya tidak menutupi nama paket. */
 @media (min-width: 720px) and (max-width: 1100px) { .plan .plan-flag { top: -13px; } }
+
+/* ---------- Admin: konfirmasi pesanan ---------- */
+.admin-head { display: flex; flex-wrap: wrap; gap: var(--s4); justify-content: space-between; align-items: flex-end; margin-bottom: var(--s5); }
+.admin-head .acct-muted { max-width: 60ch; margin-top: var(--s2); }
+.admin-tabs { display: flex; gap: var(--s2); margin-bottom: var(--s4); }
+.admin-tabs button { min-height: 44px; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; }
+.admin-tabs button[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.admin-tabs button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.admin-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.admin-order { display: flex; flex-wrap: wrap; gap: var(--s4); justify-content: space-between; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s4) var(--s5); }
+.ao-main { display: grid; gap: 4px; min-width: 0; }
+.ao-amount { font-size: var(--fs-lg, 1.25rem); font-weight: 800; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.ao-who { overflow-wrap: anywhere; }
+.ao-meta { font-size: var(--fs-sm); color: var(--ink-3); overflow-wrap: anywhere; }
+.ao-id { font-family: var(--font-mono, monospace); font-size: var(--fs-xs); }
+.ao-act { display: flex; gap: var(--s2); }
+.admin .order-chip { background: var(--line); color: var(--ink-2); }
+.admin .order-chip.is-awaiting { background: #FFE9A8; color: #6B4E00; }
+.admin .order-chip.is-paid { background: #D7F2DD; color: #1C5B2E; }
+.admin .order-chip.is-rejected, .admin .order-chip.is-expired { background: #F8DADA; color: #7A1F1F; }
+@media (max-width: 560px) {
+  .admin-order { padding: var(--s4); }
+  .ao-act { width: 100%; }
+  .ao-act .btn { flex: 1; min-height: 44px; }
+}

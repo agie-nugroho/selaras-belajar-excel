@@ -287,6 +287,9 @@
     if (code === 'weak_password' || (/password/i.test(msg) && /(weak|short|least|characters)/i.test(msg))) return weakPasswordError(err, msg);
     if (/same.*password|different from the old/i.test(msg)) return new AuthError('Kata sandi baru harus berbeda dari yang lama.', 'same');
     if (/failed to fetch|network/i.test(msg)) return new AuthError('Tidak bisa terhubung ke server. Periksa koneksi internet.', 'network');
+    if (/not admin/i.test(msg)) return new AuthError('Akun ini bukan admin.', 'not_admin');
+    if (/berstatus/i.test(msg)) return new AuthError(msg.replace(/^order /i, 'Pesanan '), 'order_state');
+    if (/unknown order/i.test(msg)) return new AuthError('Pesanan tidak ditemukan.', 'order_state');
     if (/insufficient points/i.test(msg)) return new AuthError('XP kamu belum cukup.', 'points');
     if (/test payments are disabled/i.test(msg)) return new AuthError('Pembayaran mode uji sedang dimatikan.', 'disabled');
     return new AuthError('Terjadi kendala. Coba lagi sebentar lagi.', 'unknown');

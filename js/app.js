@@ -4096,6 +4096,7 @@
     else if (parts[0] === 'lupa-sandi' && parts.length === 1) title = acct.forgot();
     else if (parts[0] === 'sandi-baru' && parts.length === 1) title = acct.newPassword();
     else if (parts[0] === 'akun' && parts.length === 1) { title = acct.account(); navKey = 'akun'; }
+    else if (parts[0] === 'admin' && parts.length === 1) { title = acct.admin(); navKey = 'akun'; }
     else if ((parts[0] === 'privasi' || parts[0] === 'ketentuan') && parts.length === 1) title = viewLegal(parts[0]);
     else if (parts[0] === 'langganan' && parts.length === 2) title = acct.checkout(parts[1]) || viewNotFound();
     else if (parts[0] === 'pembayaran' && parts.length === 2) title = acct.payment(decodeURIComponent(parts[1]));

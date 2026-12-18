@@ -1165,6 +1165,10 @@
       const root = main.querySelector('.account');
       bindToggles(root);
       loadOrders(root.querySelector('[data-orders]'));
+      if (!Auth.isLocalMode()) Auth.rpc('is_admin').then((yes) => {
+        const head = root.querySelector('.acct-head');
+        if (yes && head && head.isConnected) head.insertAdjacentHTML('beforeend', '<a class="btn btn-primary btn-sm" href="#/admin">Dashboard admin</a>');
+      }).catch(() => {});
       if (root.querySelector('#a-new')) bindStrength(root, 'a-new');
 
       const nameForm = root.querySelector('[data-form="name"]');
@@ -1264,6 +1268,105 @@
       box.hidden = false;
     }
 
+    /* ---------- Admin: konfirmasi pesanan ---------- */
+
+    const ago = (d) => {
+      const m = Math.round((Date.now() - new Date(d)) / 60000);
+      return m < 1 ? 'baru saja' : m < 60 ? `${m} menit lalu` : m < 1440 ? `${Math.round(m / 60)} jam lalu` : fmtDateTime(d);
+    };
+
+    function admin() {
+      if (!Auth.user()) {
+        rememberReturn('#/admin');
+        location.replace('#/masuk');
+        return 'Admin';
+      }
+      main.innerHTML = `
+        <section class="account admin">
+          <div class="container">
+            <header class="admin-head">
+              <div>
+                <p class="acct-h">Admin</p>
+                <h1 class="acct-name" tabindex="-1">Konfirmasi pesanan</h1>
+                <p class="acct-muted">Cocokkan nominal dengan mutasi QRIS, lalu terima. Paket langsung aktif: 30 Hari menambah 30 hari, Akses Penuh tanpa batas.</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" type="button" data-act="reload">Muat ulang</button>
+            </header>
+            <div class="admin-tabs" role="tablist" aria-label="Jenis pesanan">
+              <button type="button" role="tab" data-scope="open" aria-selected="true">Perlu dicek</button>
+              <button type="button" role="tab" data-scope="done" aria-selected="false">Riwayat</button>
+            </div>
+            <div class="admin-body" data-admin-body aria-live="polite"><p class="acct-muted">Memuat…</p></div>
+          </div>
+        </section>`;
+      const root = main.querySelector('.admin');
+      const body = root.querySelector('[data-admin-body]');
+      let scope = 'open';
+
+      function row(o) {
+        const planName = (paidPlans.find((p) => p.id === o.plan) || {}).name || o.plan;
+        const open = o.status === 'awaiting' || o.status === 'pending';
+        const when = o.status === 'awaiting' ? `Klik "sudah bayar" ${ago(o.claimed_at)}`
+          : o.status === 'paid' ? `Lunas ${fmtDateTime(o.paid_at)}` : `Dibuat ${ago(o.created_at)}`;
+        return `<li class="admin-order" data-id="${esc(o.id)}">
+          <div class="ao-main">
+            <p class="ao-amount">${rupiah(o.amount)} <span class="order-chip is-${esc(o.status)}">${ORDER_CHIP[o.status] || esc(o.status)}</span></p>
+            <p class="ao-who"><strong>${esc(o.full_name || 'Tanpa nama')}</strong> · ${esc(o.email)}</p>
+            <p class="ao-meta">${esc(planName)} · kode unik ${o.unique_code} · ${esc(when)}</p>
+            <p class="ao-meta ao-id">${esc(o.id)}${o.note ? ` · ${esc(o.note)}` : ''}</p>
+          </div>
+          ${open ? `<div class="ao-act">
+            <button class="btn btn-primary btn-sm" type="button" data-act="confirm">Terima</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-act="reject">Tolak</button>
+          </div>` : ''}
+        </li>`;
+      }
+
+      async function load() {
+        body.innerHTML = '<p class="acct-muted">Memuat…</p>';
+        try {
+          const list = await Auth.rpc('admin_list_orders', { p_scope: scope });
+          if (!body.isConnected) return;
+          body.innerHTML = list.length
+            ? `<ul class="admin-list">${list.map(row).join('')}</ul>`
+            : `<p class="acct-muted">${scope === 'open' ? 'Belum ada pesanan yang perlu dicek.' : 'Belum ada riwayat.'}</p>`;
+        } catch (err) {
+          body.innerHTML = `<p class="form-alert is-error" role="alert">${esc(err.message)}</p>`;
+        }
+      }
+
+      root.addEventListener('click', async (e) => {
+        const tab = e.target.closest('[data-scope]');
+        if (tab) {
+          scope = tab.dataset.scope;
+          root.querySelectorAll('[data-scope]').forEach((b) => b.setAttribute('aria-selected', String(b === tab)));
+          load();
+          return;
+        }
+        const btn = e.target.closest('[data-act]');
+        if (!btn) return;
+        if (btn.dataset.act === 'reload') { load(); return; }
+        const li = btn.closest('[data-id]');
+        const id = li.dataset.id;
+        const amount = li.querySelector('.ao-amount').firstChild.textContent.trim();
+        try {
+          if (btn.dataset.act === 'confirm') {
+            if (!(await global.Dialog.confirm({ icon: 'info', title: `Terima ${amount}?`, message: 'Pastikan nominal ini benar-benar masuk di mutasi QRIS. Paket pembeli langsung aktif.', confirmText: 'Ya, terima' }))) return;
+            await busy(btn, () => Auth.rpc('admin_confirm_order', { p_order_id: id }));
+          } else if (btn.dataset.act === 'reject') {
+            if (!(await global.Dialog.confirm({ tone: 'danger', icon: 'info', title: `Tolak ${amount}?`, message: 'Pembeli akan melihat pesanannya ditolak. Pakai ini bila nominal tidak masuk.', confirmText: 'Ya, tolak' }))) return;
+            await busy(btn, () => Auth.rpc('admin_reject_order', { p_order_id: id, p_note: 'Pembayaran tidak ditemukan' }));
+          }
+          load();
+        } catch (err) {
+          global.Dialog.alert({ title: 'Gagal', message: err.message || 'Coba lagi.' });
+        }
+      });
+
+      load();
+      return 'Admin';
+    }
+
     /* ---------- Pelajaran terkunci ---------- */
 
     function lockedLesson(lesson, level) {
@@ -1347,7 +1450,7 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('#nav-dd:not([hidden])')) closeNavMenu(true); });
     global.addEventListener('hashchange', () => closeNavMenu(false));
 
-    return { signIn, signUp, forgot, newPassword, pricing, checkout, payment, account, lockedLesson, renderNav };
+    return { signIn, signUp, forgot, newPassword, pricing, checkout, payment, account, admin, lockedLesson, renderNav };
   }
 
   global.SelarasAccount = { create };

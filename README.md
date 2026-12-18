@@ -102,7 +102,14 @@ Alur pesanan: `pending` (tagihan dibuat) → `awaiting` (pengguna menekan "Saya 
 
 ### Mengonfirmasi pembayaran (admin)
 
-Fungsi admin hanya bisa dijalankan dari SQL Editor Supabase, tidak dari peramban:
+Cara termudah: buka `#/admin` (tombol **Dashboard admin** muncul di halaman Akun). Halaman ini butuh `supabase/patch-admin.sql` dan akun yang terdaftar di tabel `public.admins`:
+
+```sql
+insert into public.admins (user_id)
+select id from auth.users where email = '<email admin>' and email_confirmed_at is not null;
+```
+
+Lewat SQL Editor juga bisa:
 
 ```sql
 -- Pesanan yang perlu dicek (status awaiting di atas)
