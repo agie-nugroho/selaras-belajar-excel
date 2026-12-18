@@ -109,6 +109,8 @@ insert into public.admins (user_id)
 select id from auth.users where email = '<email admin>' and email_confirmed_at is not null;
 ```
 
+Setelah pesanan diterima, pembeli otomatis mendapat email "Paket kamu sudah aktif" lewat Resend (`supabase/patch-email-lunas.sql`).
+
 Lewat SQL Editor juga bisa:
 
 ```sql
