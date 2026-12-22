@@ -56,6 +56,27 @@
     const Auth = global.Auth;
     const CFG = Auth.config;
     const paidPlans = CFG.plans.filter((p) => p.price > 0);
+
+    // Promo: sisa kuota dari server, disimpan per akun. Halaman harga digambar ulang saat angkanya datang.
+    let promo = { key: undefined, left: 0, at: 0 };
+    const priceOf = (p) => (promo.left > 0 && CFG.promo && CFG.promo.prices[p.id]) || p.price;
+    const priceHTML = (p) => priceOf(p) < p.price
+      ? `<s class="price-old">${rupiah(p.price)}</s> <strong>${rupiah(priceOf(p))}</strong>`
+      : `<strong>${p.price ? rupiah(p.price) : 'Rp0'}</strong>`;
+    const promoNote = () => promo.left > 0
+      ? `<p class="promo-note">Harga promo untuk ${CFG.promo.quota} pembeli pertama. Sisa <strong>${promo.left}</strong> kuota, setelah itu harga kembali normal. Berlaku sekali per akun.</p>`
+      : '';
+    function loadPromo() {
+      const u = Auth.user();
+      const key = u ? u.id : null;
+      if (!CFG.promo || (promo.key === key && Date.now() - promo.at < 60000)) return;
+      promo = { key, left: promo.left, at: Date.now() };
+      Auth.promoLeft().then((n) => {
+        if (n === promo.left) return;
+        promo.left = n;
+        if (/^#\/(harga|langganan)/.test(location.hash)) global.dispatchEvent(new HashChangeEvent('hashchange'));
+      }).catch(() => {});
+    }
     const track = (name, props) => global.Track && global.Track(name, props);
     const firstOfLevel = (lv) => lessons.find((l) => l.level === lv);
 
@@ -608,7 +629,7 @@
     function savingsNote(plan) {
       const short = CFG.plans.find((p) => p.id === 'bulanan');
       if (!plan.lifetime || !short) return '';
-      const times = (plan.price / short.price).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+      const times = (priceOf(plan) / priceOf(short)).toLocaleString('id-ID', { maximumFractionDigits: 1 });
       return `<p class="plan-save">Seharga ${times}× paket ${esc(short.name)}, tanpa batas waktu.</p>`;
     }
 
@@ -626,6 +647,7 @@
 
     /** Halaman harga Selaras utama (#/harga): satu pilihan paket, isi yang terbuka langsung terlihat. */
     function portalPricing() {
+      loadPromo();
       const T = global.SELARAS_TRACKS;
       const jalur = [
         { id: 'excel', name: 'Excel', who: 'sela', on: lessons.filter((l) => CFG.freeLevels.includes(l.level) || l.free).length, all: lessons.length, ch: [10, 100], tail: ['', 'ujian tiap level'] },
@@ -685,7 +707,8 @@
         root.querySelector('.hg-nota').innerHTML = `
           <h2>Paket ${esc(x.name)}</h2><p>${esc(x.blurb)}</p>
           <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-          <p class="hg-total"><span>Total</span><strong>${paid ? rupiah(x.price) : 'Rp0'}</strong></p>
+          <p class="hg-total"><span>Total</span><span>${priceHTML(x)}</span></p>
+          ${paid ? promoNote() : ''}
           ${planCTA({ ...x, highlight: false })}`;
       };
       root.addEventListener('change', (e) => { if (e.target.name === 'hg-plan') show(e.target.value); });
@@ -694,6 +717,7 @@
     }
 
     function pricing() {
+      loadPromo();
       const testNote = CFG.testPayments
         ? `<p class="test-banner">${ICON.lock}<span><strong>Pembayaran masih mode uji.</strong> Checkout bisa dicoba dari awal sampai akhir, tetapi tidak ada uang yang ditarik.</span></p>`
         : '';
@@ -718,7 +742,8 @@
                 <article class="plan${p.highlight ? ' is-featured' : ''}${Auth.plan() === p.id && Auth.user() ? ' is-current' : ''}">
                   ${p.highlight ? '<p class="plan-flag">Disarankan</p>' : ''}
                   <h2 class="plan-name">${esc(p.name)}</h2>
-                  <p class="plan-price"><strong>${p.price ? rupiah(p.price) : 'Rp0'}</strong><span>${esc(p.period)}</span></p>
+                  <p class="plan-price">${priceHTML(p)}<span>${esc(p.period)}</span></p>
+                  ${p.price ? promoNote() : ''}
                   ${savingsNote(p)}
                   <p class="plan-blurb">${esc(p.blurb)}</p>
                   ${planCTA(p)}
@@ -813,6 +838,7 @@
     }
 
     function checkout(planId) {
+      loadPromo();
       const plan = paidPlans.find((p) => p.id === planId);
       if (!plan) return null;
       if (!Auth.user()) {
@@ -868,7 +894,7 @@
                   <h2 class="co-h"><span class="co-n">2</span>Metode pembayaran</h2>
                   ${payStep}
                 </section>
-                <button class="btn btn-primary btn-lg co-pay" type="submit">${CFG.testPayments ? `Bayar ${rupiah(plan.price)} (uji)` : 'Buat tagihan QRIS'}</button>
+                <button class="btn btn-primary btn-lg co-pay" type="submit">${CFG.testPayments ? `Bayar ${rupiah(priceOf(plan))} (uji)` : 'Buat tagihan QRIS'}</button>
               </form>
               <aside class="co-summary" aria-label="Ringkasan pesanan">
                 <p class="co-sum-k">Ringkasan</p>
@@ -879,7 +905,8 @@
                   <div><dt>Tagihan otomatis</dt><dd>Tidak ada</dd></div>
                   <div><dt>Akses</dt><dd>${lessons.length} pelajaran, semua level</dd></div>
                 </dl>
-                <p class="co-total"><span>Total</span><strong>${rupiah(plan.price)}</strong></p>
+                <p class="co-total"><span>Total</span><span>${priceHTML(plan)}</span></p>
+                ${promoNote()}
                 ${CFG.testPayments ? '' : '<p class="co-sum-note">Ditambah kode unik 1–999 rupiah agar pembayaranmu mudah dikenali.</p>'}
                 ${savingsNote(plan)}
               </aside>
@@ -1544,7 +1571,7 @@
               ${level.why ? `<p class="locked-why">${esc(level.why)}</p>` : ''}
               ${lesson.goals && lesson.goals.length ? `<div class="locked-goals"><p class="locked-k">Yang akan kamu pelajari</p><ul>${lesson.goals.map((g) => `<li>${ICON.check}<span>${g}</span></li>`).join('')}</ul></div>` : ''}
               <div class="locked-actions">
-                <a class="btn btn-primary btn-lg" href="#/harga">Buka semua level, mulai ${rupiah(Math.min(...paidPlans.map((p) => p.price)))}</a>
+                <a class="btn btn-primary btn-lg" href="#/harga">Buka semua level, mulai ${rupiah(Math.min(...paidPlans.map(priceOf)))}</a>
                 ${loggedIn ? '' : '<a class="btn btn-ghost btn-lg" href="#/masuk">Sudah punya paket? Masuk</a>'}
               </div>
               <p class="locked-note">Level Pemula tetap gratis. <a href="#/pelajaran/${esc(firstOfLevel('pemula').id)}">Mulai dari pelajaran pertama</a>, atau coba <a href="#/pelajaran/xlookup">XLOOKUP</a> sebagai contoh level Menengah.</p>

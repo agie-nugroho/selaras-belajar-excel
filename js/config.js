@@ -69,6 +69,10 @@
       { id: 'tahunan', name: 'Tahunan', price: 249000, period: 'per tahun', days: 365, features: [] },
     ],
 
+    // Promo 50 pembeli pertama. Harga dan kuota harus sama dengan supabase/patch-promo.sql;
+    // harga coret hanya tampil bila server (promo_left) masih punya kuota untuk akun ini.
+    promo: { quota: 50, prices: { bulanan: 24000, selamanya: 99000 } },
+
     plans: [
       {
         id: 'free',

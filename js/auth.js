@@ -1075,6 +1075,14 @@
       return error ? [] : data || [];
     },
 
+    /** Sisa kuota promo untuk pengunjung ini. 0 bila tidak ada promo atau patch belum dijalankan. */
+    async promoLeft() {
+      await ready;
+      if (adapter.name !== 'supabase' || !this.config.promo) return 0;
+      const { data, error } = await adapter.client.rpc('promo_left');
+      return error ? 0 : Number(data) || 0;
+    },
+
     /** Memanggil fungsi database (RPC). Hanya untuk mode Supabase dan pengguna yang masuk. */
     async rpc(fn, args) {
       if (adapter.name !== 'supabase') throw new AuthError('Fitur ini butuh server.', 'local');

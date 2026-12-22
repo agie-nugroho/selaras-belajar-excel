@@ -251,6 +251,35 @@ revoke all on public.orders from anon, authenticated;
 grant select (id, plan, price, unique_code, amount, status, note, created_at, claimed_at, paid_at)
   on public.orders to authenticated;
 
+-- Promo 50 pembeli pertama. Kuota terpakai = tagihan promo yang sudah lunas, sedang
+-- dicek admin, atau masih berjalan (60 menit). Satu promo per akun: akun yang pernah
+-- membayar mendapat 0, jadi perpanjangan kembali ke harga normal.
+alter table public.orders add column if not exists promo boolean not null default false;
+
+create or replace function public.promo_left()
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is not null and exists (select 1 from public.orders where user_id = v_uid and status = 'paid') then
+    return 0;
+  end if;
+  return greatest(0, 50 - (
+    select count(*) from public.orders
+     where promo
+       and (status in ('paid', 'awaiting') or (status = 'pending' and created_at > now() - interval '60 minutes'))
+  ))::integer;
+end;
+$$;
+
+revoke all on function public.promo_left() from public;
+grant execute on function public.promo_left() to anon, authenticated;
+
 -- Membuat tagihan (atau mengembalikan tagihan terbuka yang sama).
 create or replace function public.create_order(p_plan text)
 returns public.orders
@@ -264,6 +293,7 @@ declare
   v_id    text;
   v_code  integer;
   v_try   integer := 0;
+  v_promo boolean := false;
   o       public.orders;
 begin
   if v_uid is null then raise exception 'not authenticated'; end if;
@@ -295,13 +325,21 @@ begin
     raise exception 'too many orders';
   end if;
 
+  -- Promo 50 pembeli pertama: harga harus sama dengan promo di js/config.js.
+  -- Kunci supaya dua tagihan yang dibuat bersamaan tidak sama-sama mengambil kuota terakhir.
+  perform pg_advisory_xact_lock(hashtext('promo'));
+  if public.promo_left() > 0 then
+    v_promo := true;
+    v_price := case p_plan when 'bulanan' then 24000 else 99000 end;
+  end if;
+
   v_id := 'SLR-' || upper(to_hex((extract(epoch from clock_timestamp()) * 1000)::bigint))
           || '-' || upper(substr(md5(gen_random_uuid()::text), 1, 6));
   loop
     v_code := 1 + floor(random() * 999)::integer;
     begin
-      insert into public.orders (id, user_id, plan, price, unique_code, amount)
-      values (v_id, v_uid, p_plan, v_price, v_code, v_price + v_code)
+      insert into public.orders (id, user_id, plan, price, unique_code, amount, promo)
+      values (v_id, v_uid, p_plan, v_price, v_code, v_price + v_code, v_promo)
       returning * into o;
       return o;
     exception when unique_violation then

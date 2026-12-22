@@ -503,3 +503,10 @@ html[data-motion="reduce"] .co-done-ico.is-wait::after { animation: none; }
   .ao-act { width: 100%; }
   .ao-act .btn { flex: 1; min-height: 44px; }
 }
+
+/* Promo: harga normal dicoret di samping harga promo. */
+.price-old { color: var(--ink-3); font-weight: 600; font-size: var(--fs-sm); text-decoration-thickness: 2px; }
+.plan.is-featured .price-old { color: var(--on-dark-2); }
+.promo-note { margin: 0; font-size: var(--fs-xs); color: var(--ink-2); }
+.plan.is-featured .promo-note { color: var(--on-dark-2); }
+.hg-total > span, .co-total > span { display: flex; align-items: baseline; gap: 8px; }
