@@ -20,8 +20,8 @@
   /* ============================== PEMULA ============================== */
 
   D['antarmuka'] = [
-    { title: 'Alamat sel: huruf kolom, lalu nomor baris', data: [[H('Nama'), H('Kota'), H('Nilai')], ['Rina', 'Bandung', 88], ['Dimas', 'Jakarta', 74], ['Sari', 'Medan', 91]], cell: 'E2', formula: '=C3', caption: 'Nilai Dimas ada di kolom C baris 3, jadi alamatnya `C3`. Rumus `=C3` menampilkan isi sel itu.' },
-    { title: 'Range dipakai di dalam fungsi', data: [[H('Nama'), H('Kota'), H('Nilai')], ['Rina', 'Bandung', 88], ['Dimas', 'Jakarta', 74], ['Sari', 'Medan', 91]], cell: 'E2', formula: '=SUM(C2:C4)', caption: 'Satu range `C2:C4` mewakili tiga sel sekaligus. Inilah alasan range penting dipahami sejak awal.' },
+    { title: 'Alamat sel: huruf kolom, lalu nomor baris', data: [[H('Nama'), H('Kota'), H('Skor KPI')], ['Rina', 'Bandung', 88], ['Dimas', 'Jakarta', 74], ['Sari', 'Medan', 91]], cell: 'E2', formula: '=C3', caption: 'Skor Dimas ada di kolom C baris 3, jadi alamatnya `C3`. Rumus `=C3` menampilkan isi sel itu.' },
+    { title: 'Range dipakai di dalam fungsi', data: [[H('Nama'), H('Kota'), H('Skor KPI')], ['Rina', 'Bandung', 88], ['Dimas', 'Jakarta', 74], ['Sari', 'Medan', 91]], cell: 'E2', formula: '=SUM(C2:C4)', caption: 'Satu range `C2:C4` mewakili tiga sel sekaligus. Inilah alasan range penting dipahami sejak awal.' },
   ];
 
   D['input-data'] = [
@@ -42,10 +42,10 @@
   ];
 
   D['fungsi-dasar'] = [
-    { title: 'Menjumlahkan satu kolom', data: [[H('Siswa'), H('Nilai')], ['Andi', 78], ['Bela', 92], ['Citra', 85], ['Dodi', 64], ['Eka', 75]], cell: 'B7', formula: '=SUM(B2:B6)', caption: 'Satu range menggantikan `=B2+B3+B4+B5+B6`.' },
-    { title: 'Rata-rata', data: [[H('Siswa'), H('Nilai')], ['Andi', 78], ['Bela', 92], ['Citra', 85], ['Dodi', 64], ['Eka', 75]], cell: 'B7', formula: '=AVERAGE(B2:B6)', caption: 'Jumlah dibagi banyak data: 394 / 5. Ganti `AVERAGE` dengan `MIN` atau `MAX` untuk nilai terendah atau tertinggi.' },
-    { title: 'Kosong tidak sama dengan nol', data: [[H('Siswa'), H('Nilai')], ['Andi', 78], ['Bela'], ['Citra', 85], ['Dodi', 0]], cell: 'D2', formula: '=AVERAGE(B2:B5)', fmt: '0.00', caption: 'Nilai Bela kosong dan dilewati, nilai Dodi 0 tetap dihitung: (78+85+0) / 3. Isi 0 hanya jika memang nol, bukan untuk data yang belum ada.' },
-    { title: 'COUNT atau COUNTA?', data: [[H('Siswa'), H('Nilai')], ['Andi', 78], ['Bela', 'Sakit'], ['Citra', 85], ['Dodi']], cell: 'D2', formula: '=COUNT(B2:B5)', caption: '`COUNT` hanya menghitung angka, jadi hasilnya 2. `COUNTA(B2:B5)` menghasilkan 3 karena "Sakit" juga terisi.' },
+    { title: 'Menjumlahkan satu kolom', data: [[H('Karyawan'), H('Skor')], ['Andi', 78], ['Bela', 92], ['Citra', 85], ['Dodi', 64], ['Eka', 75]], cell: 'B7', formula: '=SUM(B2:B6)', caption: 'Satu range menggantikan `=B2+B3+B4+B5+B6`.' },
+    { title: 'Rata-rata', data: [[H('Karyawan'), H('Skor')], ['Andi', 78], ['Bela', 92], ['Citra', 85], ['Dodi', 64], ['Eka', 75]], cell: 'B7', formula: '=AVERAGE(B2:B6)', caption: 'Jumlah dibagi banyak data: 394 / 5. Ganti `AVERAGE` dengan `MIN` atau `MAX` untuk nilai terendah atau tertinggi.' },
+    { title: 'Kosong tidak sama dengan nol', data: [[H('Karyawan'), H('Skor')], ['Andi', 78], ['Bela'], ['Citra', 85], ['Dodi', 0]], cell: 'D2', formula: '=AVERAGE(B2:B5)', fmt: '0.00', caption: 'Skor Bela kosong dan dilewati, skor Dodi 0 tetap dihitung: (78+85+0) / 3. Isi 0 hanya jika memang nol, bukan untuk data yang belum ada.' },
+    { title: 'COUNT atau COUNTA?', data: [[H('Karyawan'), H('Skor')], ['Andi', 78], ['Bela', 'Cuti'], ['Citra', 85], ['Dodi']], cell: 'D2', formula: '=COUNT(B2:B5)', caption: '`COUNT` hanya menghitung angka, jadi hasilnya 2. `COUNTA(B2:B5)` menghasilkan 3 karena "Cuti" juga terisi.' },
   ];
 
   D['format-sel'] = [
@@ -61,19 +61,19 @@
   /* ============================= MENENGAH ============================= */
 
   D['logika-if'] = [
-    { title: 'Lulus atau remedial', data: [[H('Siswa'), H('Nilai'), H('Status')], ['Andi', 82], ['Bela', 68], ['Citra', 75]], cell: 'C2', formula: '=IF(B2>=75,"Lulus","Remedial")', caption: 'Teks hasil harus diapit tanda kutip. Angka hasil tidak perlu kutip.' },
+    { title: 'Target tercapai atau belum', data: [[H('Karyawan'), H('Skor'), H('Status')], ['Andi', 82], ['Bela', 68], ['Citra', 75]], cell: 'C2', formula: '=IF(B2>=75,"Tercapai","Belum")', caption: 'Teks hasil harus diapit tanda kutip. Angka hasil tidak perlu kutip.' },
     { title: 'Hasil IF bisa berupa perhitungan', data: [[H('Sales'), H('Penjualan'), H('Bonus')], ['Rina', rp(12000000)], ['Dimas', rp(8000000)]], cell: 'C2', formula: '=IF(B2>=10000000,B2*5%,0)', fmt: '#,##0', caption: 'Bonus 5% hanya untuk penjualan minimal 10 juta. Yang tidak memenuhi mendapat 0.' },
-    { title: 'AND: semua syarat harus benar', data: [[H('Siswa'), H('Teori'), H('Praktik'), H('Lolos')], ['Andi', 82, 90], ['Bela', 88, 70], ['Citra', 75, 76]], cell: 'D2', formula: '=IF(AND(B2>=75,C2>=75),"Ya","Tidak")', caption: 'Bela gagal karena praktiknya 70, walaupun teorinya tinggi.' },
+    { title: 'AND: semua syarat harus benar', data: [[H('Kandidat'), H('Tes tulis'), H('Praktik'), H('Lolos')], ['Andi', 82, 90], ['Bela', 88, 70], ['Citra', 75, 76]], cell: 'D2', formula: '=IF(AND(B2>=75,C2>=75),"Ya","Tidak")', caption: 'Bela gagal karena praktiknya 70, walaupun teorinya tinggi.' },
     { title: 'OR: cukup salah satu benar', data: [[H('Pelanggan'), H('Member'), H('Belanja'), H('Diskon')], ['Rina', 'Ya', rp(150000)], ['Dimas', 'Tidak', rp(600000)], ['Sari', 'Tidak', rp(200000)]], cell: 'D2', formula: '=IF(OR(B2="Ya",C2>=500000),"Dapat","Tidak")', caption: 'Rina dapat karena member, Dimas dapat karena belanja di atas 500 ribu. Sari tidak memenuhi keduanya.' },
-    { title: 'IFS untuk banyak tingkat', data: [[H('Siswa'), H('Nilai'), H('Predikat')], ['Andi', 91], ['Bela', 78], ['Citra', 62]], cell: 'C2', formula: '=IFS(B2>=85,"A",B2>=70,"B",TRUE,"C")', caption: 'Syarat diperiksa berurutan dari kiri. `TRUE` di akhir menangkap semua sisanya.' },
+    { title: 'IFS untuk banyak tingkat', data: [[H('Karyawan'), H('Skor'), H('Kategori')], ['Andi', 91], ['Bela', 78], ['Citra', 62]], cell: 'C2', formula: '=IFS(B2>=85,"A",B2>=70,"B",TRUE,"C")', caption: 'Syarat diperiksa berurutan dari kiri. `TRUE` di akhir menangkap semua sisanya.' },
   ];
 
   D['fungsi-kondisional'] = [
     { title: 'COUNTIF: berapa transaksi di Jakarta?', data: [[H('Kota'), H('Penjualan')], ['Jakarta', rp(1020000)], ['Bandung', rp(900000)], ['Jakarta', rp(1125000)], ['Surabaya', rp(680000)]], cell: 'D2', formula: '=COUNTIF(A2:A5,"Jakarta")', caption: 'Tulis kolom yang diperiksa, lalu syaratnya.' },
     { title: 'SUMIF: total penjualan Jakarta', data: [[H('Kota'), H('Penjualan')], ['Jakarta', rp(1020000)], ['Bandung', rp(900000)], ['Jakarta', rp(1125000)], ['Surabaya', rp(680000)]], cell: 'D2', formula: '=SUMIF(A2:A5,"Jakarta",B2:B5)', fmt: '#,##0', caption: 'Kolom yang diperiksa, syaratnya, lalu kolom yang dijumlahkan.' },
     { title: 'SUMIFS: dua syarat sekaligus', data: [[H('Kota'), H('Produk'), H('Penjualan')], ['Jakarta', 'Kopi', rp(1020000)], ['Bandung', 'Kopi', rp(900000)], ['Jakarta', 'Teh', rp(450000)], ['Jakarta', 'Kopi', rp(760000)]], cell: 'E2', formula: '=SUMIFS(C2:C5,A2:A5,"Jakarta",B2:B5,"Kopi")', fmt: '#,##0', caption: 'Hanya baris yang memenuhi kedua syarat: Jakarta dan Kopi.' },
-    { title: 'COUNTIFS dengan rentang angka', data: [[H('Siswa'), H('Nilai')], ['Andi', 82], ['Bela', 68], ['Citra', 75], ['Dodi', 91]], cell: 'D2', formula: '=COUNTIFS(B2:B5,">=70",B2:B5,"<85")', caption: 'Range yang sama boleh dipakai dua kali untuk membuat batas bawah dan batas atas.' },
-    { title: 'Syarat diambil dari sel', data: [[H('Siswa'), H('Nilai'), null, H('Batas'), 80], ['Andi', 82], ['Bela', 68], ['Citra', 75], ['Dodi', 91]], cell: 'E2', formula: '=COUNTIF(B2:B5,">="&E1)', caption: 'Operator ditulis dalam kutip, lalu disambung dengan `&` ke sel. Ganti E1, hasilnya ikut berubah.' },
+    { title: 'COUNTIFS dengan rentang angka', data: [[H('Karyawan'), H('Skor')], ['Andi', 82], ['Bela', 68], ['Citra', 75], ['Dodi', 91]], cell: 'D2', formula: '=COUNTIFS(B2:B5,">=70",B2:B5,"<85")', caption: 'Range yang sama boleh dipakai dua kali untuk membuat batas bawah dan batas atas.' },
+    { title: 'Syarat diambil dari sel', data: [[H('Karyawan'), H('Skor'), null, H('Batas'), 80], ['Andi', 82], ['Bela', 68], ['Citra', 75], ['Dodi', 91]], cell: 'E2', formula: '=COUNTIF(B2:B5,">="&E1)', caption: 'Operator ditulis dalam kutip, lalu disambung dengan `&` ke sel. Ganti E1, hasilnya ikut berubah.' },
     { title: 'MAXIFS: penjualan terbesar di Jakarta', data: [[H('Kota'), H('Penjualan')], ['Jakarta', rp(1020000)], ['Bandung', rp(900000)], ['Jakarta', rp(1125000)], ['Surabaya', rp(680000)]], cell: 'D2', formula: '=MAXIFS(B2:B5,A2:A5,"Jakarta")', fmt: '#,##0', caption: 'Susunannya sama dengan SUMIFS: kolom yang dihitung ditulis paling depan.' },
   ];
 
@@ -99,7 +99,7 @@
 
   D['vlookup'] = [
     { title: 'Mencari harga produk', data: [[H('Produk'), H('Harga'), null, H('Cari'), H('Harga')], ['Kopi', rp(85000), null, 'Teh'], ['Teh', rp(45000)], ['Cokelat', rp(60000)]], cell: 'E2', formula: '=VLOOKUP(D2,A2:B4,2,FALSE)', fmt: '#,##0', caption: 'Teh dicari di kolom pertama tabel, lalu Excel mengambil kolom ke-2 dari baris itu.' },
-    { title: 'Mencari rentang nilai dengan TRUE', data: [[H('Batas'), H('Predikat'), null, H('Nilai'), H('Predikat')], [0, 'D', null, 78], [60, 'C'], [70, 'B'], [85, 'A']], cell: 'E2', formula: '=VLOOKUP(D2,A2:B5,2,TRUE)', caption: '78 tidak ada di tabel, jadi Excel mengambil batas terbesar yang tidak melebihi 78, yaitu 70. Kolom batas wajib urut naik.' },
+    { title: 'Mencari rentang skor dengan TRUE', data: [[H('Batas'), H('Kategori'), null, H('Skor'), H('Kategori')], [0, 'D', null, 78], [60, 'C'], [70, 'B'], [85, 'A']], cell: 'E2', formula: '=VLOOKUP(D2,A2:B5,2,TRUE)', caption: '78 tidak ada di tabel, jadi Excel mengambil batas terbesar yang tidak melebihi 78, yaitu 70. Kolom batas wajib urut naik.' },
     { title: 'Pesan rapi saat tidak ketemu', data: [[H('Produk'), H('Harga'), null, H('Cari'), H('Harga')], ['Kopi', rp(85000), null, 'Susu'], ['Teh', rp(45000)], ['Cokelat', rp(60000)]], cell: 'E2', formula: '=IFNA(VLOOKUP(D2,A2:B4,2,FALSE),"Tidak ada")', caption: 'Susu tidak ada di tabel. `IFNA` mengganti #N/A dengan pesan yang lebih jelas.' },
   ];
 
@@ -120,7 +120,7 @@
   D['xlookup'] = [
     { title: 'Mencari ke kiri tanpa trik', data: [[H('Nama'), H('ID'), null, H('Cari'), H('Nama')], ['Rina', 'K-01', null, 'K-02'], ['Dimas', 'K-02'], ['Sari', 'K-03']], cell: 'E2', formula: '=XLOOKUP(D2,B2:B4,A2:A4)', caption: 'Kolom hasil (A) ada di kiri kolom cari (B). VLOOKUP tidak bisa, XLOOKUP bisa.' },
     { title: 'Kalau tidak ketemu', data: [[H('ID'), H('Nama'), null, H('Cari'), H('Hasil')], ['K-01', 'Rina', null, 'K-09'], ['K-02', 'Dimas'], ['K-03', 'Sari']], cell: 'E2', formula: '=XLOOKUP(D2,A2:A4,B2:B4,"Tidak ditemukan")', caption: 'K-09 tidak ada di tabel, jadi yang tampil adalah pesan buatanmu, bukan #N/A.' },
-    { title: 'Mencari rentang nilai', data: [[H('Batas'), H('Predikat'), null, H('Nilai'), H('Predikat')], [0, 'D', null, 78], [60, 'C'], [70, 'B'], [85, 'A']], cell: 'E2', formula: '=XLOOKUP(D2,A2:A5,B2:B5,"",-1)', caption: '78 tidak ada, jadi diambil batas yang lebih kecil terdekat: 70 → B.' },
+    { title: 'Mencari rentang skor', data: [[H('Batas'), H('Kategori'), null, H('Skor'), H('Kategori')], [0, 'D', null, 78], [60, 'C'], [70, 'B'], [85, 'A']], cell: 'E2', formula: '=XLOOKUP(D2,A2:A5,B2:B5,"",-1)', caption: '78 tidak ada, jadi diambil batas yang lebih kecil terdekat: 70 → B.' },
     { title: 'Mencari yang terakhir', data: [[H('Tanggal'), H('Pelanggan'), H('Status')], [dt('2024-05-02'), 'Rina', 'Baru'], [dt('2024-05-09'), 'Dimas', 'Baru'], [dt('2024-05-20'), 'Rina', 'Ulang'], [], [H('Cari'), 'Rina']], cell: 'B7', formula: '=XLOOKUP(B6,B2:B4,C2:C4,,0,-1)', caption: 'Angka `-1` di bagian terakhir berarti mencari dari bawah, jadi yang diambil transaksi terbaru Rina.' },
     { title: 'Beberapa kolom sekaligus', data: [[H('ID'), H('Nama'), H('Divisi'), null, H('Cari')], ['K-01', 'Rina', 'Keuangan', null, 'K-03'], ['K-02', 'Dimas', 'IT'], ['K-03', 'Sari', 'Pemasaran']], cell: 'F2', formula: '=XLOOKUP(E2,A2:A4,B2:C4)', caption: 'Kolom hasil B2:C4 berisi dua kolom, jadi hasilnya tumpah ke dua sel: nama dan divisi.' },
   ];
@@ -137,8 +137,8 @@
 
   D['sumproduct'] = [
     { title: 'Kali per baris lalu jumlah', data: [[H('Produk'), H('Qty'), H('Harga')], ['Kopi', 12, rp(85000)], ['Teh', 20, rp(45000)], ['Cokelat', 15, rp(60000)]], cell: 'C5', formula: '=SUMPRODUCT(B2:B4,C2:C4)', fmt: '#,##0', caption: '12 × 85,000 + 20 × 45,000 + 15 × 60,000, dalam satu sel tanpa kolom bantu.' },
-    { title: 'Rata-rata berbobot', data: [[H('Komponen'), H('Nilai'), H('Bobot')], ['Tugas', 80, pct(0.3)], ['UTS', 75, pct(0.3)], ['UAS', 90, pct(0.4)]], cell: 'C5', formula: '=SUMPRODUCT(B2:B4,C2:C4)', caption: 'Setiap nilai dikalikan bobotnya, lalu dijumlah. Bobot totalnya 100%.' },
-    { title: 'Bobot yang totalnya bukan 100%', data: [[H('Mata kuliah'), H('Nilai'), H('SKS')], ['Kalkulus', 3.5, 4], ['Statistika', 4, 3], ['Bahasa', 3, 2]], cell: 'C5', formula: '=SUMPRODUCT(B2:B4,C2:C4)/SUM(C2:C4)', fmt: '0.00', caption: 'Inilah cara menghitung IPK: nilai × SKS dijumlah, lalu dibagi total SKS.' },
+    { title: 'Rata-rata berbobot', data: [[H('Komponen'), H('Skor'), H('Bobot')], ['Kehadiran', 80, pct(0.3)], ['Penilaian atasan', 75, pct(0.3)], ['Target', 90, pct(0.4)]], cell: 'C5', formula: '=SUMPRODUCT(B2:B4,C2:C4)', caption: 'Setiap skor dikalikan bobotnya, lalu dijumlah. Bobot totalnya 100%.' },
+    { title: 'Bobot yang totalnya bukan 100%', data: [[H('Supplier'), H('Rating'), H('Order')], ['CV Maju', 3.5, 4], ['PT Sinar', 4, 3], ['UD Jaya', 3, 2]], cell: 'C5', formula: '=SUMPRODUCT(B2:B4,C2:C4)/SUM(C2:C4)', fmt: '0.00', caption: 'Rating rata-rata supplier ditimbang jumlah order: rating × order dijumlah, lalu dibagi total order.' },
     { title: 'Menjumlahkan dengan syarat', data: [[H('Kota'), H('Unit')], ['Jakarta', 12], ['Bandung', 20], ['Jakarta', 25], ['Surabaya', 8]], cell: 'D2', formula: '=SUMPRODUCT((A2:A5="Jakarta")*B2:B5)', caption: 'Baris Jakarta dikali 1, baris lain dikali 0. Jadi hanya Jakarta yang terjumlah.' },
     { title: 'Syarat rumit: ATAU dan bagian teks', data: [[H('Kode'), H('Kota'), H('Unit')], ['JKT-01', 'Jakarta', 12], ['BDG-02', 'Bandung', 20], ['JKT-03', 'Jakarta', 25], ['SBY-04', 'Surabaya', 8]], cell: 'E2', formula: '=SUMPRODUCT(((B2:B5="Bandung")+(B2:B5="Surabaya"))*C2:C5)', caption: '`+` berarti ATAU. Syarat yang SUMIFS tidak bisa langsung, misalnya `LEFT(A2:A5,3)="JKT"`, juga bisa ditulis begini.' },
   ];

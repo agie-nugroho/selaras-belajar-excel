@@ -91,7 +91,8 @@
         features: [
           `Satu paket untuk ${scm ? 3 : 2} produk: ${produk}`,
           `Semua pelajaran, latihan, dan tantangan di ${scm ? 'ketiganya' : 'keduanya'}`,
-          scm ? 'XLOOKUP, PivotTable, JOIN, window function, dan KPI gudang' : 'XLOOKUP, PivotTable, JOIN, dan window function',
+          scm ? 'Materi yang sering diuji saat tes kerja: XLOOKUP, PivotTable, JOIN, dan KPI gudang' : 'Materi yang sering diuji saat tes kerja: XLOOKUP, PivotTable, dan JOIN',
+          'Ujian dan sertifikat tiap materi untuk CV dan LinkedIn',
           'Sekali bayar, tidak diperpanjang otomatis',
         ],
       },
@@ -103,7 +104,7 @@
         // Tanpa "days": paket ini tidak punya tanggal kedaluwarsa.
         lifetime: true,
         highlight: true,
-        blurb: 'Bayar sekali, belajar sesuai ritmemu tanpa dikejar masa aktif.',
+        blurb: 'Bayar sekali, jadi pegangan kerja yang bisa dibuka lagi kapan pun tanpa dikejar masa aktif.',
         features: [
           'Semua yang ada di paket 30 Hari',
           'Akses tanpa batas waktu',

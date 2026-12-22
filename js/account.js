@@ -365,7 +365,7 @@
           </figure>
           <ul class="auth-points">
             <li>${ICON.check}<span>Progres latihan dan kuis tersimpan di akunmu, bukan hanya di satu peramban.</span></li>
-            <li>${ICON.check}<span>Level Pemula gratis. Menengah dan Mahir terbuka dengan paket 30 Hari atau Lifetime.</span></li>
+            <li>${ICON.check}<span>Level Pemula dan pelajaran XLOOKUP gratis. Level Menengah dan Mahir lainnya terbuka dengan paket 30 Hari atau Lifetime.</span></li>
             <li>${ICON.shield}<span>Kata sandi disimpan sebagai hash, tidak pernah sebagai teks biasa.</span></li>
           </ul>
         </aside>`;
@@ -626,12 +626,12 @@
     function portalPricing() {
       const T = global.SELARAS_TRACKS;
       const jalur = [
-        { id: 'excel', name: 'Excel', who: 'sela', on: lessons.filter((l) => CFG.freeLevels.includes(l.level)).length, all: lessons.length, ch: [10, 100], tail: ['', 'ujian tiap level'] },
+        { id: 'excel', name: 'Excel', who: 'sela', on: lessons.filter((l) => CFG.freeLevels.includes(l.level) || l.free).length, all: lessons.length, ch: [10, 100], tail: ['', 'ujian tiap level'] },
         ...[['sql', 'SQL', 'seqi'], ['scm', 'Supply Chain', 'kardi']].filter(([id]) => id !== 'scm' || global.SELARAS_CONFIG.scm).map(([id, name, who]) => {
           const t = T[id];
           const n = (cs) => cs.reduce((a, c) => a + c.chapters.reduce((b, h) => b + h.lessons.length, 0), 0);
           const pf = t.projects.filter((x) => x.free).length;
-          return { id, name, who, on: n(t.courses.filter((c) => c.free)), all: n(t.courses), ch: [t.challenges.filter((c) => c.level === 'mudah').length, t.challenges.length], tail: [pf ? `${pf} proyek` : '', `${t.projects.length} proyek`] };
+          return { id, name, who, on: n(t.courses.filter((c) => c.free)) + t.courses.reduce((a, c) => a + (c.free ? 0 : (c.freeLessons || []).length), 0), all: n(t.courses), ch: [t.challenges.filter((c) => c.level === 'mudah').length, t.challenges.length], tail: [pf ? `${pf} proyek` : '', `${t.projects.length} proyek`] };
         }),
       ];
       const first = CFG.plans.find((x) => x.id === Auth.plan() && x.price) || CFG.plans.find((x) => x.highlight) || CFG.plans[0];
@@ -640,7 +640,7 @@
         <div class="container hg">
           <header class="hg-head">
             <h1 class="display" tabindex="-1">Satu paket untuk <em>${semua}.</em></h1>
-            <p class="lede">Pilih paketnya, lalu lihat pelajaran mana saja yang terbuka. Satu kotak berwarna berarti satu pelajaran yang bisa kamu buka.</p>
+            <p class="lede">Yang kamu beli bukan sekadar materi, tapi bekal tes kerja dan pekerjaan harian: rumus dan query yang paling sering diuji, sertifikat untuk CV, dan kasus kantor untuk latihan. Pilih paketnya, lalu lihat pelajaran mana saja yang terbuka. Satu kotak berwarna berarti satu pelajaran yang bisa kamu buka.</p>
           </header>
           ${CFG.testPayments ? `<p class="test-banner">${ICON.lock}<span><strong>Pembayaran masih mode uji.</strong> Checkout bisa dicoba, tetapi tidak ada uang yang ditarik.</span></p>` : ''}
           <div class="hg-main">
@@ -1518,12 +1518,13 @@
               <p class="eyebrow">Level ${esc(level.name)} · Pelajaran berbayar</p>
               <h1 class="locked-title" tabindex="-1">${esc(lesson.title)}</h1>
               <p class="locked-sub">${esc(lesson.summary || '')}</p>
+              ${level.why ? `<p class="locked-why">${esc(level.why)}</p>` : ''}
               ${lesson.goals && lesson.goals.length ? `<div class="locked-goals"><p class="locked-k">Yang akan kamu pelajari</p><ul>${lesson.goals.map((g) => `<li>${ICON.check}<span>${g}</span></li>`).join('')}</ul></div>` : ''}
               <div class="locked-actions">
                 <a class="btn btn-primary btn-lg" href="#/harga">Buka semua level, mulai ${rupiah(Math.min(...paidPlans.map((p) => p.price)))}</a>
                 ${loggedIn ? '' : '<a class="btn btn-ghost btn-lg" href="#/masuk">Sudah punya paket? Masuk</a>'}
               </div>
-              <p class="locked-note">Level Pemula tetap gratis. <a href="#/pelajaran/${esc(firstOfLevel('pemula').id)}">Mulai dari pelajaran pertama</a>.</p>
+              <p class="locked-note">Level Pemula tetap gratis. <a href="#/pelajaran/${esc(firstOfLevel('pemula').id)}">Mulai dari pelajaran pertama</a>, atau coba <a href="#/pelajaran/xlookup">XLOOKUP</a> sebagai contoh level Menengah.</p>
             </div>
           </div>
         </section>`;

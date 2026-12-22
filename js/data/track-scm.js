@@ -106,6 +106,7 @@
       desc: 'Menghitung berapa banyak harus memesan (EOQ), kapan memesan (reorder point), stok pengaman, dan barang mana yang perlu diawasi ketat.',
       level: 'menengah',
       free: false,
+      freeLessons: ['biaya'], // contoh gratis dari materi berbayar
       chapters: [
         {
           title: 'Berapa banyak memesan',
@@ -329,6 +330,7 @@ Hari persediaan = 365 / perputaran</code></pre>
     id: 'scm',
     name: 'Supply Chain',
     title: 'Belajar Supply Chain Management',
+    why: 'Bekal staf gudang, PPIC, dan purchasing: kapan dan berapa banyak memesan, stok pengaman, sampai KPI pemasok yang ditanya saat wawancara kerja.',
     lede: 'Dari stok toko sampai jadwal produksi dan ongkos kirim. Tiap pelajaran pendek, banyak yang punya simulator, dan semuanya ditutup soal dengan pembahasan.',
     kind: 'quiz',
     courses: [dasar, persediaan, gudang, pembelian, kinerja, perencanaan, distribusi],

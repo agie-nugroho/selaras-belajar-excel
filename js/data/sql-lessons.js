@@ -64,7 +64,7 @@ ${o.isi.map((p) => `<p>${md(p)}</p>`).join('\n')}
 
           L('urut', 'Mengurutkan dan membatasi', {
             inti: '`ORDER BY` mengurutkan hasil. `LIMIT` membatasi berapa baris yang tampil.',
-            ibarat: 'Mencari tiga nilai tertinggi di kelas: urutkan dari yang terbesar, lalu ambil tiga teratas.',
+            ibarat: 'Mencari tiga sales dengan omzet tertinggi bulan ini: urutkan dari yang terbesar, lalu ambil tiga teratas.',
             isi: ['`ASC` mengurutkan dari kecil ke besar (A ke Z). `DESC` sebaliknya. Kalau tidak ditulis, database memakai `ASC`.', 'Tanpa `ORDER BY`, urutan baris tidak dijamin. Jadi kalau urutan penting, selalu tulis.'],
             sql: 'SELECT nama, bergabung\nFROM pelanggan\nORDER BY bergabung DESC\nLIMIT 3;',
             baca: [['ORDER BY bergabung', 'Urutkan berdasarkan tanggal bergabung'], ['DESC', 'dari yang paling baru'], ['LIMIT 3', 'ambil 3 baris pertama saja']],
@@ -167,7 +167,7 @@ ${o.isi.map((p) => `<p>${md(p)}</p>`).join('\n')}
       ],
     },
     {
-      id: 'sql-join', level: 'menengah', free: false,
+      id: 'sql-join', level: 'menengah', free: false, freeLessons: ['inner-join'], // contoh gratis dari materi berbayar
       title: 'Menggabungkan Tabel',
       desc: 'Menyambung pelanggan, pesanan, dan produk dengan JOIN, sampai menemukan data yang tidak punya pasangan.',
       chapters: [
@@ -204,7 +204,7 @@ ${o.isi.map((p) => `<p>${md(p)}</p>`).join('\n')}
         ch('Data tanpa pasangan',
           L('left-join', 'LEFT JOIN: yang tidak cocok tetap ikut', {
             inti: '`LEFT JOIN` menampilkan **semua baris tabel pertama**, walaupun tidak punya pasangan di tabel kedua.',
-            ibarat: 'Absen kelas: semua murid tetap tercantum di daftar. Yang tidak hadir kolomnya kosong, bukan dihapus dari daftar.',
+            ibarat: 'Rekap absensi kantor: semua karyawan tetap tercantum di daftar. Yang tidak hadir kolomnya kosong, bukan dihapus dari daftar.',
             isi: ['`JOIN` biasa membuang pelanggan yang belum pernah memesan. Dengan `LEFT JOIN`, mereka tetap muncul dan kolom pesanannya berisi `NULL` (kosong).', 'Untuk menghitung pesanan, pakai `COUNT(ps.id)`. Sel kosong tidak ikut dihitung, jadi pelanggan tanpa pesanan mendapat angka 0.'],
             sql: 'SELECT pl.nama, ps.id AS pesanan\nFROM pelanggan pl\nLEFT JOIN pesanan ps ON ps.pelanggan_id = pl.id;',
             baca: [['FROM pelanggan pl', 'Tabel pertama: semua barisnya dipertahankan'], ['LEFT JOIN pesanan ps', 'tempelkan pesanan kalau ada'], ['ON ps.pelanggan_id = pl.id', 'pasangkan lewat nomor pelanggan']],
@@ -241,7 +241,7 @@ ${o.isi.map((p) => `<p>${md(p)}</p>`).join('\n')}
 
           L('case-kelompok', 'Mengelompokkan dari label', {
             inti: 'Label dari `CASE` bisa dipakai di `GROUP BY`, jadi kamu membuat **kelompok sendiri**.',
-            ibarat: 'Nilai ujian diubah jadi A, B, C, lalu kamu hitung berapa murid di tiap huruf.',
+            ibarat: 'Skor kinerja diubah jadi A, B, C, lalu kamu hitung berapa karyawan di tiap huruf.',
             isi: ['Kelompok yang kamu mau sering tidak ada di tabel, misalnya kelas harga. Buat dulu labelnya dengan `CASE`, lalu kelompokkan memakai judul kolomnya.'],
             sql: "SELECT CASE WHEN harga >= 60000 THEN 'Premium'\n            ELSE 'Biasa' END AS kelas,\n  COUNT(*) AS jumlah\nFROM produk\nGROUP BY kelas;",
             baca: [['CASE … END AS kelas', 'Beri label tiap produk'], ['GROUP BY kelas', 'kumpulkan menurut label'], ['COUNT(*)', 'hitung isi tiap label']],
@@ -392,7 +392,7 @@ ${o.isi.map((p) => `<p>${md(p)}</p>`).join('\n')}
         ch('Sel kosong',
           L('null', 'NULL: tidak ada isinya', {
             inti: '`NULL` berarti **datanya tidak ada**. Itu berbeda dengan angka 0 dan berbeda dengan teks kosong.',
-            ibarat: 'Nilai ujian 0 berarti ikut ujian dan salah semua. NULL berarti tidak ikut ujian.',
+            ibarat: 'Penjualan 0 berarti sales sudah lapor dan memang tidak ada yang terjual. NULL berarti laporannya belum masuk.',
             isi: ['`NULL` dicek dengan `IS NULL` (kosong) atau `IS NOT NULL` (ada isinya).', 'Hitungan yang melibatkan `NULL` hasilnya `NULL` juga. `SUM` dan `AVG` melewati sel kosong.'],
             sql: 'SELECT pl.nama, ps.id AS pesanan\nFROM pelanggan pl\nLEFT JOIN pesanan ps ON ps.pelanggan_id = pl.id\nWHERE ps.id IS NULL;',
             baca: [['LEFT JOIN pesanan ps', 'Tempelkan pesanan, yang tidak punya dibiarkan kosong'], ['WHERE ps.id IS NULL', 'ambil yang kosong saja']],
@@ -419,7 +419,7 @@ ${o.isi.map((p) => `<p>${md(p)}</p>`).join('\n')}
         ch('Peringkat',
           L('rank', 'RANK: memberi peringkat', {
             inti: 'Window function menghitung sesuatu untuk tiap baris sambil **melihat baris lain**, dan semua baris tetap tampil.',
-            ibarat: 'Rapor: setiap murid punya barisnya sendiri, ditambah satu kolom "peringkat kelas" hasil melihat nilai semua murid.',
+            ibarat: 'Rekap KPI: setiap karyawan punya barisnya sendiri, ditambah satu kolom "peringkat divisi" hasil melihat skor semua rekan satu divisi.',
             isi: ['Cirinya ada kata `OVER (…)`. Di dalam kurung kamu menulis cara melihatnya: `ORDER BY` untuk urutan, dan `PARTITION BY` untuk memulai lagi di tiap kelompok.', 'Bedanya dengan `GROUP BY`: `GROUP BY` menyatukan baris, window function tidak.'],
             sql: 'SELECT nama, kategori, harga,\n  RANK() OVER (PARTITION BY kategori ORDER BY harga DESC) AS peringkat\nFROM produk;',
             baca: [['RANK()', 'Beri nomor peringkat'], ['PARTITION BY kategori', 'mulai dari 1 lagi di tiap kategori'], ['ORDER BY harga DESC', 'yang termahal dapat nomor 1']],
@@ -429,7 +429,7 @@ ${o.isi.map((p) => `<p>${md(p)}</p>`).join('\n')}
 
           L('nomor', 'Mengambil satu teratas per kelompok', {
             inti: '`ROW_NUMBER` memberi nomor urut. Saring nomor 1 untuk mendapat **yang teratas di tiap kelompok**.',
-            ibarat: 'Juara 1 dari tiap kelas. Bukan satu juara untuk seluruh sekolah.',
+            ibarat: 'Sales terbaik dari tiap cabang. Bukan satu juara untuk seluruh perusahaan.',
             isi: ['Nomor dari window function tidak bisa langsung dipakai di `WHERE`, karena `WHERE` bekerja lebih dulu. Jadi simpan dulu dengan `WITH`, baru saring.'],
             sql: 'WITH urutan AS (\n  SELECT pelanggan_id, id, tanggal,\n    ROW_NUMBER() OVER (PARTITION BY pelanggan_id ORDER BY tanggal DESC) AS no\n  FROM pesanan\n)\nSELECT pelanggan_id, id, tanggal\nFROM urutan\nWHERE no = 1;',
             baca: [['PARTITION BY pelanggan_id', 'Nomori pesanan tiap pelanggan secara terpisah'], ['ORDER BY tanggal DESC', 'pesanan terbaru dapat nomor 1'], ['WHERE no = 1', 'ambil yang terbaru saja']],
@@ -466,7 +466,7 @@ ${o.isi.map((p) => `<p>${md(p)}</p>`).join('\n')}
         ch('Menyusun laporan',
           L('union', 'UNION: menumpuk hasil', {
             inti: '`UNION ALL` **menumpuk** hasil dua query jadi satu daftar ke bawah.',
-            ibarat: 'Menempelkan lembar absen kelas A di atas lembar absen kelas B. `JOIN` menyambung ke samping, `UNION` menyambung ke bawah.',
+            ibarat: 'Menempelkan laporan penjualan cabang A di atas laporan cabang B. `JOIN` menyambung ke samping, `UNION` menyambung ke bawah.',
             isi: ['Kedua query harus punya jumlah kolom yang sama, dengan urutan yang sama.', '`UNION ALL` menyimpan semua baris. `UNION` tanpa ALL membuang baris yang kembar.'],
             sql: "SELECT 'Jumlah pelanggan' AS info, COUNT(*) AS angka FROM pelanggan\nUNION ALL\nSELECT 'Jumlah produk', COUNT(*) FROM produk\nUNION ALL\nSELECT 'Jumlah pesanan', COUNT(*) FROM pesanan;",
             baca: [["SELECT 'Jumlah pelanggan' …", 'Baris pertama laporan'], ['UNION ALL', 'lalu tumpuk di bawahnya'], ["SELECT 'Jumlah produk' …", 'baris kedua, dan seterusnya']],

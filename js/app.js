@@ -464,6 +464,8 @@
 
   const byLevel = (lv) => lessons.filter((l) => l.level === lv);
   const levelOf = (id) => levels.find((l) => l.id === id);
+  /** Pelajaran terbuka jika levelnya terbuka, atau ditandai free sebagai contoh gratis. */
+  const lessonOpen = (l) => !Auth || !!l.free || Auth.canAccessLevel(l.level);
   const pad = (n) => String(n).padStart(2, '0');
 
   function levelProgress(lv) {
@@ -654,7 +656,7 @@
         <div class="container po-hero-in">
           <div>
             <h1 class="bh-title po-title" tabindex="-1">${scm ? 'Dari spreadsheet, ke database, <em>sampai gudang.</em>' : 'Dari spreadsheet, <em>sampai ke database.</em>'}</h1>
-            <p class="bh-lede">${N} jalur belajar dalam satu akun: ${produk}. Materinya singkat, langsung dipraktikkan di browser, dan XP-mu terkumpul jadi satu.</p>
+            <p class="bh-lede">Skill yang ditanya saat tes kerja dan dipakai tiap hari di kantor: rekap Excel yang biasanya makan berjam-jam selesai dalam hitungan menit, laporan dari database tanpa menunggu tim IT${scm ? ', dan stok gudang yang terhitung rapi' : ''}. ${N} jalur dalam satu akun (${produk}), langsung dipraktikkan di browser.</p>
             <p class="po-cta"><a class="btn btn-lime btn-lg" href="${last.s.href}">${last.s.started ? `Lanjutkan ${esc(last.name.replace('Selaras ', ''))}` : 'Mulai belajar'} ${ARROW}</a><button type="button" class="btn btn-outline-light btn-lg" data-go="#isi-h">Lihat semua isinya</button></p>
             <p class="po-count">Berbahasa Indonesia, berjalan di browser laptop maupun HP.</p>
           </div>
@@ -723,8 +725,8 @@
         <section class="sfp" aria-labelledby="sfp-h">
           <div class="sfp-t">
             <h2 class="h2" id="sfp-h">Sertifikat untuk <em>tiap materi yang tamat.</em></h2>
-            <p>Selesaikan satu level atau materi, lalu kerjakan ujian akhirnya. Nilai minimal ${Math.round(EXAM_PASS * 100)}%, dan sertifikat atas nama akunmu langsung terbit.</p>
-            <ul class="sfp-f"><li><b>${CERTS.filter((c) => certProds().includes(c.prod)).length}</b> sertifikat bisa dikumpulkan</li><li><b>Kode</b> verifikasi di tiap sertifikat</li></ul>
+            <p>Selesaikan satu level atau materi, lalu kerjakan ujian akhirnya. Nilai minimal ${Math.round(EXAM_PASS * 100)}%, dan sertifikat atas nama akunmu langsung terbit. Tambahkan ke LinkedIn dengan satu klik atau lampirkan di CV; perekrut bisa mengecek keasliannya lewat kode.</p>
+            <ul class="sfp-f"><li><b>${CERTS.filter((c) => certProds().includes(c.prod)).length}</b> sertifikat bisa dikumpulkan</li><li><b>Kode</b> verifikasi di tiap sertifikat</li><li><b>1 klik</b> tambah ke LinkedIn</li></ul>
             <a class="btn sfp-go" href="#/sertifikat">Lihat cara mendapatkannya ${ARROW}</a>
             <p class="sfp-fine">Sertifikat penyelesaian kursus dari Selaras, bukan sertifikasi kompetensi resmi.</p>
           </div>
@@ -872,7 +874,29 @@
               <a class="map-link" href="#/${k}">${cta} ${ARROW}</a>
             </li>`).join('')}
           </ol>
-          <p class="map-note" data-reveal>Level Pemula, tantangan bertanda Gratis, dan soal pertama tiap fungsi di Latihan bisa dipakai tanpa bayar. Sisanya terbuka dengan paket <a href="#/excel/harga">30 Hari atau Lifetime</a>. Progres tersimpan di perangkat ini; masuk ke akun supaya ikut tersimpan di server.</p>
+          <p class="map-note" data-reveal>Level Pemula, pelajaran XLOOKUP dari level Menengah, tantangan bertanda Gratis, dan soal pertama tiap fungsi di Latihan bisa dipakai tanpa bayar. Sisanya terbuka dengan paket <a href="#/excel/harga">30 Hari atau Lifetime</a>. Progres tersimpan di perangkat ini; masuk ke akun supaya ikut tersimpan di server.</p>
+        </div>
+      </section>
+
+      <section class="brand-map brand-job" aria-labelledby="job-title">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <div><h2 class="h2" id="job-title">Jalur siap tes kerja</h2></div>
+            <p>Tes Excel saat melamar admin, staf keuangan, atau analis biasanya berkisar di pencarian data, rekap bersyarat, dan IF. Ini urutan latihannya, pakai materi yang sudah ada di Selaras.</p>
+          </div>
+          <ol class="map-grid">
+            ${[
+              ['pelajaran/xlookup', 'Kuasai XLOOKUP', 'Mencari data karyawan, harga, atau stok dari tabel lain. Pelajaran ini contoh gratis dari level Menengah.', 'Gratis', 'Buka pelajaran'],
+              ['latihan/vlookup', 'Latih tiga rumus inti', 'VLOOKUP, SUMIFS, dan IF dalam soal pendek bergaya tes. Soal pertama tiap fungsi gratis.', '<a href="#/latihan/sumifs">SUMIFS</a> · <a href="#/latihan/if">IF</a>', 'Mulai dari VLOOKUP'],
+              ['tantangan', 'Kerjakan kasus kantor', 'Rekap penjualan, gaji, anggaran, dan stok yang menggabungkan beberapa rumus, seperti soal studi kasus saat rekrutmen.', 'Mudah ke Sulit', 'Lihat Tantangan'],
+              ['sertifikat', 'Ambil sertifikat', 'Lulus ujian akhir level, lalu pasang sertifikatnya di CV dan LinkedIn. Tiap sertifikat punya kode yang bisa dicek perekrut.', 'Bukan sertifikasi resmi', 'Cara mendapatkannya'],
+            ].map(([k, t, d, meta, cta], i) => `<li class="map-card" data-reveal style="--rd:${i * 60}ms">
+              <h3>${i + 1}. ${t}</h3>
+              <p>${d}</p>
+              <p class="map-meta">${meta}</p>
+              <a class="map-link" href="#/${k}">${cta} ${ARROW}</a>
+            </li>`).join('')}
+          </ol>
         </div>
       </section>
 
@@ -1107,7 +1131,7 @@
     const focus = (nx && nx.lesson.level === lv.id ? nx.lesson : list.find((l) => !store.isDone(l.id))) || list[0];
 
     const item = (l) => {
-      const lOpen = !Auth || Auth.canAccessLevel(l.level);
+      const lOpen = lessonOpen(l);
       const done = store.isDone(l.id);
       const steps = stepsOf(l);
       const subs = subTitles(l);
@@ -1125,7 +1149,7 @@
         <details class="cl"${l === focus && lOpen ? ' open' : ''}>
           <summary>
             <span class="cl-no">${pad(l.no)}</span>
-            <span class="cl-body"><span class="cl-title">${esc(l.title)}</span><span class="cl-meta">${meta}</span></span>
+            <span class="cl-body"><span class="cl-title">${esc(l.title)}${l.free && Auth && !Auth.canAccessLevel(l.level) ? ' <span class="tag tag-free">Contoh gratis</span>' : ''}</span><span class="cl-meta">${meta}</span></span>
             ${status}
             <svg class="cl-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
           </summary>
@@ -1133,7 +1157,7 @@
             <p class="cl-sum">${esc(l.summary)}</p>
             ${lOpen ? `<ol class="cs-list">${rows.join('')}</ol>
             <a class="btn btn-primary btn-sm" href="${base}">${done ? 'Ulangi pelajaran' : stepsOf(l).some((s) => stepDone(l, s)) ? 'Lanjutkan pelajaran' : 'Mulai pelajaran'} ${ARROW}</a>`
-            : `<p class="cl-lock">${LOCK}<span>Terbuka dengan paket 30 Hari atau Lifetime. <a href="#/excel/harga">Lihat harga</a></span></p>`}
+            : `<p class="cl-lock">${LOCK}<span>${esc(levelOf(l.level).why || '')} Terbuka dengan paket 30 Hari atau Lifetime. <a href="#/excel/harga">Lihat harga</a></span></p>`}
           </div>
         </details>
       </li>`;
@@ -1216,7 +1240,7 @@
                 <div><dt>Total XP</dt><dd>${tot.xp} XP</dd></div>
               </dl>
               ${cta}
-              ${open ? '' : `<p class="course-lock">${LOCK}<span>Level ini terbuka dengan paket 30 Hari atau Lifetime.</span></p>`}
+              ${open ? '' : `<p class="course-lock">${LOCK}<span>${esc(lv.why || '')} Level ini terbuka dengan paket 30 Hari atau Lifetime.</span></p>`}
             </section>
             ${certSideCard(lv)}
             ${nextLv ? `<a class="course-card course-next" href="#/belajar/${nextLv.id}"><span class="pt-card-t">Berikutnya di jalur</span><strong>Langkah ${li + 2}: Level ${nextLv.num} · ${esc(nextLv.name)}</strong><span class="course-next-d">${esc(nextLv.desc)}</span></a>`
@@ -1372,7 +1396,7 @@
     const lesson = lessons.find((l) => l.id === id);
     if (!lesson) return viewNotFound();
     const lv = levelOf(lesson.level);
-    if (Auth && !Auth.canAccessLevel(lesson.level)) return acct.lockedLesson(lesson, lv);
+    if (!lessonOpen(lesson)) return acct.lockedLesson(lesson, lv);
     store.setLast(lesson.id);
     const prev = lessons[lesson.index - 1];
     const next = lessons[lesson.index + 1];
@@ -2170,7 +2194,7 @@
   function dailyPool() {
     const out = [];
     for (const l of lessons) {
-      if (Auth && !Auth.canAccessLevel(l.level)) continue;
+      if (!lessonOpen(l)) continue;
       l.exercises.forEach((ex, i) => out.push({ lesson: l, ex, i, key: `${l.id}:${i}` }));
     }
     return out;
@@ -3165,7 +3189,7 @@
       const steps = stepsOf(l);
       const n = steps.filter((s) => stepDone(l, s)).length;
       const L = levelOf(l.level);
-      const open = !Auth || Auth.canAccessLevel(l.level);
+      const open = lessonOpen(l);
       return `<li class="dash-card bk-card"><p class="dash-k">Level ${L.num} · ${esc(L.name)}</p><h3>${pad(l.no)} · ${esc(l.title)}</h3>
         <p class="bk-meta"><span>${n}/${steps.length} tahap</span>${stepDots(l)}</p>
         <div class="gm-bar" aria-hidden="true"><i style="width:${pctOf([n, steps.length])}%"></i></div>

@@ -66,8 +66,8 @@
 
   const levels = [
     { id: 'pemula', num: 'I', name: 'Pemula', desc: 'Bekal kerja harian: mengisi dan merapikan data, rumus dasar, persen, format angka, filter, dan Excel Table.' },
-    { id: 'menengah', num: 'II', name: 'Menengah', desc: 'Pekerjaan rekap kantor: IF, SUMIF/COUNTIF, teks, tanggal dan tenggat, VLOOKUP/XLOOKUP, PivotTable, dan grafik.' },
-    { id: 'mahir', num: 'III', name: 'Mahir', desc: 'Analisis dan laporan otomatis: INDEX-MATCH, FILTER/SORT, SUMPRODUCT, Top N, Pareto, tren, keuangan, dan Power Query.' },
+    { id: 'menengah', num: 'II', name: 'Menengah', desc: 'Pekerjaan rekap kantor: IF, SUMIF/COUNTIF, teks, tanggal dan tenggat, VLOOKUP/XLOOKUP, PivotTable, dan grafik.', why: 'Isinya yang paling sering ditanya di tes kerja admin, staf keuangan, dan analis: VLOOKUP/XLOOKUP, SUMIFS, dan PivotTable. Rekap yang biasanya makan berjam-jam selesai dalam hitungan menit.' },
+    { id: 'mahir', num: 'III', name: 'Mahir', desc: 'Analisis dan laporan otomatis: INDEX-MATCH, FILTER/SORT, SUMPRODUCT, Top N, Pareto, tren, keuangan, dan Power Query.', why: 'Bekal analis dan staf laporan: Top N, Pareto, cicilan dan NPV, sampai laporan yang memperbarui diri sendiri tanpa copy-paste.' },
   ];
 
   /* ---------------- Pelajaran ---------------- */
@@ -133,14 +133,14 @@
       exercises: [
         {
           title: 'Merujuk satu sel',
-          prompt: 'Rumus bisa mengambil isi sel lain. Di sel <code>E2</code>, ambil nilai milik Dimas dengan menulis tanda sama dengan diikuti alamat sel yang berisi nilainya.',
-          data: putAll(table(['Nama', 'Kota', 'Nilai'], [['Rina', 'Bandung', 88], ['Dimas', 'Jakarta', 74], ['Sari', 'Medan', 91]]), [['D2', H('Nilai Dimas')]]),
+          prompt: 'Rumus bisa mengambil isi sel lain. Di sel <code>E2</code>, ambil skor KPI milik Dimas dengan menulis tanda sama dengan diikuti alamat sel yang berisi skornya.',
+          data: putAll(table(['Nama', 'Kota', 'Skor KPI'], [['Rina', 'Bandung', 88], ['Dimas', 'Jakarta', 74], ['Sari', 'Medan', 91]]), [['D2', H('Skor Dimas')]]),
           size: [6, 6],
           widths: [80, 80, 60, 96, 80],
           answer: 'E2',
           solution: '=C3',
-          hint: 'Dimas ada di baris 3, dan nilai ada di kolom C.',
-          explain: 'Rumus <code>=C3</code> berarti "tampilkan isi sel C3". Kalau nilai di C3 berubah, E2 ikut berubah.',
+          hint: 'Dimas ada di baris 3, dan skor ada di kolom C.',
+          explain: 'Rumus <code>=C3</code> berarti "tampilkan isi sel C3". Kalau skor di C3 berubah, E2 ikut berubah.',
         },
       ],
       quiz: [
@@ -444,7 +444,7 @@
 <aside class="note"><p class="note-label">Koma atau titik koma?</p><p>Kalau Excel-mu memakai pengaturan Indonesia, pemisahnya titik koma: <code>=SUM(B2:B8; D2:D8)</code>. Materi di sini memakai koma, tapi latihannya menerima keduanya.</p></aside>
 
 <h2>Lima fungsi yang paling sering dipakai</h2>
-<p>Mulai dari yang paling terkenal, menjumlahkan nilai lima siswa:</p>
+<p>Bayangkan kamu admin HR yang merekap skor KPI tim tiap akhir bulan. Mulai dari yang paling terkenal, menjumlahkan skor lima karyawan:</p>
 <div data-demo="0"></div>
 <p>Fungsi lain bentuknya sama persis. Kamu tinggal mengganti namanya:</p>
 <div class="table-wrap"><table class="data">
@@ -461,13 +461,13 @@
 <div data-demo="3"></div>
 
 <h2>Kosong tidak sama dengan nol</h2>
-<p>Seorang siswa sakit dan tidak ikut ujian. Nilainya dikosongkan atau diisi 0? Hasilnya beda jauh:</p>
+<p>Seorang karyawan cuti saat penilaian KPI. Skornya dikosongkan atau diisi 0? Hasilnya beda jauh:</p>
 <ul>
 <li>80, <em>kosong</em>, 100 → rata-ratanya 90. Sel kosong dilewati, jadi dibagi 2.</li>
 <li>80, 0, 100 → rata-ratanya 60. Angka 0 ikut dihitung, jadi dibagi 3.</li>
 </ul>
 <div data-demo="2"></div>
-<p>Pegangannya: kalau datanya belum ada, kosongkan. Isi 0 hanya kalau nilainya memang nol.</p>
+<p>Pegangannya: kalau datanya belum ada, kosongkan. Isi 0 hanya kalau angkanya memang nol.</p>
 
 <h2>AutoSum</h2>
 <p>Cara tercepat menjumlahkan: klik sel tepat di bawah deretan angka, lalu tekan <kbd>Alt</kbd> + <kbd>=</kbd>. Excel langsung menulis rumus <code>SUM</code> untukmu. Tinggal tekan Enter.</p>
@@ -479,15 +479,15 @@
 </ul></div>
 `,
       exercises: (function () {
-        const base = () => putAll(table(['Nama', 'Nilai'], [
-          ['Andi', 78], ['Bela', 92], ['Citra', null], ['Dodi', 'Absen'], ['Eka', 65], ['Fajar', 88], ['Gita', 71],
-        ]), [['D2', H('Total nilai')], ['D3', H('Rata-rata')], ['D4', H('Ikut ujian')], ['D5', H('Nilai tertinggi')]]);
+        const base = () => putAll(table(['Nama', 'Skor KPI'], [
+          ['Andi', 78], ['Bela', 92], ['Citra', null], ['Dodi', 'Cuti'], ['Eka', 65], ['Fajar', 88], ['Gita', 71],
+        ]), [['D2', H('Total skor')], ['D3', H('Rata-rata')], ['D4', H('Ikut dinilai')], ['D5', H('Skor tertinggi')]]);
         const common = { size: [10, 6], widths: [72, 64, 20, 120, 80] };
         return [
-          Object.assign({ title: 'Total nilai', prompt: 'Di <code>E2</code>, jumlahkan semua nilai di range <code>B2:B8</code>.', data: base(), answer: 'E2', solution: '=SUM(B2:B8)', requires: ['SUM'], hint: 'Pakai SUM dengan range B2:B8.', explain: 'SUM mengabaikan sel kosong (Citra) dan teks (Absen).' }, common),
-          Object.assign({ title: 'Rata-rata kelas', prompt: 'Di <code>E3</code>, hitung rata-rata nilai siswa yang ikut ujian.', data: base(), answer: 'E3', answerFormat: '#,##0.00', solution: '=AVERAGE(B2:B8)', requires: ['AVERAGE'], hint: 'AVERAGE otomatis mengabaikan sel kosong dan teks.', explain: 'AVERAGE membagi total dengan 5 (jumlah angka), bukan 7 (jumlah baris).' }, common),
-          Object.assign({ title: 'Siswa yang ikut ujian', prompt: 'Di <code>E4</code>, hitung berapa siswa yang punya nilai berupa angka.', data: base(), answer: 'E4', solution: '=COUNT(B2:B8)', requires: ['COUNT'], hint: 'Fungsi mana yang hanya menghitung angka?', explain: 'COUNT hanya menghitung angka. COUNTA akan menghitung "Absen" juga, sehingga hasilnya 6.' }, common),
-          Object.assign({ title: 'Nilai tertinggi', prompt: 'Di <code>E5</code>, cari nilai tertinggi.', data: base(), answer: 'E5', solution: '=MAX(B2:B8)', requires: ['MAX'], hint: 'Kebalikan dari MIN.', explain: 'MAX menampilkan angka terbesar dari sel yang kamu pilih.' }, common),
+          Object.assign({ title: 'Total skor tim', prompt: 'Di <code>E2</code>, jumlahkan semua skor di range <code>B2:B8</code>.', data: base(), answer: 'E2', solution: '=SUM(B2:B8)', requires: ['SUM'], hint: 'Pakai SUM dengan range B2:B8.', explain: 'SUM mengabaikan sel kosong (Citra) dan teks (Cuti).' }, common),
+          Object.assign({ title: 'Rata-rata tim', prompt: 'Di <code>E3</code>, hitung rata-rata skor karyawan yang ikut dinilai.', data: base(), answer: 'E3', answerFormat: '#,##0.00', solution: '=AVERAGE(B2:B8)', requires: ['AVERAGE'], hint: 'AVERAGE otomatis mengabaikan sel kosong dan teks.', explain: 'AVERAGE membagi total dengan 5 (jumlah angka), bukan 7 (jumlah baris).' }, common),
+          Object.assign({ title: 'Karyawan yang dinilai', prompt: 'Di <code>E4</code>, hitung berapa karyawan yang punya skor berupa angka.', data: base(), answer: 'E4', solution: '=COUNT(B2:B8)', requires: ['COUNT'], hint: 'Fungsi mana yang hanya menghitung angka?', explain: 'COUNT hanya menghitung angka. COUNTA akan menghitung "Cuti" juga, sehingga hasilnya 6.' }, common),
+          Object.assign({ title: 'Skor tertinggi', prompt: 'Di <code>E5</code>, cari skor tertinggi.', data: base(), answer: 'E5', solution: '=MAX(B2:B8)', requires: ['MAX'], hint: 'Kebalikan dari MIN.', explain: 'MAX menampilkan angka terbesar dari sel yang kamu pilih.' }, common),
         ];
       })(),
       quiz: [
@@ -885,20 +885,20 @@
       id: 'logika-if',
       level: 'menengah',
       title: 'Logika: IF, AND, OR, dan IFS',
-      summary: 'Membuat Excel bisa memilih jawaban sendiri: lulus atau remedial, dapat bonus atau tidak.',
+      summary: 'Membuat Excel bisa memilih jawaban sendiri: target tercapai atau belum, dapat bonus atau tidak.',
       minutes: 20,
       goals: ['Menulis rumus IF dengan syarat dan dua jawaban', 'Menggabungkan beberapa syarat dengan AND dan OR', 'Memberi banyak tingkatan (A, B, C, D) dengan IFS'],
       body: `
 <p>Setiap hari kamu membuat keputusan seperti ini: "Kalau hujan, bawa payung. Kalau tidak, tidak usah." <code>IF</code> adalah cara menuliskan kalimat itu di Excel.</p>
-<p>Contohnya: kalau nilainya 75 ke atas tulis "Lulus", kalau tidak tulis "Remedial".</p>
+<p>Contohnya di kantor: kalau skor KPI-nya 75 ke atas tulis "Tercapai", kalau tidak tulis "Belum". Ratusan karyawan selesai dalam satu tarikan rumus.</p>
 
 <h2>Cara membaca IF</h2>
-<pre class="syntax"><code>=IF(B2&gt;=75, "Lulus", "Remedial")</code></pre>
+<pre class="syntax"><code>=IF(B2&gt;=75, "Tercapai", "Belum")</code></pre>
 <p>Isinya tiga bagian, dipisahkan koma:</p>
 <ol>
-<li><strong>Syaratnya:</strong> <code>B2&gt;=75</code>. Apakah nilainya 75 atau lebih?</li>
-<li><strong>Jawaban kalau ya:</strong> <code>"Lulus"</code></li>
-<li><strong>Jawaban kalau tidak:</strong> <code>"Remedial"</code></li>
+<li><strong>Syaratnya:</strong> <code>B2&gt;=75</code>. Apakah skornya 75 atau lebih?</li>
+<li><strong>Jawaban kalau ya:</strong> <code>"Tercapai"</code></li>
+<li><strong>Jawaban kalau tidak:</strong> <code>"Belum"</code></li>
 </ol>
 <figure class="fig" data-fig="if-flow"></figure>
 <div data-demo="0"></div>
@@ -909,7 +909,7 @@
 <h2>Dua syarat sekaligus: AND dan OR</h2>
 <p>Kadang syaratnya lebih dari satu. Ada dua kemungkinan:</p>
 <ul>
-<li><code>AND</code>: <strong>semua</strong> syarat harus terpenuhi. "Nilai teori <em>dan</em> praktik minimal 75."</li>
+<li><code>AND</code>: <strong>semua</strong> syarat harus terpenuhi. "Tes tulis <em>dan</em> tes praktik kandidat minimal 75."</li>
 <li><code>OR</code>: <strong>salah satu</strong> saja cukup. "Member <em>atau</em> belanja minimal 500 ribu."</li>
 </ul>
 <p>Keduanya ditulis di bagian syarat, yaitu bagian pertama IF. Ini contoh AND:</p>
@@ -918,17 +918,17 @@
 <div data-demo="3"></div>
 
 <h2>Lebih dari dua hasil</h2>
-<p>Bagaimana kalau jawabannya banyak, seperti nilai A, B, dan C? Pakai <code>IFS</code>. Tulis syarat dan jawabannya berpasangan:</p>
+<p>Bagaimana kalau jawabannya banyak, seperti kategori kinerja A, B, dan C? Pakai <code>IFS</code>. Tulis syarat dan jawabannya berpasangan:</p>
 <div data-demo="4"></div>
-<p>Excel memeriksa dari kiri dan <strong>berhenti di syarat pertama yang benar</strong>. Misalnya untuk nilai 78:</p>
+<p>Excel memeriksa dari kiri dan <strong>berhenti di syarat pertama yang benar</strong>. Misalnya untuk skor 78:</p>
 <ol class="trace" aria-label="Cara IFS menilai angka 78">
 <li><code>78&gt;=85</code><span>Tidak, lanjut</span></li>
 <li><code>78&gt;=70</code><span>Ya, berhenti di sini</span></li>
 <li><code>"B"</code><span>Hasil</span></li>
 </ol>
-<p>Karena itu, mulailah dari batas yang paling tinggi. <code>TRUE</code> di akhir artinya "selain itu semua". Kalau lupa menulisnya, nilai yang tidak cocok dengan syarat mana pun menampilkan <code>#N/A</code>.</p>
+<p>Karena itu, mulailah dari batas yang paling tinggi. <code>TRUE</code> di akhir artinya "selain itu semua". Kalau lupa menulisnya, angka yang tidak cocok dengan syarat mana pun menampilkan <code>#N/A</code>.</p>
 <p>Excel 2016 ke bawah belum punya IFS. Gantinya, tulis IF di dalam IF: <code>=IF(B2&gt;=85,"A",IF(B2&gt;=70,"B","C"))</code>.</p>
-<aside class="note"><p class="note-label">Simpan batasnya di sel</p><p>Batas kelulusan bisa berubah tahun depan. Tulis angka 75 di satu sel, misalnya <code>H1</code>, lalu pakai <code>$H$1</code> di rumus. Nanti cukup ganti satu sel.</p></aside>
+<aside class="note"><p class="note-label">Simpan batasnya di sel</p><p>Target KPI bisa berubah tahun depan. Tulis angka 75 di satu sel, misalnya <code>H1</code>, lalu pakai <code>$H$1</code> di rumus. Nanti cukup ganti satu sel.</p></aside>
 <div class="recap"><p class="recap-title">Yang perlu kamu ingat</p><ul>
 <li><code>=IF(syarat, jawaban kalau ya, jawaban kalau tidak)</code>.</li>
 <li>AND: semua harus benar. OR: cukup salah satu.</li>
@@ -936,20 +936,20 @@
 </ul></div>
 `,
       exercises: (function () {
-        const base = () => table(['Nama', 'Nilai', 'Hadir', 'Status', 'Grade', 'Sertifikat'], [
+        const base = () => table(['Nama', 'Skor', 'Hadir', 'Status', 'Kategori', 'Bonus'], [
           ['Rina', 82, 0.95], ['Dimas', 68, 0.9], ['Sari', 91, 0.7], ['Bayu', 75, 0.85], ['Lala', 55, 1], ['Tono', 79, 0.78],
         ], [null, null, PCT]);
         const common = { size: [9, 7], widths: [64, 52, 56, 88, 56, 88] };
         return [
-          Object.assign({ title: 'Lulus atau remedial', prompt: 'Di <code>D2</code>, tampilkan <code>"Lulus"</code> jika nilai minimal 75, selain itu <code>"Remedial"</code>. Diuji sampai <code>D7</code>.', data: base(), answer: 'D2', fill: 'D7', requires: ['IF'], solution: '=IF(B2>=75,"Lulus","Remedial")', hint: 'Minimal 75 berarti lebih besar atau sama dengan: >=', explain: 'Bayu dengan nilai tepat 75 lulus karena memakai <code>&gt;=</code>, bukan <code>&gt;</code>.' }, common),
-          Object.assign({ title: 'Grade huruf', prompt: 'Di <code>E2</code>, beri grade: A jika ≥ 85, B jika ≥ 75, C jika ≥ 60, selain itu D. Boleh memakai IFS atau IF bertingkat. Diuji sampai <code>E7</code>.', data: base(), answer: 'E2', fill: 'E7', solution: '=IFS(B2>=85,"A",B2>=75,"B",B2>=60,"C",TRUE,"D")', hint: 'Mulai dari batas tertinggi. Akhiri IFS dengan TRUE,"D".', explain: 'Urutan penting: kalau kondisi ≥ 60 diperiksa lebih dulu, nilai 91 akan mendapat C.' }, common),
-          Object.assign({ title: 'Syarat ganda', prompt: 'Sertifikat diberikan jika nilai ≥ 75 <strong>dan</strong> kehadiran ≥ 80%. Di <code>F2</code>, tampilkan <code>"Ya"</code> atau <code>"Tidak"</code>. Diuji sampai <code>F7</code>.', data: base(), answer: 'F2', fill: 'F7', requires: ['IF', 'AND'], solution: '=IF(AND(B2>=75,C2>=0.8),"Ya","Tidak")', hint: 'Masukkan AND(…) sebagai kondisi IF. 80% bisa ditulis 0.8 atau 80%.', explain: 'Sari punya nilai tertinggi, tapi kehadirannya 70%, jadi AND bernilai FALSE.' }, common),
+          Object.assign({ title: 'Target tercapai atau belum', prompt: 'Di <code>D2</code>, tampilkan <code>"Tercapai"</code> jika skor minimal 75, selain itu <code>"Belum"</code>. Diuji sampai <code>D7</code>.', data: base(), answer: 'D2', fill: 'D7', requires: ['IF'], solution: '=IF(B2>=75,"Tercapai","Belum")', hint: 'Minimal 75 berarti lebih besar atau sama dengan: >=', explain: 'Bayu dengan skor tepat 75 tetap tercapai karena memakai <code>&gt;=</code>, bukan <code>&gt;</code>.' }, common),
+          Object.assign({ title: 'Kategori kinerja', prompt: 'Di <code>E2</code>, beri kategori: A jika ≥ 85, B jika ≥ 75, C jika ≥ 60, selain itu D. Boleh memakai IFS atau IF bertingkat. Diuji sampai <code>E7</code>.', data: base(), answer: 'E2', fill: 'E7', solution: '=IFS(B2>=85,"A",B2>=75,"B",B2>=60,"C",TRUE,"D")', hint: 'Mulai dari batas tertinggi. Akhiri IFS dengan TRUE,"D".', explain: 'Urutan penting: kalau kondisi ≥ 60 diperiksa lebih dulu, skor 91 akan mendapat C.' }, common),
+          Object.assign({ title: 'Syarat ganda', prompt: 'Bonus diberikan jika skor ≥ 75 <strong>dan</strong> kehadiran ≥ 80%. Di <code>F2</code>, tampilkan <code>"Ya"</code> atau <code>"Tidak"</code>. Diuji sampai <code>F7</code>.', data: base(), answer: 'F2', fill: 'F7', requires: ['IF', 'AND'], solution: '=IF(AND(B2>=75,C2>=0.8),"Ya","Tidak")', hint: 'Masukkan AND(…) sebagai kondisi IF. 80% bisa ditulis 0.8 atau 80%.', explain: 'Sari punya skor tertinggi, tapi kehadirannya 70%, jadi AND bernilai FALSE.' }, common),
         ];
       })(),
       quiz: [
-        { q: 'B2 berisi 70. Apa hasil =IF(B2>=75,"Lulus","Remedial")?', options: ['"Lulus"', '"Remedial"', '70', 'TRUE'], answer: 1, explain: '70 tidak lebih dari atau sama dengan 75, jadi syaratnya salah dan IF mengambil hasil jika salah: "Remedial".' },
+        { q: 'B2 berisi 70. Apa hasil =IF(B2>=75,"Tercapai","Belum")?', options: ['"Tercapai"', '"Belum"', '70', 'TRUE'], answer: 1, explain: '70 tidak lebih dari atau sama dengan 75, jadi syaratnya salah dan IF mengambil hasil jika salah: "Belum".' },
         { q: 'Kondisi mana yang benar jika A1 = 5?', options: ['AND(A1>3, A1>10)', 'OR(A1>10, A1<3)', 'AND(A1>=5, A1<10)', 'NOT(A1=5)'], answer: 2, explain: '5 >= 5 benar dan 5 < 10 benar, jadi AND bernilai TRUE.' },
-        { q: 'Rumus =IF(B2>=75,Lulus,"Remedial") menghasilkan error. Penyebabnya?', options: ['IF tidak menerima teks', 'Lulus tidak diapit tanda kutip', 'Harus memakai titik koma', 'Kondisinya terbalik'], answer: 1, explain: 'Teks harus diapit tanda kutip ganda. Tanpa kutip, Excel mencari nama "Lulus" dan memberi #NAME?.' },
+        { q: 'Rumus =IF(B2>=75,Tercapai,"Belum") menghasilkan error. Penyebabnya?', options: ['IF tidak menerima teks', 'Tercapai tidak diapit tanda kutip', 'Harus memakai titik koma', 'Kondisinya terbalik'], answer: 1, explain: 'Teks harus diapit tanda kutip ganda. Tanpa kutip, Excel mencari nama "Tercapai" dan memberi #NAME?.' },
       ],
     },
     {
@@ -1334,8 +1334,8 @@
 <p>Rumus ini biasanya disalin ke bawah untuk banyak baris. Kalau tabelnya tidak dikunci, <code>A2:B4</code> ikut turun menjadi <code>A3:B5</code>, dan baris atas tabel jadi tidak terbaca. Akibatnya muncul <code>#N/A</code>.</p>
 <p>Jadi sebelum menyalin, kunci dulu tabelnya: <code>$A$2:$B$4</code>. Klik alamatnya lalu tekan <kbd>F4</kbd>.</p>
 
-<h2>Mencari rentang nilai</h2>
-<p>Kapan <code>TRUE</code> dipakai? Saat yang dicari berupa rentang. Misalnya nilai 70 sampai 84 dapat B. Tabelnya cukup berisi batas bawah, diurutkan dari kecil ke besar:</p>
+<h2>Mencari rentang angka</h2>
+<p>Kapan <code>TRUE</code> dipakai? Saat yang dicari berupa rentang. Misalnya skor kinerja 70 sampai 84 masuk kategori B, atau omzet tertentu dapat tier komisi tertentu. Tabelnya cukup berisi batas bawah, diurutkan dari kecil ke besar:</p>
 <div data-demo="1"></div>
 <p>Bayangkan naik tangga: 78 sudah melewati anak tangga 70, tapi belum sampai 85. Jadi berhenti di 70, yaitu B.</p>
 
@@ -1377,10 +1377,10 @@
           explain: 'Kolom ke-3 dihitung dari F (kolom pertama tabel master), bukan dari kolom A lembar kerja.',
         },
         {
-          title: 'Grade berdasarkan rentang',
-          prompt: 'Di <code>C2</code>, tentukan huruf mutu memakai tabel batas di <code>E2:F6</code> dengan VLOOKUP yang mencari rentang nilai. Diuji sampai <code>C6</code>.',
-          data: putAll(table(['Nama', 'Nilai', 'Huruf'], [['Rina', 78], ['Dimas', 49], ['Sari', 91], ['Bayu', 60], ['Lala', 84]]), [
-            ['E1', H('Batas bawah')], ['F1', H('Huruf')],
+          title: 'Kategori kinerja dari rentang skor',
+          prompt: 'Di <code>C2</code>, tentukan kategori kinerja memakai tabel batas di <code>E2:F6</code> dengan VLOOKUP yang mencari rentang skor. Diuji sampai <code>C6</code>.',
+          data: putAll(table(['Nama', 'Skor', 'Kategori'], [['Rina', 78], ['Dimas', 49], ['Sari', 91], ['Bayu', 60], ['Lala', 84]]), [
+            ['E1', H('Batas bawah')], ['F1', H('Kategori')],
             ['E2', 0], ['F2', 'E'], ['E3', 50], ['F3', 'D'], ['E4', 60], ['F4', 'C'], ['E5', 70], ['F5', 'B'], ['E6', 85], ['F6', 'A'],
           ]),
           size: [8, 7],
@@ -1390,7 +1390,7 @@
           requires: ['VLOOKUP'],
           solution: '=VLOOKUP(B2,$E$2:$F$6,2,TRUE)',
           hint: 'Isi bagian keempat dengan TRUE untuk mencari rentang.',
-          explain: 'Bayu dengan nilai tepat 60 mendapat C karena batas bawahnya 60. Lala (84) mendapat B karena belum mencapai 85.',
+          explain: 'Bayu dengan skor tepat 60 mendapat C karena batas bawahnya 60. Lala (84) mendapat B karena belum mencapai 85.',
         },
       ],
       quiz: [
@@ -1402,6 +1402,7 @@
     {
       id: 'xlookup',
       level: 'menengah',
+      free: true, // contoh gratis dari level berbayar
       title: 'XLOOKUP',
       summary: 'Cara mencari data yang lebih baru dan lebih gampang daripada VLOOKUP.',
       minutes: 18,
@@ -1426,7 +1427,7 @@
 <dt>Bagian ke-5</dt><dd><strong>Cara mencocokkan.</strong> <code>0</code> berarti harus sama persis, dan ini yang dipakai kalau tidak diisi. <code>-1</code> berarti boleh mengambil angka di bawahnya yang paling dekat. <code>2</code> membolehkan tanda <code>*</code> untuk "apa saja".</dd>
 <dt>Bagian ke-6</dt><dd><strong>Arah mencari.</strong> <code>1</code> dari atas, <code>-1</code> dari bawah.</dd>
 </dl>
-<p>Contoh <code>-1</code> di bagian kelima, untuk mencari predikat dari nilai:</p>
+<p>Contoh <code>-1</code> di bagian kelima, untuk mencari kategori dari skor:</p>
 <div data-demo="2"></div>
 
 <h2>Mencari yang terakhir</h2>
@@ -1763,7 +1764,7 @@
 <tr><td>Naik atau turun dari waktu ke waktu</td><td><strong>Garis</strong> (line)</td></tr>
 <tr><td>Porsi dari total</td><td><strong>Lingkaran</strong> (pie), kalau bagiannya 2 sampai 5 saja</td></tr>
 <tr><td>Hubungan dua hal, misalnya iklan dan penjualan</td><td><strong>Titik</strong> (scatter)</td></tr>
-<tr><td>Sebaran, misalnya nilai ujian satu kelas</td><td><strong>Histogram</strong></td></tr>
+<tr><td>Sebaran, misalnya skor KPI satu divisi</td><td><strong>Histogram</strong></td></tr>
 <tr><td>Dua angka beda satuan, misalnya rupiah dan persen</td><td><strong>Gabungan</strong> (combo)</td></tr>
 </tbody></table></div>
 <p>Kalau bingung, pakai grafik batang. Hampir selalu aman.</p>
@@ -1946,9 +1947,9 @@
       id: 'sumproduct',
       level: 'mahir',
       title: 'SUMPRODUCT dan logika array',
-      summary: 'Mengalikan lalu menjumlahkan sekaligus, cocok untuk total belanja, nilai akhir, dan IPK.',
+      summary: 'Mengalikan lalu menjumlahkan sekaligus, cocok untuk total belanja, skor kinerja berbobot, dan rating rata-rata supplier.',
       minutes: 18,
-      goals: ['Menghitung total harga × jumlah dalam satu sel', 'Menghitung nilai akhir yang bobotnya berbeda', 'Menjumlahkan dengan syarat yang tidak bisa dilakukan SUMIFS'],
+      goals: ['Menghitung total harga × jumlah dalam satu sel', 'Menghitung skor kinerja yang bobotnya berbeda', 'Menjumlahkan dengan syarat yang tidak bisa dilakukan SUMIFS'],
       body: `
 <p>Di kasir, setiap barang dihitung harga × jumlah, lalu semuanya ditotal. <code>SUMPRODUCT</code> melakukan dua langkah itu sekaligus. Namanya pun begitu: <em>product</em> artinya hasil kali, <em>sum</em> artinya jumlah.</p>
 
@@ -1963,9 +1964,9 @@
 <p>Kamu tidak perlu membuat kolom tambahan untuk hasil kalinya.</p>
 
 <h2>Rata-rata berbobot</h2>
-<p>Nilai UAS biasanya lebih berpengaruh daripada nilai tugas. Kalau memakai <code>AVERAGE</code>, semuanya dianggap sama penting. Jadi kalikan setiap nilai dengan bobotnya:</p>
+<p>Dalam penilaian kinerja, pencapaian target biasanya lebih berpengaruh daripada kehadiran. Kalau memakai <code>AVERAGE</code>, semuanya dianggap sama penting. Jadi kalikan setiap skor dengan bobotnya:</p>
 <div data-demo="1"></div>
-<p>Kalau total bobotnya bukan 100%, bagi hasilnya dengan jumlah bobot. Contoh paling dekat adalah menghitung IPK, dengan SKS sebagai bobotnya:</p>
+<p>Kalau total bobotnya bukan 100%, bagi hasilnya dengan jumlah bobot. Contohnya rating rata-rata supplier, dengan jumlah order sebagai bobotnya:</p>
 <div data-demo="2"></div>
 
 <h2>Menjumlah dengan syarat yang rumit</h2>
@@ -2003,17 +2004,17 @@
           explain: 'Satu rumus menggantikan lima perkalian ditambah satu SUM.',
         },
         {
-          title: 'Nilai akhir tertimbang',
-          prompt: 'Di <code>B6</code>, hitung nilai akhir: setiap nilai dikalikan bobotnya, dijumlahkan, lalu dibagi total bobot.',
-          data: putAll(table(['Komponen', 'Nilai', 'Bobot'], [['Tugas', 85, 0.2], ['UTS', 78, 0.3], ['UAS', 90, 0.5]], [null, null, PCT]), [['A6', H('Nilai akhir')]]),
+          title: 'Skor kinerja tertimbang',
+          prompt: 'Di <code>B6</code>, hitung skor kinerja akhir: setiap skor dikalikan bobotnya, dijumlahkan, lalu dibagi total bobot.',
+          data: putAll(table(['Komponen', 'Skor', 'Bobot'], [['Kehadiran', 85, 0.2], ['Penilaian atasan', 78, 0.3], ['Target penjualan', 90, 0.5]], [null, null, PCT]), [['A6', H('Skor akhir')]]),
           size: [8, 4],
-          widths: [96, 64, 64],
+          widths: [128, 64, 64],
           answer: 'B6',
           answerFormat: '0.0',
           requires: ['SUMPRODUCT'],
           solution: '=SUMPRODUCT(B2:B4,C2:C4)/SUM(C2:C4)',
-          hint: 'SUMPRODUCT(nilai, bobot) / SUM(bobot)',
-          explain: 'UAS paling berpengaruh karena bobotnya terbesar.',
+          hint: 'SUMPRODUCT(skor, bobot) / SUM(bobot)',
+          explain: 'Target penjualan paling berpengaruh karena bobotnya terbesar.',
         },
         {
           title: 'Unit terjual di Jakarta',
@@ -2096,7 +2097,7 @@
       title: 'Peringkat dan daftar Top N',
       summary: 'Membuat juara 1, 2, 3 dan daftar teratas yang berubah sendiri saat datanya berubah.',
       minutes: 18,
-      goals: ['Memberi peringkat dan paham apa yang terjadi kalau nilainya sama', 'Membuat peringkat per cabang atau per kelas', 'Menampilkan daftar teratas secara otomatis'],
+      goals: ['Memberi peringkat dan paham apa yang terjadi kalau nilainya sama', 'Membuat peringkat per cabang atau per divisi', 'Menampilkan daftar teratas secara otomatis'],
       body: `
 <p>"Siapa tiga sales terbaik bulan ini?" Kamu bisa mengurutkan datanya. Tapi besok datanya berubah, dan kamu harus mengurutkan lagi. Dengan rumus, peringkatnya berubah sendiri.</p>
 

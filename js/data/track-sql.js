@@ -316,6 +316,7 @@ INSERT INTO detail_pesanan VALUES
     id: 'sql',
     name: 'SQL',
     title: 'Belajar SQL',
+    why: 'JOIN, GROUP BY, CASE, dan window function adalah bahan tes teknis analis data dan staf laporan. Dengan SQL kamu menarik laporan sendiri tanpa menunggu tim IT.',
     lede: 'Menulis query langsung di browser, pada database contoh sebuah toko kopi. Hasilnya dicek otomatis.',
     kind: 'sql',
     schema: SCHEMA,

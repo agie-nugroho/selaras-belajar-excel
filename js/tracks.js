@@ -131,6 +131,8 @@
 
     const isPro = () => !!Auth && Auth.plan() !== 'free';
     const canOpen = (item) => item.free || isPro();
+    // Pelajaran contoh gratis di materi berbayar (course.freeLessons).
+    const lessonOpen = (c, l) => canOpen(c) || (c.freeLessons || []).includes(l.id);
     const keyOf = (tr, cid, uid) => `${tr.id}/${cid}/${uid}`;
     const lessonsOf = (c) => c.chapters.flatMap((ch) => ch.lessons);
     // Kunci XP satu pelajaran atau proyek; harus sama dengan scripts/gen-point-items.cjs.
@@ -536,6 +538,12 @@
         try: 'Coba tulis query', who: 'seqi', label: 'Seqi, maskot Selaras SQL', say: 'Hai, aku Seqi. Tanya apa saja soal data, nanti aku ambilkan.',
         art: () => `<pre class="sqh-code" aria-hidden="true"><code>${global.SqlLint.paint("SELECT pl.nama, ps.tanggal\nFROM pelanggan pl\nJOIN pesanan ps\n  ON ps.pelanggan_id = pl.id\nWHERE ps.status = 'selesai';", [])}</code></pre>`,
         vis: ['Lihat cara kerja tiap perintah', 'Pilih perintahnya, lalu klik dan putar gambarnya. Semua memakai data toko kopi yang sama.', 'Pilih perintah SQL', 'Mau bisa menulis query-nya sendiri? Buka pelajaran'], gallery: SQL_GALLERY,
+        job: ['Tes SQL untuk analis data dan staf laporan biasanya meminta menyaring, meringkas per kelompok, dan menyambung tabel. Ini urutan latihannya.', [
+          ['sql/belajar/sql-join/inner-join', 'Kuasai JOIN', 'Menyambung pesanan dengan pelanggan, soal yang hampir selalu muncul di tes. Pelajaran ini contoh gratis dari materi berbayar.', 'Gratis', 'Buka pelajaran'],
+          ['sql/latihan', 'Latih query di ruang kosong', 'Tulis SELECT, WHERE, dan GROUP BY sendiri pada database toko kopi tanpa takut merusak data.', 'Gratis', 'Buka ruang query'],
+          ['sql/tantangan', 'Kerjakan kasus bisnis', 'Soal dari permintaan pemilik toko dan tim pemasaran, mirip studi kasus saat rekrutmen.', 'Mudah ke Sulit', 'Lihat Tantangan'],
+          ['sertifikat', 'Ambil sertifikat', 'Lulus ujian 10 soal tiap materi, lalu pasang sertifikatnya di CV dan LinkedIn. Perekrut bisa mengecek kodenya.', 'Bukan sertifikasi resmi', 'Cara mendapatkannya'],
+        ]],
         path: ['Sembilan materi, dari nol sampai laporan kantor', 'Kerjakan berurutan kalau masih baru. Kalau sudah pernah pakai SQL, langsung lompat ke yang kamu butuhkan.'],
         more: [['Ruang query', 'Tulis query apa saja tanpa takut merusak data.'], 'Soal kasus toko kopi, tiap soal memberi 20 sampai 50 XP.'],
       },
@@ -546,6 +554,12 @@
         art: () => `<div class="sch-card" aria-hidden="true"><p><strong>Stok beras, 30 hari</strong><span>Pesan lagi saat tinggal 40 karung</span></p>
           <svg viewBox="0 0 360 150"><path class="g" d="M0 20H360M0 60H360M0 140H360"/><path class="a" d="M0 24 L108 128 V32 L214 130 V28 L322 130 V32 L360 68 V140 H0Z"/><path class="l" d="M0 24 L108 128 V32 L214 130 V28 L322 130 V32 L360 68"/><path class="r" d="M0 100H360"/><circle cx="79" cy="100" r="5"/><circle cx="182" cy="100" r="5"/><circle cx="290" cy="100" r="5"/></svg></div>`,
         vis: ['Mainkan dulu, rumusnya belakangan', 'Pilih satu persoalan, lalu geser angkanya. Yang berubah langsung kelihatan di gambar.', 'Pilih persoalan rantai pasok', 'Mau tahu cara menghitungnya? Buka pelajaran'], gallery: SCM_GALLERY,
+        job: ['Wawancara staf gudang, PPIC, dan purchasing sering menanyakan kapan memesan, berapa banyak, dan cara membaca KPI. Ini urutan latihannya.', [
+          ['scm/belajar/scm-persediaan/biaya', 'Pahami biaya persediaan', 'Dasar sebelum menghitung EOQ dan titik pesan ulang. Pelajaran ini contoh gratis dari materi berbayar.', 'Gratis', 'Buka pelajaran'],
+          ['scm/latihan', 'Hitung dengan angkamu', 'Kalkulator EOQ, reorder point, stok pengaman, dan muatan truk lengkap dengan langkahnya.', 'Gratis', 'Buka kalkulator'],
+          ['scm/tantangan', 'Kerjakan kasus gudang', 'Soal hitungan dan keputusan dari toko, gudang, dan dapur produksi.', 'Mudah ke Sulit', 'Lihat Tantangan'],
+          ['sertifikat', 'Ambil sertifikat', 'Lulus ujian 10 soal tiap materi, lalu pasang sertifikatnya di CV dan LinkedIn. Perekrut bisa mengecek kodenya.', 'Bukan sertifikasi resmi', 'Cara mendapatkannya'],
+        ]],
         path: ['Tujuh materi, dari istilah dasar sampai distribusi', 'Kerjakan berurutan kalau masih baru. Kalau sudah kerja di gudang atau pembelian, langsung buka yang kamu butuhkan.'],
         more: [['Kalkulator', 'Enam hitungan yang sering dipakai, lengkap dengan langkahnya. Isi dengan angkamu sendiri.'], 'Kasus hitungan singkat dari toko, gudang, dan dapur produksi, 20 sampai 50 XP per soal.'],
       },
@@ -564,7 +578,7 @@
                   <a class="btn btn-primary btn-lg" href="${lessonHref(tr, start.c, start.l)}">${next ? (doneL ? 'Lanjutkan belajar' : 'Mulai belajar gratis') : 'Ulangi materi'} ${ARROW}</a>
                   <a class="btn btn-ghost btn-lg" href="#/${tr.id}/latihan">${H.try}</a>
                 </p>
-                <p class="sqh-count">${tr.courses.length} materi, ${all.length} pelajaran, dan ${tr.challenges.length} tantangan. ${doneL ? `Kamu sudah menyelesaikan ${doneL} pelajaran.` : 'Materi pertama gratis.'}</p>
+                <p class="sqh-count">${tr.courses.length} materi, ${all.length} pelajaran, dan ${tr.challenges.length} tantangan. ${doneL ? `Kamu sudah menyelesaikan ${doneL} pelajaran.` : 'Materi pertama gratis, plus satu pelajaran contoh dari materi berbayar.'}</p>
               </div>
               <div class="sqh-m">
                 ${H.art()}
@@ -582,6 +596,11 @@
               <h2 class="lh-h2" id="sqh-path">${H.path[0]}</h2>
               <p class="lh-sub">${H.path[1]}</p>
               <ol class="lh-grid">${tr.courses.map((c) => courseCard(tr, c)).join('')}</ol>
+            </section>
+            <section class="sqh-sec" aria-labelledby="sqh-job">
+              <h2 class="lh-h2" id="sqh-job">Jalur siap tes kerja</h2>
+              <p class="lh-sub">${H.job[0]}</p>
+              <ol class="map-grid">${H.job[1].map(([k, t, d, meta, cta], i) => `<li class="map-card"><h3>${i + 1}. ${t}</h3><p>${d}</p><p class="map-meta">${meta}</p><a class="map-link" href="#/${k}">${cta} ${ARROW}</a></li>`).join('')}</ol>
             </section>
             <section class="sqh-sec sqh-more">
               <a href="#/${tr.id}/latihan"><strong>${H.more[0][0]}</strong><span>${H.more[0][1]}</span></a>
@@ -917,7 +936,7 @@
           </section>
           <a class="lh-cert" href="#/sertifikat">
             <span class="lh-cert-m">${global.Mascot.badge(tr.id === 'sql' ? 'db' : 'box')}</span>
-            <span class="lh-cert-t"><strong>Sertifikat tiap materi</strong><span>Tamatkan satu materi, lulus ujian 10 soal, dan sertifikatnya terbit atas namamu.</span></span>
+            <span class="lh-cert-t"><strong>Sertifikat tiap materi</strong><span>Tamatkan satu materi, lulus ujian 10 soal, dan sertifikatnya terbit atas namamu. Pasang di CV atau LinkedIn; perekrut bisa mengecek kodenya.</span></span>
             ${ARROW}
           </a>
           <p class="tr-empty" hidden>Belum ada kursus atau proyek di tingkat ini.</p>
@@ -952,7 +971,7 @@
             <h1 tabindex="-1">${esc(c.title)}</h1>
             <p class="lh-lede">${esc(c.desc)}</p>
             <p class="tr-meta">${c.chapters.length} bab · ${total} pelajaran · ${done}/${total} selesai</p>
-            ${open ? '' : `<p class="note">Kursus ini bagian dari paket Pro. Daftar isinya bisa dilihat, materinya terbuka setelah berlangganan. <a href="#/${tr.id}/harga">Lihat paket</a></p>`}
+            ${open ? '' : `<p class="note">Kursus ini bagian dari paket Pro. Daftar isinya bisa dilihat, materinya terbuka setelah berlangganan.${(c.freeLessons || []).length ? ' Pelajaran bertanda Contoh gratis bisa dibuka sekarang.' : ''} <a href="#/${tr.id}/harga">Lihat paket</a></p>${tr.why ? `<p class="locked-why">${esc(tr.why)}</p>` : ''}`}
           </header>
           ${c.chapters.map((ch, i) => `
             <section class="tr-ch" aria-labelledby="ch-${i}">
@@ -960,7 +979,7 @@
               <ol class="tr-list">${ch.lessons.map((l) => {
                 n++;
                 const d = lessonDone(tr, c, l);
-                return `<li><a href="${lessonHref(tr, c, l)}" class="${d ? 'is-done' : ''}"><span class="tr-n">${d ? CHECK : n}</span><span>${esc(l.title)}</span>${l.viz ? '<span class="tr-viz" title="Ada visual interaktif">Visual</span>' : ''}${open ? '' : `<span class="tr-lock">${LOCK}</span>`}</a></li>`;
+                return `<li><a href="${lessonHref(tr, c, l)}" class="${d ? 'is-done' : ''}"><span class="tr-n">${d ? CHECK : n}</span><span>${esc(l.title)}</span>${l.viz ? '<span class="tr-viz" title="Ada visual interaktif">Visual</span>' : ''}${open ? '' : (c.freeLessons || []).includes(l.id) ? '<span class="lh-badge is-free">Contoh gratis</span>' : `<span class="tr-lock">${LOCK}</span>`}</a></li>`;
               }).join('')}</ol>
             </section>`).join('')}
           ${open ? `<a class="lh-cert" href="${done === total ? `#/ujian/${c.id}` : '#/sertifikat'}">
@@ -984,12 +1003,12 @@
       const keys = xpKeys(tr, isProject ? `${tr.id}p` : c.id, u);
       const crumbs = `<nav class="crumbs" aria-label="Lokasi"><a href="${hubHref(tr)}">${esc(tr.title)}</a><span aria-hidden="true">/</span>${isProject ? '<span>Proyek</span>' : `<a href="${courseHref(tr, c)}">${esc(c.title)}</a>`}</nav>`;
 
-      if (!canOpen(owner)) {
+      if (isProject ? !canOpen(owner) : !lessonOpen(c, u)) {
         main.innerHTML = `
           <div class="container tr-page">
             ${crumbs}
             <header class="tr-head"><p class="lh-badges">${badge(owner)}</p><h1 tabindex="-1">${esc(u.title)}</h1></header>
-            <div class="note tr-locked"><p><strong>Materi ini bagian dari paket Pro.</strong> Kursus pertama di tiap jalur bisa dipelajari gratis.</p>
+            <div class="note tr-locked"><p><strong>Materi ini bagian dari paket Pro.</strong> Kursus pertama di tiap jalur bisa dipelajari gratis.</p>${tr.why ? `<p class="locked-why">${esc(tr.why)}</p>` : ''}
               <p class="btns"><a class="btn btn-primary" href="#/${tr.id}/harga">Lihat paket</a> <a class="btn btn-ghost" href="${hubHref(tr)}">Kembali ke daftar kursus</a></p></div>
           </div>`;
         return u.title;
