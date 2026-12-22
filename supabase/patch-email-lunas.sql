@@ -50,7 +50,7 @@ begin
    where name in ('notif_resend_key', 'notif_email_to');
   if v_key is null then return 'secret notif_resend_key belum diisi'; end if;
 
-  v_paket := case o.plan when 'bulanan' then '30 Hari' when 'selamanya' then 'Akses Penuh' else o.plan end;
+  v_paket := case o.plan when 'bulanan' then '30 Hari' when 'selamanya' then 'Lifetime' else o.plan end;
   v_rp    := 'Rp' || replace(to_char(o.amount, 'FM999,999,999'), ',', '.');
   if o.plan = 'selamanya' or v_until is null then
     v_aktif := 'tanpa batas waktu';

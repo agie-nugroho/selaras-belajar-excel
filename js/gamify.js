@@ -86,26 +86,39 @@
 
   // icon: trophy | flame | spark | star | shield | book
   const ACHIEVEMENTS = [
-    { id: 'first-lesson', icon: 'spark', title: 'Langkah pertama', desc: 'Selesaikan pelajaran pertamamu.', goal: 1, metric: 'lessons' },
-    { id: 'lulus-pemula', icon: 'shield', title: 'Lulus Pemula', desc: 'Selesaikan semua pelajaran level Pemula.', metric: 'level:pemula' },
-    { id: 'lulus-menengah', icon: 'shield', title: 'Lulus Menengah', desc: 'Selesaikan semua pelajaran level Menengah.', metric: 'level:menengah' },
-    { id: 'lulus-mahir', icon: 'shield', title: 'Lulus Mahir', desc: 'Selesaikan semua pelajaran level Mahir.', metric: 'level:mahir' },
-    { id: 'tamat', icon: 'trophy', title: 'Tamat Selaras', desc: 'Selesaikan seluruh kurikulum.', metric: 'lessons:all' },
-    { id: 'rumus-10', icon: 'spark', title: 'Tangan rumus', desc: 'Jawab 10 latihan dengan benar.', goal: 10, metric: 'exercises' },
-    { id: 'rumus-all', icon: 'star', title: 'Semua rumus jalan', desc: 'Jawab semua latihan dengan benar.', metric: 'exercises:all' },
-    { id: 'mandiri-10', icon: 'book', title: 'Tanpa contekan', desc: '10 latihan benar tanpa membuka kunci jawaban.', goal: 10, metric: 'independent' },
-    { id: 'kuis-5', icon: 'star', title: 'Kuis sempurna', desc: 'Nilai penuh di 5 kuis.', goal: 5, metric: 'perfectQuiz' },
+    { id: 'first-lesson', prod: 'excel', icon: 'spark', title: 'Langkah pertama', desc: 'Selesaikan pelajaran Excel pertamamu.', goal: 1, metric: 'lessons' },
+    { id: 'lulus-pemula', prod: 'excel', icon: 'shield', title: 'Lulus Pemula', desc: 'Selesaikan semua pelajaran level Pemula.', metric: 'level:pemula' },
+    { id: 'lulus-menengah', prod: 'excel', icon: 'shield', title: 'Lulus Menengah', desc: 'Selesaikan semua pelajaran level Menengah.', metric: 'level:menengah' },
+    { id: 'lulus-mahir', prod: 'excel', icon: 'shield', title: 'Lulus Mahir', desc: 'Selesaikan semua pelajaran level Mahir.', metric: 'level:mahir' },
+    { id: 'tamat', prod: 'excel', icon: 'trophy', title: 'Tamat Excel', desc: 'Selesaikan semua pelajaran Excel.', metric: 'lessons:all' },
+    { id: 'rumus-10', prod: 'excel', icon: 'spark', title: 'Tangan rumus', desc: 'Jawab 10 latihan dengan benar.', goal: 10, metric: 'exercises' },
+    { id: 'rumus-all', prod: 'excel', icon: 'star', title: 'Semua rumus jalan', desc: 'Jawab semua latihan dengan benar.', metric: 'exercises:all' },
+    { id: 'mandiri-10', prod: 'excel', icon: 'book', title: 'Tanpa contekan', desc: '10 latihan benar tanpa membuka kunci jawaban.', goal: 10, metric: 'independent' },
+    { id: 'kuis-5', prod: 'excel', icon: 'star', title: 'Kuis sempurna', desc: 'Nilai penuh di 5 kuis.', goal: 5, metric: 'perfectQuiz' },
     { id: 'streak-3', icon: 'flame', title: 'Mulai rutin', desc: 'Belajar 3 hari berturut-turut.', goal: 3, metric: 'streak' },
     { id: 'streak-7', icon: 'flame', title: 'Seminggu penuh', desc: 'Belajar 7 hari berturut-turut.', goal: 7, metric: 'streak' },
     { id: 'streak-30', icon: 'flame', title: 'Sebulan konsisten', desc: 'Belajar 30 hari berturut-turut.', goal: 30, metric: 'streak' },
     { id: 'hari-20', icon: 'book', title: '20 hari belajar', desc: 'Kumpulkan 20 hari belajar, tidak harus berturut-turut.', goal: 20, metric: 'days' },
     { id: 'level-5', icon: 'star', title: 'Level 5', desc: 'Capai level 5: Analis Fungsi.', goal: 5, metric: 'level' },
     { id: 'level-max', icon: 'trophy', title: 'Level maksimal', desc: `Capai level ${MAX_LEVEL}: ${LEVELS[LEVELS.length - 1].name}.`, goal: MAX_LEVEL, metric: 'level' },
+    { id: 'sql-mulai', prod: 'sql', icon: 'spark', title: 'Query pertama', desc: 'Selesaikan pelajaran SQL pertamamu.', goal: 1, metric: 'track:lessons' },
+    { id: 'sql-dasar', prod: 'sql', icon: 'shield', title: 'Dasar SQL beres', desc: 'Selesaikan semua pelajaran Dasar SQL.', metric: 'course:sql-101' },
+    { id: 'sql-join', prod: 'sql', icon: 'shield', title: 'Jago JOIN', desc: 'Selesaikan materi Menggabungkan Tabel.', metric: 'course:sql-join' },
+    { id: 'sql-tantang', prod: 'sql', icon: 'star', title: 'Pemburu query', desc: 'Pecahkan 10 tantangan SQL.', goal: 10, metric: 'track:challenges' },
+    { id: 'sql-proyek', prod: 'sql', icon: 'book', title: 'Analis toko kopi', desc: 'Selesaikan semua proyek SQL.', metric: 'track:projects' },
+    { id: 'sql-tamat', prod: 'sql', icon: 'trophy', title: 'Tamat SQL', desc: 'Selesaikan semua pelajaran SQL.', metric: 'track:lessons' },
+    { id: 'scm-mulai', prod: 'scm', icon: 'spark', title: 'Kiriman pertama', desc: 'Selesaikan pelajaran Supply Chain pertamamu.', goal: 1, metric: 'track:lessons' },
+    { id: 'scm-dasar', prod: 'scm', icon: 'shield', title: 'Dasar rantai pasok', desc: 'Selesaikan semua pelajaran dasar Supply Chain.', metric: 'course:scm-dasar' },
+    { id: 'scm-stok', prod: 'scm', icon: 'shield', title: 'Penjaga stok', desc: 'Selesaikan materi persediaan.', metric: 'course:scm-persediaan' },
+    { id: 'scm-tantang', prod: 'scm', icon: 'star', title: 'Jago hitung', desc: 'Pecahkan 10 tantangan Supply Chain.', goal: 10, metric: 'track:challenges' },
+    { id: 'scm-proyek', prod: 'scm', icon: 'book', title: 'Kepala gudang', desc: 'Selesaikan semua proyek Supply Chain.', metric: 'track:projects' },
+    { id: 'scm-tamat', prod: 'scm', icon: 'trophy', title: 'Tamat Supply Chain', desc: 'Selesaikan semua pelajaran Supply Chain.', metric: 'track:lessons' },
   ];
 
   /**
    * Menilai semua pencapaian.
-   * ctx: { lessons, isDone(id), solved(id,i), quizAns(id,i), keyOpened(exKey), days, xpTotal, today }
+   * ctx: { lessons, isDone(id), solved(id,i), quizAns(id,i), keyOpened(exKey), days, xpTotal, today,
+   *   tracks: { sql, scm } dari SelarasTracks.stats(); badge produk yang tidak ada di sini tidak ditampilkan }
    */
   function evaluate(ctx) {
     const L = ctx.lessons || [];
@@ -141,10 +154,16 @@
       if (a.metric === 'streak') return [st.best, a.goal];
       if (a.metric === 'days') return [st.total, a.goal];
       if (a.metric === 'level') return [lv.n, a.goal];
+      const t = (ctx.tracks || {})[a.prod];
+      if (a.metric === 'track:lessons') return [t.done, a.goal || t.total];
+      if (a.metric === 'track:challenges') return [t.challenges[0], a.goal];
+      if (a.metric === 'track:projects') return t.projects;
+      if (a.metric.startsWith('course:')) return t.courses[a.metric.slice(7)];
       return [0, 1];
     };
 
-    return ACHIEVEMENTS.map((a) => {
+    const shown = ACHIEVEMENTS.filter((a) => !a.prod || a.prod === 'excel' || (ctx.tracks || {})[a.prod]);
+    return shown.map((a) => {
       const [cur, goal] = measure(a);
       const max = Math.max(1, goal);
       return Object.assign({}, a, { cur: Math.min(cur, max), goal: max, done: cur >= max });

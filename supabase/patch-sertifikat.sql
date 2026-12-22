@@ -1,12 +1,18 @@
 -- ===========================================================================
--- Patch Sertifikat: sertifikat penyelesaian per level + "Tamat Selaras".
+-- Patch Sertifikat: satu sertifikat per level Excel, satu per materi SQL dan
+-- Supply Chain, ditambah "Tamat Excel", "Tamat SQL", dan "Tamat Supply Chain".
 -- Jalankan di Supabase > SQL Editor. Aman dijalankan berulang.
 --
 -- Aturan terbit (diperiksa di server):
 --   * pemula / menengah / mahir: semua pelajaran level itu tercatat selesai di
 --     tabel progress, nilai ujian akhir minimal 80%, dan untuk menengah/mahir
 --     paket Pro masih aktif saat ujian.
---   * selaras: ketiga sertifikat level sudah dimiliki.
+--   * materi SQL / Supply Chain (mis. sql-join, scm-gudang): XP semua pelajaran
+--     materi itu tercatat di xp_events, nilai ujian akhir minimal 80%, dan paket Pro
+--     masih aktif (kecuali materi gratis: sql-101 dan scm-dasar). Daftar pelajarannya
+--     diambil dari point_items, jadi jalankan patch-xp.sql lebih dulu.
+--   * selaras / sql / scm (Tamat): semua sertifikat level atau materi produk itu
+--     sudah dimiliki. Tanpa ujian lagi. Sertifikat lama tetap berlaku.
 --   * Nama di sertifikat diambil dari profiles.full_name saat terbit.
 -- Satu pengguna hanya punya satu sertifikat per jenis.
 -- ===========================================================================
@@ -14,13 +20,18 @@
 create table if not exists public.certificates (
   code       text primary key check (code ~ '^SLR-[0-9A-F]{5}-[0-9A-F]{5}$'),
   user_id    uuid not null references auth.users (id) on delete cascade,
-  kind       text not null check (kind in ('pemula', 'menengah', 'mahir', 'selaras')),
+  kind       text not null,
   full_name  text not null check (char_length(full_name) between 1 and 80),
   score      smallint,
   total      smallint,
   issued_at  timestamptz not null default now(),
   unique (user_id, kind)
 );
+
+-- Jenis yang boleh terbit diperiksa lagi di issue_certificate.
+alter table public.certificates drop constraint if exists certificates_kind_check;
+alter table public.certificates add constraint certificates_kind_check
+  check (kind ~ '^(pemula|menengah|mahir|selaras|(sql|scm)(-[a-z0-9]+)?)$');
 
 alter table public.certificates enable row level security;
 
@@ -47,6 +58,21 @@ as $$
   end;
 $$;
 
+-- Sertifikat yang harus terkumpul untuk "Tamat" tiap produk. Daftar materi SQL dan
+-- Supply Chain harus sama dengan js/data/track-*.js (dicek oleh tests/cert.test.js).
+create or replace function public.cert_parts(p_kind text)
+returns text[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select case p_kind
+    when 'selaras' then array['pemula', 'menengah', 'mahir']
+    when 'sql' then array['sql-101', 'sql-ringkas', 'sql-join', 'sql-case', 'sql-subquery', 'sql-tanggal', 'sql-teks', 'sql-window', 'sql-bisnis']
+    when 'scm' then array['scm-dasar', 'scm-persediaan', 'scm-gudang', 'scm-pembelian', 'scm-kinerja', 'scm-perencanaan', 'scm-distribusi']
+  end;
+$$;
+
 create or replace function public.issue_certificate(p_kind text, p_score integer default null, p_total integer default null)
 returns jsonb
 language plpgsql
@@ -59,11 +85,13 @@ declare
   v_plan  text;
   v_until timestamptz;
   v_done  jsonb;
+  v_like  text;
   v_code  text;
   v_row   public.certificates;
 begin
   if v_uid is null then raise exception 'not authenticated'; end if;
-  if p_kind is null or p_kind not in ('pemula', 'menengah', 'mahir', 'selaras') then
+  if p_kind is null or not (p_kind in ('selaras', 'sql', 'scm')
+     or p_kind = any (public.cert_parts('selaras') || public.cert_parts('sql') || public.cert_parts('scm'))) then
     raise exception 'certificate kind';
   end if;
 
@@ -75,22 +103,37 @@ begin
   v_name := btrim(coalesce(v_name, ''));
   if v_name = '' then raise exception 'certificate name required'; end if;
 
-  if p_kind = 'selaras' then
+  if p_kind in ('selaras', 'sql', 'scm') then
     if (select count(*) from public.certificates
-        where user_id = v_uid and kind in ('pemula', 'menengah', 'mahir')) < 3 then
+        where user_id = v_uid and kind = any (public.cert_parts(p_kind))) < cardinality(public.cert_parts(p_kind)) then
       raise exception 'certificate requirements';
     end if;
     p_score := null;
     p_total := null;
   else
-    if p_kind <> 'pemula'
+    if p_kind not in ('pemula', 'sql-101', 'scm-dasar')
        and not (coalesce(v_plan, 'free') <> 'free' and (v_until is null or v_until > now())) then
       raise exception 'certificate plan';
     end if;
-    select data -> 'done' into v_done from public.progress where user_id = v_uid;
-    if v_done is null or jsonb_typeof(v_done) <> 'object'
-       or not (v_done ?& public.cert_lessons(p_kind)) then
-      raise exception 'certificate requirements';
+    if p_kind like 'sql-%' or p_kind like 'scm-%' then
+      -- Kunci pelajaran: ex:sql-<materi>-<pelajaran>:<n> dan q:scm-<materi>-<pelajaran>:<n>.
+      v_like := case when p_kind like 'sql-%' then 'ex:' else 'q:' end || p_kind || '-%';
+      if not exists (select 1 from public.point_items i where i.key like v_like) then
+        raise exception 'certificate kind';
+      end if;
+      if exists (
+        select 1 from public.point_items i
+        where i.key like v_like
+          and not exists (select 1 from public.xp_events e where e.user_id = v_uid and e.key = i.key)
+      ) then
+        raise exception 'certificate requirements';
+      end if;
+    else
+      select data -> 'done' into v_done from public.progress where user_id = v_uid;
+      if v_done is null or jsonb_typeof(v_done) <> 'object'
+         or not (v_done ?& public.cert_lessons(p_kind)) then
+        raise exception 'certificate requirements';
+      end if;
     end if;
     if p_total is null or p_total < 10 or p_total > 30
        or p_score is null or p_score < 0 or p_score > p_total

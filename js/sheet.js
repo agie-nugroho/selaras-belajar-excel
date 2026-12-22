@@ -346,8 +346,13 @@
       this.clip = null;
       this.prevSel = [];
       this.build();
-      this.loadLayout();
+      const saved = this.loadLayout();
       this.model.recalc();
+      if (!saved) {
+        this.fitColumns();
+        // Lebar diukur ulang setelah font web selesai dimuat (ukuran huruf cadangan berbeda).
+        if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (!this.userSized && this.root.isConnected) { this.fitColumns(); this.afterResize(); } });
+      }
       this.renderValues();
       this.updateSelection(false);
     }
@@ -705,9 +710,32 @@
       this.setColWidth(c, best ? best + 18 : this.opts.defaultColWidth);
     }
 
+    /** Saat pertama dibuka: kolom berisi selebar isinya supaya angka tidak terpotong.
+     *  Di layar sempit kolom boleh lebih ramping dari lebar bawaan agar tidak perlu banyak geser. */
+    fitColumns() {
+      const avail = this.scroll.clientWidth;
+      const narrow = avail > 0 && avail < 640;
+      const ctx = (SheetView.canvas || (SheetView.canvas = document.createElement('canvas'))).getContext('2d');
+      const cs = getComputedStyle(this.tds[0][0]);
+      for (let c = 0; c < this.model.cols; c++) {
+        const given = this.opts.colWidths[c] || this.opts.defaultColWidth;
+        let best = 0;
+        for (let r = 0; r < this.model.rows; r++) {
+          const text = this.model.displayText(r, c);
+          if (!text) continue;
+          const cell = this.model.getCell(r, c);
+          ctx.font = (cell && cell.s === 'h' ? '700 ' : cs.fontWeight + ' ') + cs.fontSize + ' ' + cs.fontFamily;
+          best = Math.max(best, ctx.measureText(String(text)).width);
+        }
+        const fit = best ? Math.ceil(best + (narrow ? 16 : 18)) : 0;
+        this.setColWidth(c, narrow ? Math.max(fit, best ? 48 : Math.min(given, 64)) : Math.max(fit, given));
+      }
+    }
+
     onResizeDown(e) {
       const grip = e.target.closest && e.target.closest('.col-resizer, .row-resizer');
       if (!grip || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      this.userSized = true;
       e.preventDefault();
       e.stopPropagation();
       if (this.editing) this.commitEdit(false);
@@ -779,15 +807,18 @@
       if (!k) return;
       try {
         const v = JSON.parse(localStorage.getItem('xlbelajar:layout:' + k) || 'null');
-        if (!v) return;
+        if (!v) return false;
         (v.w || []).forEach((w, c) => { if (c < this.widths.length && w > 0) this.setColWidth(c, w); });
         Object.keys(v.h || {}).forEach((r) => { if (this.rowEls[r]) this.setRowHeight(+r, v.h[r]); });
+        return true;
       } catch (e) { /* abaikan */ }
+      return false;
     }
 
     /** Kembalikan lebar kolom & tinggi baris ke ukuran awal. */
     resetLayout() {
-      this.widths.forEach((w, c) => this.setColWidth(c, this.opts.colWidths[c] || this.opts.defaultColWidth));
+      this.userSized = false;
+      this.fitColumns();
       this.rowEls.forEach((tr, r) => this.setRowHeight(r, this.rowH));
       this.afterResize();
     }

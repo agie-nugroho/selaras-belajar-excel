@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/formula.test.js && node tests/qris.test.js && node tests/drills.test.js && node tests/cert.test.js && node tests/analytics.test.js && node scripts/gen-point-items.cjs --check"
+    "test": "node tests/formula.test.js && node tests/qris.test.js && node tests/drills.test.js && node tests/cert.test.js && node tests/analytics.test.js && node tests/tracks.test.js && node tests/sqllint.test.js && node scripts/gen-point-items.cjs --check"
   },
   "devDependencies": {
     "jsqr": "^1.4.0",
@@ -15,11 +15,13 @@
     "vite": "^8.4.1"
   },
   "dependencies": {
+    "@fontsource/figtree": "^5.3.1",
+    "@fontsource/geist-mono": "^5.3.1",
+    "@fontsource/geist-sans": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.0",
-    "@fontsource/jetbrains-mono": "^5.3.0",
-    "@fontsource/plus-jakarta-sans": "^5.3.0",
     "@supabase/supabase-js": "^2.120.0",
     "posthog-js": "^1.459.1",
-    "qrcode-generator": "^2.0.4"
+    "qrcode-generator": "^2.0.4",
+    "sql.js": "^1.17.0"
   }
 }

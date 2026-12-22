@@ -1,5 +1,6 @@
 /* Uji bank soal Latihan per fungsi dan Tantangan. Jalankan: node tests/drills.test.js */
 'use strict';
+const assert = require('assert');
 global.window = global;
 require('../js/formula.js');
 require('../js/sheet.js');
@@ -12,6 +13,20 @@ const { DRILLS, CHALLENGES } = global;
 const ROLES = new Set(Object.keys(DRILLS.roles));
 const LV = new Set(['Mudah', 'Sedang', 'Sulit']);
 const DOMAINS = new Set(CHALLENGES.domains.map((x) => x.id));
+
+// Jumlah isi yang ditulis di beranda utama harus sama dengan datanya.
+require('../js/data/reference.js');
+require('../js/data/datasets.js');
+require('../js/scmviz.js');
+const app = require('fs').readFileSync(require('path').join(__dirname, '../js/app.js'), 'utf8');
+for (const teks of [
+  `'Latihan per fungsi', '${DRILLS.fns.reduce((a, f) => a + f.soal.length, 0)} soal'`,
+  `'Tantangan', '${CHALLENGES.list.length} soal'`,
+  `'Dataset CSV', '${new Set(global.DATASETS.list.map((d) => d.field)).size} bidang'`,
+  `<strong>${global.DATASETS.list.length}</strong><span>dataset CSV`,
+  `'Kamus fungsi', '${global.REFERENCE.functions.length} fungsi'`,
+  `'Kalkulator', '${global.ScmViz.CALC.length} alat'`,
+]) assert(app.includes(teks), `beranda tidak memuat ${teks}`);
 
 /** Sama dengan buildModel() di js/app.js. */
 function buildModel(data, size, minRows = 0, minCols = 0) {
@@ -90,6 +105,9 @@ for (const ch of CHALLENGES.list) {
   for (const r of ch.requires || []) if (!XL.FUNCTIONS[r]) bad(at, `fungsi ${r} tidak didukung`);
   checkSheet(ch, at, null);
 }
+const akun = require('fs').readFileSync(require('path').join(__dirname, '../js/account.js'), 'utf8');
+const chAngka = `ch: [${CHALLENGES.list.filter((c) => c.free).length}, ${CHALLENGES.list.length}]`;
+if (!akun.includes(chAngka)) bad('halaman harga', `angka tantangan Excel harus ${chAngka}`);
 for (const d of DOMAINS) if (!CHALLENGES.list.some((c) => c.domain === d && c.free)) bad(`domain ${d}`, 'tidak ada tantangan gratis');
 
 if (fail) { console.error(`\n${fail} masalah di ${count} soal latihan dan ${CHALLENGES.list.length} tantangan.`); process.exit(1); }

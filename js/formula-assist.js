@@ -236,6 +236,10 @@
       const li = e.target.closest('li[data-i]');
       if (li && shared.owner) shared.owner.accept(+li.dataset.i);
     });
+    // Selama memblok sel dengan mouse/jari, kartu dibuat tembus supaya tidak menghalangi.
+    document.addEventListener('pointerdown', (e) => { if (!card.hidden && e.target.closest && e.target.closest('.sheet-grid')) card.classList.add('is-dim'); }, true);
+    document.addEventListener('pointerup', () => card.classList.remove('is-dim'), true);
+    document.addEventListener('pointercancel', () => card.classList.remove('is-dim'), true);
     const reposition = () => { if (!card.hidden && shared.owner) shared.owner.place(); };
     window.addEventListener('resize', reposition);
     window.addEventListener('scroll', reposition, true);
@@ -410,6 +414,20 @@
       }
     }
 
+    /** Kotak layar yang memuat semua sel berisi (sampai baris & kolom terakhir yang terisi). */
+    dataRect() {
+      const v = this.view;
+      if (!v.tds || !v.model) return null;
+      let R = -1; let C = -1;
+      for (let r = 0; r < v.model.rows; r++) {
+        for (let c = 0; c < v.model.cols; c++) if (v.model.displayText(r, c)) { if (r > R) R = r; if (c > C) C = c; }
+      }
+      if (R < 0) return null;
+      const last = v.tds[R][C].getBoundingClientRect();
+      const box = v.scroll.getBoundingClientRect();
+      return { bottom: Math.min(last.bottom, box.bottom), right: Math.min(last.right, box.right) };
+    }
+
     place() {
       const input = this.input;
       if (!input || !input.isConnected) { this.hide(); return; }
@@ -422,6 +440,19 @@
       const h = this.card.offsetHeight;
       let top = r.bottom + 4;
       if (top + h > vh - 8 && r.top - h - 4 > 8) top = r.top - h - 4;
+      // Jangan menutupi sel berisi data: pengguna sering memblok sel di sana saat menulis rumus.
+      // Urutan: di bawah area data, di atas bilah rumus, lalu di kanan area data.
+      const data = this.dataRect();
+      if (data) {
+        const bar = this.view.root.querySelector('.sheet-bar');
+        const head = document.querySelector('.site-header');
+        const minTop = (head ? head.getBoundingClientRect().bottom : 0) + 8;
+        const below = Math.max(r.bottom, data.bottom) + 6;
+        const above = (bar ? bar.getBoundingClientRect().top : r.top) - h - 6;
+        if (below + h <= vh - 8) top = below;
+        else if (above >= minTop) top = above;
+        else if (vw - data.right - 8 >= width + 8) { left = data.right + 8; top = Math.min(Math.max(minTop, r.top), vh - h - 8); }
+      }
       this.card.style.left = left + 'px';
       this.card.style.top = top + 'px';
       // Sembunyikan bila editornya sudah tergulir keluar layar.

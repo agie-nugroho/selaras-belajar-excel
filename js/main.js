@@ -6,13 +6,16 @@
  * Data contoh rumus dan dataset tidak diimpor di sini: keduanya besar dan hanya dipakai
  * di halaman pelajaran dan dataset, jadi dimuat terpisah oleh app.js (lazyData).
  */
-import '@fontsource/plus-jakarta-sans/latin-400.css';
-import '@fontsource/plus-jakarta-sans/latin-500.css';
-import '@fontsource/plus-jakarta-sans/latin-600.css';
-import '@fontsource/plus-jakarta-sans/latin-700.css';
-import '@fontsource/plus-jakarta-sans/latin-800.css';
-import '@fontsource/jetbrains-mono/latin-400.css';
-import '@fontsource/jetbrains-mono/latin-500.css';
+import '@fontsource/geist-sans/latin-400.css';
+import '@fontsource/geist-sans/latin-500.css';
+import '@fontsource/geist-sans/latin-600.css';
+import '@fontsource/geist-sans/latin-700.css';
+import '@fontsource/geist-mono/latin-400.css';
+import '@fontsource/geist-mono/latin-500.css';
+import '@fontsource/figtree/latin-400.css';
+import '@fontsource/figtree/latin-500.css';
+import '@fontsource/figtree/latin-600.css';
+import '@fontsource/figtree/latin-700.css';
 import '@fontsource/instrument-serif/latin-400.css';
 import '@fontsource/instrument-serif/latin-400-italic.css';
 import '../css/styles.css';
@@ -33,6 +36,16 @@ import './widgets.js';
 import './figures.js';
 import './demos.js';
 import './mascot.js';
+import './covers.js';
 import './dialog.js';
+import './data/sql-lessons.js';
+import './data/track-sql.js';
+import './data/scm-lessons.js';
+import './data/track-scm.js';
+import './data/exam-bank.js';
+import './sqllint.js';
+import './sqlviz.js';
+import './scmviz.js';
+import './tracks.js';
 import './account.js';
 import './app.js';

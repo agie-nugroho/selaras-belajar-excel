@@ -14,7 +14,15 @@
 (function (global) {
   'use strict';
 
+  // Saklar Selaras Supply Chain. false = jalur ini tidak tampil di mana pun.
+  // Saat dinyalakan, sesuaikan juga judul, deskripsi, dan footer di index.html.
+  const scm = true;
+  const produk = scm ? 'Excel, SQL, dan Supply Chain' : 'Excel dan SQL';
+
   global.SELARAS_CONFIG = {
+    scm,
+    produk,
+
     supabaseUrl: 'https://gvvotdudovfgcuxkqusp.supabase.co',
 
     // Alamat situs yang dipakai di tautan email (konfirmasi akun, reset kata sandi).
@@ -67,30 +75,30 @@
         period: 'selamanya',
         blurb: 'Untuk mulai dari nol dan melihat apakah cara belajarnya cocok.',
         features: [
-          '11 pelajaran level Pemula',
+          `Level Pemula ${produk}`,
           'Materi dengan contoh bergerak, latihan, dan kuis',
-          'Soal pertama tiap latihan, 10 tantangan, dan Referensi',
+          'Tantangan tingkat Mudah, ruang query SQL, dan Referensi',
           'Progres tersimpan di akun',
         ],
       },
       {
         id: 'bulanan',
         name: '30 Hari',
-        price: 29000,
+        price: 39000,
         period: 'untuk 30 hari',
         days: 30,
         blurb: 'Untuk mengejar target cepat, misalnya persiapan tes kerja.',
         features: [
-          'Semua 34 pelajaran, latihan, dan tantangan',
-          'Latihan VLOOKUP, XLOOKUP, dynamic array, LET',
-          'Materi PivotTable dan Power Query',
+          `Satu paket untuk ${scm ? 3 : 2} produk: ${produk}`,
+          `Semua pelajaran, latihan, dan tantangan di ${scm ? 'ketiganya' : 'keduanya'}`,
+          scm ? 'XLOOKUP, PivotTable, JOIN, window function, dan KPI gudang' : 'XLOOKUP, PivotTable, JOIN, dan window function',
           'Sekali bayar, tidak diperpanjang otomatis',
         ],
       },
       {
         id: 'selamanya',
-        name: 'Akses Penuh',
-        price: 129000,
+        name: 'Lifetime',
+        price: 179000,
         period: 'sekali bayar',
         // Tanpa "days": paket ini tidak punya tanggal kedaluwarsa.
         lifetime: true,

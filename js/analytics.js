@@ -35,6 +35,8 @@
     return v;
   }
 
+  // Uji coba lokal tidak dicatat agar angka pengunjung tetap bersih.
+  if (/^(localhost|127\.0\.0\.1)$/.test(global.location?.hostname || '')) return;
   import('posthog-js').then(({ default: posthog }) => start(posthog))
     .catch((e) => console.warn('Selaras: analitik tidak dimuat.', e.message));
 

@@ -167,12 +167,12 @@
       }
       if (stepsOf(l).every((s) => stepDone(l, s))) keys.push(`done:${l.id}`);
     }
-    return keys;
+    return [...keys, ...tracks.doneKeys()];
   }
 
   function syncPoints() {
     const u = Auth.user();
-    return Points.switchUser(u ? u.id : null, !Auth.isLocalMode(), doneKeys());
+    return Points.switchUser(u ? u.id : null, !Auth.isLocalMode(), doneKeys()).then(() => tracks.settle());
   }
 
   const myLevel = () => Gamify.levelFor(Points.total());
@@ -293,6 +293,7 @@
       keyOpened: (k) => Points.unlocked(k, 'solution'),
       days: store.data.days,
       xpTotal: Points.total(),
+      tracks: Object.fromEntries(tracks.ids.map((id) => [id, tracks.stats(id)])),
     });
   }
 
@@ -391,16 +392,39 @@
     </section>`;
   }
 
-  function achievementsHTML(limit) {
+  const BADGE_GROUPS = [
+    ['excel', 'Selaras Excel', 'Dibawakan Sela'],
+    ['sql', 'Selaras SQL', 'Dibawakan Seqi'],
+    ['scm', 'Selaras Supply Chain', 'Dibawakan Kardi'],
+    ['', 'Kebiasaan dan level', 'Dari semua produk, satu XP'],
+  ];
+  /** Badge dibagi per produk, yang sudah terbuka di depan. render(a) menghasilkan satu <li>. */
+  function badgeGroups(list, gridCls, render) {
+    return BADGE_GROUPS.map(([prod, name, sub]) => {
+      const xs = list.filter((a) => (a.prod || '') === prod);
+      if (!xs.length) return '';
+      return `<div class="bd-group" data-prod="${prod || 'all'}">
+        <p class="bd-gh"><strong>${name}</strong><span>${sub}</span><span class="bd-gn">${xs.filter((a) => a.done).length}/${xs.length}</span></p>
+        <ul class="${gridCls}">${[...xs.filter((a) => a.done), ...xs.filter((a) => !a.done)].map(render).join('')}</ul>
+      </div>`;
+    }).join('');
+  }
+  const badgeCollection = (list) => badgeGroups(list, 'bd-grid', (a) => `<li class="bd${a.done ? ' is-done' : ''}">
+      <span class="bd-medal">${medalHTML(a)}${a.done ? '' : `<span class="bd-lock" aria-hidden="true">${LOCK}</span>`}</span>
+      <p class="bd-t">${esc(a.title)}<span class="visually-hidden">${a.done ? ' (terbuka)' : ' (belum terbuka)'}</span></p>
+      <p class="bd-d">${esc(a.desc)}</p>
+      ${a.done ? '<p class="bd-ok">Terbuka</p>' : `<div class="ach-prog" aria-label="Kemajuan ${a.cur} dari ${a.goal}"><i style="width:${pctOf([a.cur, a.goal])}%"></i></div><p class="ach-num">${a.cur}/${a.goal}</p>`}
+    </li>`);
+
+  function achievementsHTML() {
     const list = achievementList();
     const got = list.filter((a) => a.done).length;
-    const show = limit ? [...list.filter((a) => a.done), ...list.filter((a) => !a.done)].slice(0, limit) : list;
     return `<div class="ach-head"><p class="ach-count"><strong>${got}</strong> dari ${list.length} pencapaian terbuka</p></div>
-      <ul class="ach-grid">${show.map((a) => `<li class="ach${a.done ? ' is-done' : ''}">
+      ${badgeGroups(list, 'ach-grid', (a) => `<li class="ach${a.done ? ' is-done' : ''}">
         <span class="ach-badge ach-badge--${a.icon}${global.Mascot ? ' has-medal' : ''}">${medalHTML(a)}</span>
         <div class="ach-body"><p class="ach-title">${esc(a.title)}${a.done ? '<span class="visually-hidden"> (terbuka)</span>' : ''}</p><p class="ach-desc">${esc(a.desc)}</p>
         ${a.done ? '' : `<div class="ach-prog" aria-label="Kemajuan ${a.cur} dari ${a.goal}"><i style="width:${Math.round((a.cur / a.goal) * 100)}%"></i></div><p class="ach-num">${a.cur}/${a.goal}</p>`}</div>
-      </li>`).join('')}</ul>`;
+      </li>`)}`;
   }
 
   function updateNavProgress() {
@@ -569,6 +593,206 @@
   /* Halaman: Beranda                                                    */
   /* ------------------------------------------------------------------ */
 
+  /* ---------- Beranda utama: semua produk Selaras ---------- */
+  function viewPortal() {
+    const { scm, produk } = global.SELARAS_CONFIG;
+    const n = scm ? 'tiga' : 'dua';
+    const N = scm ? 'Tiga' : 'Dua';
+    const L = myLevel();
+    const st = Gamify.streakInfo(store.data.days);
+    const ex = { done: store.doneCount(), total: lessons.length };
+    const nx = nextLesson();
+    ex.href = nx ? `#/pelajaran/${nx.lesson.id}` : '#/tantangan';
+    ex.started = ex.done > 0;
+    const T = global.SELARAS_TRACKS;
+    const ringkas = {
+      pemula: 'Mengisi data, rumus dasar, format angka, sampai filter dan tabel.',
+      menengah: 'IF, SUMIF, XLOOKUP, tanggal, PivotTable, dan grafik untuk rekap kantor.',
+      mahir: 'INDEX-MATCH, FILTER, Pareto, tren, dan Power Query untuk laporan otomatis.',
+      'sql-101': 'Memilih kolom, mengurutkan, dan menyaring baris.',
+      'sql-ringkas': 'Total dan rata-rata per kelompok dengan GROUP BY.',
+      'sql-join': 'Menyambung data pelanggan, pesanan, dan produk.',
+      'sql-case': 'Memberi label otomatis, seperti IF di Excel.',
+      'sql-subquery': 'Memecah pertanyaan rumit jadi langkah kecil.',
+      'sql-tanggal': 'Menyaring periode dan meringkas per bulan.',
+      'sql-teks': 'Menyeragamkan tulisan dan mengisi yang kosong.',
+      'sql-window': 'Peringkat, total berjalan, dan banding antarbaris.',
+      'sql-bisnis': 'Laporan omzet dan mengenali pelanggan setia.',
+      'scm-dasar': 'Alur barang dari pemasok sampai pembeli.',
+      'scm-persediaan': 'Berapa yang dipesan, kapan, dan stok cadangannya.',
+      'scm-gudang': 'Menerima, menata, mengambil, dan mencocokkan barang.',
+      'scm-pembelian': 'Menghitung biaya sebenarnya dan menilai pemasok.',
+      'scm-kinerja': 'Meramal penjualan dan membaca angka kinerja.',
+      'scm-perencanaan': 'Kebutuhan bahan dan tahap yang menghambat.',
+      'scm-distribusi': 'Memilih kendaraan, mengisi truk, dan menekan ongkos.',
+    };
+    const materi = (id) => T[id].courses.map((c) => [`#/${id}/belajar/${c.id}`, c.title, `${c.chapters.flatMap((h) => h.lessons).length} pelajaran`, ringkas[c.id]]);
+    // Soal, dataset, dan kamus dimuat belakangan, jadi jumlahnya ditulis di sini dan dijaga tests/drills.test.js.
+    const prods = [
+      { id: 'excel', home: '#/excel', name: 'Selaras Excel', desc: 'Dari sel pertama sampai laporan otomatis.', s: ex,
+        materi: levels.map((lv) => [`#/belajar/${lv.id}`, lv.name, `${byLevel(lv.id).length} pelajaran`, ringkas[lv.id]]),
+        alat: [['#/latihan', 'Latihan per fungsi', '91 soal', 'Soal pendek untuk melatih satu rumus.'], ['#/latihan-harian', 'Latihan harian', '1 soal', 'Satu soal baru setiap hari.'], ['#/tantangan', 'Tantangan', '100 soal', 'Kasus kantor yang menggabungkan beberapa rumus.'], ['#/dataset', 'Dataset CSV', '10 bidang', 'Data untuk diunduh dan diolah sendiri.'], ['#/referensi', 'Kamus fungsi', '116 fungsi', 'Arti, cara tulis, dan contoh tiap fungsi.'], ['#/sertifikat', 'Ujian dan sertifikat', '3 level', 'Ujian akhir untuk tiap level yang tamat.']] },
+      { id: 'sql', home: '#/sql', name: 'Selaras SQL', desc: 'Mengambil dan meringkas data dari database.', s: tracks.summary('sql'),
+        materi: materi('sql'),
+        alat: [['#/sql/latihan', 'Ruang query', `${T.sql.examples.length} contoh`, 'Menulis query bebas di database contoh.'], ['#/sql/tantangan', 'Tantangan', `${T.sql.challenges.length} soal`, 'Pertanyaan bisnis yang dijawab dengan query.'], ['#/sql/belajar', 'Proyek', `${T.sql.projects.length} kasus`, 'Kasus utuh dari data mentah sampai laporan.']] },
+      { id: 'scm', home: '#/scm', name: 'Selaras Supply Chain', desc: 'Mengatur stok, gudang, dan pengiriman.', s: tracks.summary('scm'),
+        materi: materi('scm'),
+        alat: [['#/scm/latihan', 'Kalkulator', '6 alat', 'Hitung stok, ramalan, dan muatan dengan angkamu.'], ['#/scm/tantangan', 'Tantangan', `${T.scm.challenges.length} soal`, 'Soal hitungan dan keputusan dari kasus toko.'], ['#/scm/belajar', 'Proyek', `${T.scm.projects.length} kasus`, 'Kasus utuh, dari angka sampai keputusan.']] },
+    ].filter((p) => scm || p.id !== 'scm');
+    const totalLessons = prods.reduce((a, p) => a + p.s.total, 0);
+    const doneAll = prods.reduce((a, p) => a + p.s.done, 0);
+    // Produk yang terakhir dibuka (menu header mengingatnya); kalau belum ada, mulai dari Excel.
+    const last = prods.find((p) => p.s.started) || prods[0];
+    const who = { excel: 'sela', sql: 'seqi', scm: 'kardi' };
+    const pic = (id) => (global.Mascot ? global.Mascot.svg(id === 'scm' ? 'point' : 'wave', { who: who[id] }) : '');
+    const baru = !doneAll && L.xp <= 30; // 30 = bonus sambutan
+    const tantangan = prods.reduce((a, p) => a + (p.s.tantangan || 0), 100);
+    const proyek = prods.reduce((a, p) => a + (p.id === 'excel' ? 0 : T[p.id].projects.length), 0);
+    main.innerHTML = `
+      <section class="brand-hero po-hero">
+        <div class="bh-grid" aria-hidden="true"></div>
+        <div class="container po-hero-in">
+          <div>
+            <h1 class="bh-title po-title" tabindex="-1">${scm ? 'Dari spreadsheet, ke database, <em>sampai gudang.</em>' : 'Dari spreadsheet, <em>sampai ke database.</em>'}</h1>
+            <p class="bh-lede">${N} jalur belajar dalam satu akun: ${produk}. Materinya singkat, langsung dipraktikkan di browser, dan XP-mu terkumpul jadi satu.</p>
+            <p class="po-cta"><a class="btn btn-lime btn-lg" href="${last.s.href}">${last.s.started ? `Lanjutkan ${esc(last.name.replace('Selaras ', ''))}` : 'Mulai belajar'} ${ARROW}</a><button type="button" class="btn btn-outline-light btn-lg" data-go="#isi-h">Lihat semua isinya</button></p>
+            <p class="po-count">Berbahasa Indonesia, berjalan di browser laptop maupun HP.</p>
+          </div>
+          <div class="ps" aria-hidden="true">
+            <div class="ps-m ps-m--sela">${pic('excel')}</div><div class="ps-m ps-m--seqi">${pic('sql')}</div>${scm ? `<div class="ps-m ps-m--kardi">${pic('scm')}</div>` : ''}
+            <div class="ps-win ps-excel"><div class="ps-bar"><i></i><i></i><i></i><span>penjualan.xlsx</span></div>
+              <div class="ps-fx"><b>fx</b><code class="ps-type">=XLOOKUP(A2;Produk;Harga)</code></div>
+              <div class="ps-sheet"><span>Produk</span><span>Harga</span><span>Kopi susu</span><span class="ps-hit">18.000</span><span>Teh tarik</span><span>15.000</span></div></div>
+            <div class="ps-win ps-sql"><div class="ps-bar"><i></i><i></i><i></i><span>query.sql</span></div>
+              <pre class="ps-code"><span class="k">SELECT</span> kota, <span class="k">COUNT</span>(*)
+<span class="k">FROM</span> pelanggan
+<span class="k">GROUP BY</span> kota;</pre>
+              <div class="ps-rows"><span>Jakarta</span><b>3</b><span>Bandung</span><b>2</b></div></div>
+            ${scm ? `<div class="ps-win ps-scm"><div class="ps-bar"><i></i><i></i><i></i><span>stok-gudang</span></div>
+              <p class="ps-kpi"><small>Reorder point</small><strong>ROP = d × LT + SS</strong></p>
+              <div class="ps-stock"><span style="--h:82%"></span><span style="--h:64%"></span><span style="--h:41%"></span><span class="is-low" style="--h:22%"></span><span style="--h:90%"></span></div></div>` : ''}
+          </div>
+        </div>
+      </section>
+
+      <div class="container po">
+        ${baru ? `<ul class="po-me po-facts" aria-label="Isi Selaras" data-reveal>
+          <li><strong>${totalLessons}</strong><span>pelajaran singkat berbahasa Indonesia</span></li>
+          <li><strong>${tantangan}</strong><span>tantangan yang langsung diperiksa</span></li>
+          <li><strong>10</strong><span>dataset CSV untuk latihan mandiri</span></li>
+          <li><strong>${proyek}</strong><span>proyek dengan kasus kerja utuh</span></li>
+        </ul>` : `<section class="po-me" aria-label="Progres akun" data-reveal>
+          <div class="po-lv"><span class="po-badge">${L.n}</span><p><small>Level ${L.n}</small><strong>${esc(L.name)}</strong></p></div>
+          <p><small>Total XP</small><strong>${L.xp.toLocaleString('id-ID')}</strong></p>
+          <p><small>Beruntun</small><strong>${st.current} hari</strong></p>
+          <p><small>Pelajaran selesai</small><strong>${doneAll}/${totalLessons}</strong></p>
+          <div class="po-me-bar"><span class="cm-meter" aria-hidden="true"><span style="width:${L.pct}%"></span></span><span class="po-me-n">${L.isMax ? 'Level tertinggi tercapai.' : `${L.toNext.toLocaleString('id-ID')} XP lagi ke level ${L.next.n}`}</span></div>
+          <a class="btn btn-ghost btn-sm po-daily" href="#/latihan-harian">Latihan harian</a>
+        </section>`}
+
+        <section class="isi" aria-labelledby="isi-h">
+          <div class="section-head po-sh"><h2 class="h2" id="isi-h" tabindex="-1">Semua yang ada <em>di Selaras.</em></h2></div>
+          <div class="isi-t" role="tablist" aria-label="Pilih jalur">${prods.map((p) => `<button type="button" role="tab" id="isi-t-${p.id}" data-p="${p.id}" aria-controls="isi-${p.id}"><span class="isi-m">${pic(p.id)}</span><span><strong>${esc(p.name.replace('Selaras ', ''))}</strong><small>${esc(p.desc)}</small></span></button>`).join('')}</div>
+          ${prods.map((p) => {
+            const baris = (xs) => `<ul>${xs.map(([href, t, k, d]) => `<li><a href="${href}"><strong>${esc(t)}</strong> <small>${k}</small><span>${esc(d)}</span></a></li>`).join('')}</ul>`;
+            return `<div class="isi-j" role="tabpanel" id="isi-${p.id}" data-p="${p.id}" aria-labelledby="isi-t-${p.id}">
+              <div class="isi-hero"><span class="isi-hm" aria-hidden="true">${pic(p.id)}</span><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p>
+                <p class="isi-n"><span><b>${p.s.total}</b> pelajaran</span><span><b>${p.materi.length}</b> ${p.id === 'excel' ? 'level' : 'materi'}</span></p>
+                <p class="isi-go"><a class="btn btn-sm isi-cta" href="${p.s.href}">${p.s.started ? `Lanjutkan (${p.s.done}/${p.s.total})` : 'Mulai pelajaran pertama'} ${ARROW}</a><a href="${p.home}">Buka ${esc(p.name.replace('Selaras ', ''))}</a></p></div>
+              <div class="isi-mat"><h3>Materi</h3>${baris(p.materi)}</div>
+              <ul class="isi-alat" aria-label="Latihan dan alat">${p.alat.map(([href, t, k, d]) => `<li><a href="${href}"><b>${k}</b><strong>${esc(t)}</strong><span>${esc(d)}</span></a></li>`).join('')}</ul>
+            </div>`;
+          }).join('')}
+        </section>
+
+        <section class="pt" aria-labelledby="pt-h">
+          <div class="section-head po-sh"><h2 class="h2" id="pt-h" tabindex="-1">Seperti ini <em>latihannya.</em></h2><p>Alat di bawah ini sama dengan yang dipakai di dalam pelajaran. Silakan diutak-atik.</p></div>
+          <div class="pt-tabs" role="tablist" aria-label="Pilih contoh">${prods.map((p, i) => `<button type="button" role="tab" id="pt-t-${p.id}" data-p="${p.id}" aria-controls="pt-p" aria-selected="${!i}" tabindex="${i ? -1 : 0}">${{ excel: 'Lembar kerja', sql: 'Query SQL', scm: 'Simulasi stok' }[p.id]}</button>`).join('')}</div>
+          <div class="pt-panel" id="pt-p" role="tabpanel" aria-labelledby="pt-t-excel"></div>
+        </section>
+
+        <section class="ph3" aria-labelledby="ph3-h">
+          <div class="section-head po-sh"><h2 class="h2" id="ph3-h">Satu pelajaran, <em>tiga langkah.</em></h2><p>Pelajarannya pendek, jadi bisa disela kerjaan atau kuliah.</p></div>
+          <ol class="ph3-l">
+            <li data-reveal><div class="ph3-v" aria-hidden="true"><span class="ph3-ln" style="width:72%"></span><span class="ph3-ln" style="width:94%"></span><code>=SUMIF(A2:A9;"Kopi";C2:C9)</code><span class="ph3-ln" style="width:58%"></span></div><h3>Baca penjelasannya</h3><p>Satu konsep per pelajaran, dengan contoh toko dan kantor yang angkanya bisa kamu ikuti.</p></li>
+            <li data-reveal style="--rd:80ms"><div class="ph3-v ph3-v--kerja" aria-hidden="true"><span>Teh tarik</span><b>20</b><span>Kopi susu</span><b class="is-on">=B2*C2<i></i></b></div><h3>Kerjakan sendiri</h3><p>Ketik rumus, tulis query, atau hitung stok di halaman yang sama. Ada petunjuk kalau macet.</p></li>
+            <li data-reveal style="--rd:160ms"><div class="ph3-v ph3-v--cek" aria-hidden="true"><p><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Benar</p><span>+20 XP</span></div><h3>Langsung tahu hasilnya</h3><p>Jawaban diperiksa saat itu juga, lengkap dengan pembahasan. XP dari semua jalur jadi satu.</p></li>
+          </ol>
+        </section>
+
+        <section class="sfp" aria-labelledby="sfp-h">
+          <div class="sfp-t">
+            <h2 class="h2" id="sfp-h">Sertifikat untuk <em>tiap materi yang tamat.</em></h2>
+            <p>Selesaikan satu level atau materi, lalu kerjakan ujian akhirnya. Nilai minimal ${Math.round(EXAM_PASS * 100)}%, dan sertifikat atas nama akunmu langsung terbit.</p>
+            <ul class="sfp-f"><li><b>${CERTS.filter((c) => certProds().includes(c.prod)).length}</b> sertifikat bisa dikumpulkan</li><li><b>Kode</b> verifikasi di tiap sertifikat</li></ul>
+            <a class="btn sfp-go" href="#/sertifikat">Lihat cara mendapatkannya ${ARROW}</a>
+            <p class="sfp-fine">Sertifikat penyelesaian kursus dari Selaras, bukan sertifikasi kompetensi resmi.</p>
+          </div>
+          <div class="sfp-v" aria-hidden="true">${certProds().map((id, i) => { const k = CERT_PROD[id]; const c = prodCerts(id)[1] || prodCerts(id)[0]; return `<div class="sfp-c" style="--cb:${k.col[0]};--ca:${k.col[1]};--i:${i}"><small>${esc(k.name)}</small><strong>${esc(c.title)}</strong><span>Sertifikat penyelesaian</span><i></i></div>`; }).join('')}</div>
+        </section>
+
+        <section class="bs" aria-labelledby="bs-h">
+          <div class="section-head po-sh"><h2 class="h2" id="bs-h">Satu akun <em>untuk semuanya.</em></h2><p>Pindah jalur kapan saja lewat menu di kiri atas. Catatannya tetap satu.</p></div>
+          <ul class="bs-l">
+            <li class="bs-dash"><div class="bs-v" aria-hidden="true">${prods.map((p) => `<p data-p="${p.id}"><span>${esc(p.name.replace('Selaras ', ''))}</span><i><u style="width:${Math.max(4, Math.round(p.s.done / Math.max(1, p.s.total) * 100))}%"></u></i><small>${p.s.done}/${p.s.total}</small></p>`).join('')}</div><a href="#/dashboard">Dashboard</a><p>Progres tiap jalur, hari belajar beruntun, dan pelajaran yang terakhir dibuka.</p></li>
+            <li class="bs-xp"><div class="bs-v" aria-hidden="true"><b>Level ${L.n}</b><i><u style="width:${Math.max(6, L.pct)}%"></u></i></div><a href="#/komunitas">Level dan XP</a><p>XP dari ${produk} dijumlahkan jadi satu level, lengkap dengan pencapaian yang bisa dikumpulkan.</p></li>
+            <li class="bs-kom"><div class="bs-v" aria-hidden="true"><span style="--h:50px">2</span><span style="--h:72px">1</span><span style="--h:36px">3</span></div><a href="#/komunitas">Komunitas</a><p>Papan peringkat semua pengguna dan tempat menulis masukan kalau ada materi yang membingungkan atau fitur yang kurang.</p></li>
+            <li class="bs-pk"><div class="bs-v" aria-hidden="true">${prods.map((p) => `<span data-p="${p.id}">${esc(p.name.replace('Selaras ', ''))}: ${p.id === 'excel' ? 'Level Pemula' : 'materi pertama'} gratis</span>`).join('')}</div><a href="#/harga">Paket</a><p>Sebagian materi terbuka gratis. Halaman ini menjelaskan apa saja yang terbuka di tiap paket.</p></li>
+        </section>
+
+        <section class="faq po-faq" aria-labelledby="pf-h">
+          <h2 id="pf-h" class="h2">Pertanyaan <em>yang sering muncul.</em></h2>
+          <div>
+            <details><summary>Saya benar-benar baru. Mulai dari mana?</summary><p>Mulai dari Selaras Excel, pelajaran pertama. Materinya dimulai dari mengenal sel. Kalau pekerjaanmu banyak mengambil data dari database, lanjut ke SQL. Kalau mengurus stok, gudang, atau pembelian, ambil Supply Chain.</p></details>
+            <details><summary>Harus punya Microsoft Excel atau memasang database?</summary><p>Tidak. Lembar kerja dan database latihannya berjalan di browser. Rumus yang kamu pelajari sama dengan yang dipakai di Excel.</p></details>
+            <details><summary>Bisa belajar lewat HP?</summary><p>Bisa. Semua halaman menyesuaikan layar HP. Untuk soal dengan tabel lebar, layar laptop lebih nyaman.</p></details>
+            <details><summary>Harus membuat akun dulu?</summary><p>Tidak wajib. Tanpa akun, progres tersimpan di browser yang kamu pakai. Dengan akun, progres ikut saat kamu ganti perangkat.</p></details>
+          </div>
+        </section>
+      </div>`;
+
+    const pasangTab = (sel, buka) => {
+      const tabs = [...main.querySelectorAll(`${sel} [role="tab"]`)];
+      const show = (b) => { tabs.forEach((t) => { t.setAttribute('aria-selected', String(t === b)); t.tabIndex = t === b ? 0 : -1; }); buka(b); };
+      tabs.forEach((b, i) => {
+        b.addEventListener('click', () => show(b));
+        b.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); const t = tabs[(i + d + tabs.length) % tabs.length]; show(t); t.focus(); } });
+      });
+      show(tabs[0]);
+    };
+    pasangTab('.isi-t', (b) => main.querySelectorAll('.isi-j').forEach((x) => { x.hidden = x.dataset.p !== b.dataset.p; }));
+    const panel = document.getElementById('pt-p');
+    pasangTab('.pt-tabs', (b) => {
+      panel.setAttribute('aria-labelledby', b.id);
+      if (b.dataset.p !== 'excel') { tracks.demo(b.dataset.p, b.dataset.p === 'sql' ? 'group-by' : 'rop', panel); return; }
+      panel.innerHTML = `<div class="pt-x"><div><h3>Ganti angka di kolom Qty</h3><p>Total tiap baris dan total akhir ikut berubah, persis seperti di Excel. Klik sel Total untuk melihat rumusnya.</p><p><a href="#/latihan-harian">Kerjakan satu soal hari ini</a></p></div><div class="pq-sheet"><div id="home-sheet"></div></div></div>`;
+      mountHomeSheet();
+    });
+    main.querySelector('[data-go]').addEventListener('click', (e) => {
+      const el = main.querySelector(e.currentTarget.dataset.go);
+      el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      el.focus({ preventScroll: true });
+    });
+    return `Belajar ${produk}`;
+  }
+
+  /** Lembar kerja contoh di beranda utama dan beranda Excel. */
+  function mountHomeSheet() {
+    const model = new XL.SheetModel(7, 4).load([
+      [{ v: 'Produk', s: 'h' }, { v: 'Harga', s: 'h' }, { v: 'Qty', s: 'h' }, { v: 'Total', s: 'h' }],
+      ['Kopi Arabika', { v: 85000, f: '#,##0' }, 12, { v: '=B2*C2', f: '#,##0' }],
+      ['Teh Melati', { v: 45000, f: '#,##0' }, 20, { v: '=B3*C3', f: '#,##0' }],
+      ['Cokelat', { v: 60000, f: '#,##0' }, 15, { v: '=B4*C4', f: '#,##0' }],
+      ['Gula Aren', { v: 30000, f: '#,##0' }, 9, { v: '=B5*C5', f: '#,##0' }],
+      [null, null, { v: 'Total', s: 'h' }, { v: '=SUM(D2:D5)', f: '#,##0' }],
+    ]);
+    new XL.SheetView(document.getElementById('home-sheet'), model, {
+      colWidths: [104, 78, 46, 92],
+      label: 'Contoh spreadsheet',
+      initial: { r: 1, c: 2 },
+    });
+  }
+
   function viewHome() {
     const next = nextLesson();
     const started = store.doneCount() > 0 || store.data.last;
@@ -581,10 +805,6 @@
     const daily = '<p class="bh-resume"><span>Latihan harian</span> <a href="#/latihan-harian">Satu soal acak untuk hari ini</a></p>';
 
     const total = lessons.length;
-    const exCount = lessons.reduce((a, l) => a + l.exercises.length, 0);
-    const demoCount = lessons.reduce((a, l) => a + l.body.split('data-demo=').length - 1, 0);
-    const quizCount = lessons.reduce((a, l) => a + l.quiz.length, 0);
-
     const lvHtml = levels.map((lv, k) => {
       const p = levelProgress(lv.id);
       const list = byLevel(lv.id);
@@ -610,9 +830,8 @@
         <div class="bh-grid" aria-hidden="true"></div>
         <div class="container bh-inner">
           <div class="bh-copy">
-            <p class="bh-eyebrow"><span class="bh-dot" aria-hidden="true"></span>Platform belajar Excel berbahasa Indonesia</p>
             <h1 class="bh-title" id="bh-title" tabindex="-1">Belajar Excel,<br><em>sel demi sel.</em></h1>
-            <p class="bh-lede">Selaras membawamu dari sel pertama sampai XLOOKUP, dynamic array, dan PivotTable. Setiap pelajaran berjalan dalam tiga langkah: materi dengan contoh bergerak, latihan rumus yang diperiksa langsung, lalu kuis.</p>
+            <p class="bh-lede">Mulai dari mengisi sel sampai XLOOKUP dan PivotTable. Baca materinya, tulis rumusnya di lembar kerja, lalu cek lewat kuis singkat.</p>
             <div class="bh-actions">
               ${primary}
               <a class="btn btn-outline-light btn-lg" href="#/belajar">Lihat materi belajar</a>
@@ -630,63 +849,37 @@
             <figcaption>Rumus diketik lalu dihitung oleh mesin rumus Selaras, sama seperti di latihan.</figcaption>
           </figure>
         </div>
-        <div class="container">
-          <dl class="bh-stats">
-            <div><dt>Pelajaran</dt><dd>${total}</dd></div>
-            <div><dt>Contoh bergerak</dt><dd>${demoCount}</dd></div>
-            <div><dt>Latihan rumus</dt><dd>${exCount}</dd></div>
-            <div><dt>Soal kuis</dt><dd>${quizCount}</dd></div>
-            <div><dt>Fungsi di referensi</dt><dd>${REF.functions.length}</dd></div>
-          </dl>
-        </div>
       </section>
 
       <section class="brand-map" aria-labelledby="map-title">
         <div class="container">
           <div class="section-head" data-reveal>
-            <div><p class="eyebrow">Isi Selaras</p><h2 class="h2" id="map-title">Enam bagian, satu tujuan: lancar Excel untuk kerja</h2></div>
+            <div><h2 class="h2" id="map-title">Isi Selaras Excel</h2></div>
             <p>Mulai dari Belajar kalau masih dari nol. Sudah paham dasarnya? Asah di Latihan dan Tantangan, lalu pakai Referensi saat lupa.</p>
           </div>
           <ol class="map-grid">
             ${[
-              ['belajar', '01', 'Belajar', 'Jalur utama. Tiga level berurutan dari Pemula ke Mahir; tiap pelajaran berisi materi singkat, latihan di lembar kerja, dan kuis.', `${total} pelajaran · ${levels.length} level`, 'Mulai belajar'],
-              ['latihan', '02', 'Latihan', 'Soal pendek per fungsi untuk melatih satu rumus sampai hafal. Cocok untuk pemanasan 5 menit sebelum kerja.', '', 'Buka Latihan'],
-              ['tantangan', '03', 'Tantangan', 'Kasus kerja nyata yang menggabungkan beberapa fungsi: rekap penjualan, gaji, stok. Urut dari Mudah ke Sulit.', '', 'Lihat Tantangan'],
-              ['referensi', '04', 'Referensi', 'Kamus cepat saat lupa: sintaks fungsi beserta contohnya, pintasan keyboard, dan arti istilah yang sering bikin bingung.', `${REF.functions.length} fungsi · ${REF.shortcuts.reduce((a, g) => a + g.items.length, 0)} pintasan · ${REF.glossary.reduce((a, g) => a + g.items.length, 0)} istilah`, 'Buka Referensi'],
-              ['dataset', '05', 'Dataset', 'Data contoh dari berbagai bidang, bisa diunduh sebagai CSV untuk dibuka di Excel milikmu, lengkap dengan tugas analisisnya.', '', 'Lihat Dataset'],
-              ['peringkat', '06', 'XP dan Peringkat', 'Setiap sub-materi, latihan, kuis, dan tantangan yang selesai memberi XP. Kumpulkan dan lihat posisimu di papan peringkat.', `+${Points.RULES.exercise} XP per latihan · +${Points.RULES.quiz} XP per soal kuis`, 'Lihat Peringkat'],
-            ].map(([k, no, t, d, meta, cta], i) => `<li class="map-card" data-reveal style="--rd:${i * 60}ms">
-              <span class="map-no">${no}</span>
+              ['belajar', 'Belajar', 'Jalur utama. Tiga level berurutan dari Pemula ke Mahir; tiap pelajaran berisi materi singkat, latihan di lembar kerja, dan kuis.', `${total} pelajaran · ${levels.length} level`, 'Mulai belajar'],
+              ['latihan', 'Latihan', 'Soal pendek per fungsi untuk melatih satu rumus sampai hafal. Cocok untuk pemanasan 5 menit sebelum kerja.', '', 'Buka Latihan'],
+              ['tantangan', 'Tantangan', 'Kasus kerja nyata yang menggabungkan beberapa fungsi: rekap penjualan, gaji, stok. Urut dari Mudah ke Sulit.', '', 'Lihat Tantangan'],
+              ['referensi', 'Referensi', 'Kamus cepat saat lupa: sintaks fungsi beserta contohnya, pintasan keyboard, dan arti istilah yang sering bikin bingung.', `${REF.functions.length} fungsi · ${REF.shortcuts.reduce((a, g) => a + g.items.length, 0)} pintasan · ${REF.glossary.reduce((a, g) => a + g.items.length, 0)} istilah`, 'Buka Referensi'],
+              ['dataset', 'Dataset', 'Data contoh dari berbagai bidang, bisa diunduh sebagai CSV untuk dibuka di Excel milikmu, lengkap dengan tugas analisisnya.', '', 'Lihat Dataset'],
+              ['komunitas', 'XP dan Peringkat', 'Setiap sub-materi, latihan, kuis, dan tantangan yang selesai memberi XP. Kumpulkan dan lihat posisimu di papan peringkat.', `+${Points.RULES.exercise} XP per latihan · +${Points.RULES.quiz} XP per soal kuis`, 'Lihat Peringkat'],
+            ].map(([k, t, d, meta, cta], i) => `<li class="map-card" data-reveal style="--rd:${i * 60}ms">
               <h3>${t}</h3>
               <p>${d}</p>
               <p class="map-meta" data-map-meta="${k}">${meta}</p>
               <a class="map-link" href="#/${k}">${cta} ${ARROW}</a>
             </li>`).join('')}
           </ol>
-          <p class="map-note" data-reveal>Level Pemula, tantangan bertanda Gratis, dan soal pertama tiap fungsi di Latihan bisa dipakai tanpa bayar. Sisanya terbuka dengan paket <a href="#/harga">30 Hari atau Akses Penuh</a>. Progres tersimpan di perangkat ini; masuk ke akun supaya ikut tersimpan di server.</p>
-        </div>
-      </section>
-
-      <section class="brand-why" aria-labelledby="why-title">
-        <div class="container why-inner">
-          <div class="why-mark" data-reveal>
-            <p class="eyebrow">Kenapa Selaras</p>
-            <h2 class="why-title" id="why-title"><span class="why-sel">Sel</span> + selaras.</h2>
-            <p class="why-text">Di spreadsheet, satu rumus yang benar membuat seluruh lembar ikut selaras: ubah satu angka, semua hasil menyesuaikan. Begitu juga cara belajarnya di sini. Setiap langkah kecil tersambung ke langkah berikutnya.</p>
-            ${global.Mascot ? `<p class="why-sela">${global.Mascot.svg('point', { className: 'why-sela-m' })}<span><strong>Kenalan dengan Sela.</strong> Sel kecil ini menemanimu di materi, petunjuk, dan kunci jawaban.</span></p>` : ''}
-          </div>
-          <ul class="why-list">
-            <li data-reveal style="--rd:0ms"><span class="why-no">01</span><h3>Kerjakan, bukan hanya menonton</h3><p>Setiap konsep langsung dicoba di spreadsheet yang berjalan di halaman. Tidak perlu memasang Excel untuk mulai.</p></li>
-            <li data-reveal style="--rd:90ms"><span class="why-no">02</span><h3>Umpan balik saat itu juga</h3><p>Rumusmu diuji di semua baris. Kalau referensi lupa dikunci dengan <code>$</code>, kamu diberi tahu di sel mana hasilnya meleset.</p></li>
-            <li data-reveal style="--rd:180ms"><span class="why-no">03</span><h3>Bahasa Indonesia yang lugas</h3><p>Contoh data yang dekat dengan pekerjaan sehari-hari: penjualan, nilai siswa, data karyawan.</p></li>
-          </ul>
+          <p class="map-note" data-reveal>Level Pemula, tantangan bertanda Gratis, dan soal pertama tiap fungsi di Latihan bisa dipakai tanpa bayar. Sisanya terbuka dengan paket <a href="#/excel/harga">30 Hari atau Lifetime</a>. Progres tersimpan di perangkat ini; masuk ke akun supaya ikut tersimpan di server.</p>
         </div>
       </section>
 
       <section class="brand-skills" aria-labelledby="skills-title">
         <div class="container">
           <div class="section-head" data-reveal>
-            <div><p class="eyebrow">Yang akan kamu kuasai</p><h2 class="h2" id="skills-title">Dari data mentah ke jawaban</h2></div>
+            <div><h2 class="h2" id="skills-title">Yang akan kamu kuasai</h2></div>
             <p>Tiga pekerjaan yang paling sering diminta di kantor, dan semuanya dilatih langsung di halaman ini.</p>
           </div>
           <div class="skill-cards">
@@ -712,33 +905,10 @@
         </div>
       </section>
 
-      <section class="brand-flow" aria-labelledby="flow-title">
-        <div class="container">
-          <div class="section-head" data-reveal>
-            <div><p class="eyebrow">Alur belajar</p><h2 class="h2" id="flow-title">Tiga langkah di setiap pelajaran</h2></div>
-            <p>Urutannya sama di semua pelajaran, jadi kamu selalu tahu sedang di mana dan apa berikutnya. Progres tiap langkah tersimpan otomatis.</p>
-          </div>
-          <ol class="flow">
-            <li class="flow-step" data-reveal style="--rd:0ms">
-              <div class="flow-art flow-art--materi" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-              <span class="flow-no">1</span><h3>Materi</h3><p>Penjelasan singkat dengan bahasa sehari-hari. Contoh rumusnya bergerak, jadi kamu melihat cara kerjanya.</p>
-            </li>
-            <li class="flow-step" data-reveal style="--rd:90ms">
-              <div class="flow-art flow-art--latihan" aria-hidden="true"><code>=SUM(</code></div>
-              <span class="flow-no">2</span><h3>Latihan</h3><p>Tulis rumus di spreadsheet latihan dan periksa jawabanmu langsung.</p>
-            </li>
-            <li class="flow-step" data-reveal style="--rd:180ms">
-              <div class="flow-art flow-art--kuis" aria-hidden="true"><span></span><span class="on"></span><span></span></div>
-              <span class="flow-no">3</span><h3>Kuis</h3><p>Pertanyaan singkat untuk memastikan konsepnya melekat sebelum lanjut.</p>
-            </li>
-          </ol>
-        </div>
-      </section>
-
       <section class="brand-levels" aria-labelledby="levels-title">
         <div class="container">
           <div class="section-head" data-reveal>
-            <div><p class="eyebrow">Belajar</p><h2 class="h2" id="levels-title">Tiga level, satu urutan</h2></div>
+            <div><h2 class="h2" id="levels-title">Materi per level</h2></div>
             <p>Setiap pelajaran memakai keterampilan dari pelajaran sebelumnya. Sudah terbiasa dengan dasarnya? Langsung lompat ke level yang kamu butuhkan.</p>
           </div>
           <div class="lv-cards">${lvHtml}</div>
@@ -748,7 +918,7 @@
       <section class="brand-tools" aria-labelledby="tools-title">
         <div class="container">
           <div class="section-head" data-reveal>
-            <div><p class="eyebrow">Setelah materi</p><h2 class="h2" id="tools-title">Uji dengan kasus kerja</h2></div>
+            <div><h2 class="h2" id="tools-title">Uji dengan kasus kerja</h2></div>
           </div>
           <div class="tools">
             <article class="tool tool--lab" data-reveal>
@@ -776,9 +946,9 @@
 
       <section class="brand-cta" aria-labelledby="cta-title">
         <div class="container cta-inner" data-reveal>
-          <h2 id="cta-title">Satu sel dulu.<br><em>Sisanya menyusul.</em></h2>
+          <h2 id="cta-title">Mulai dari pelajaran pertama</h2>
           <div class="cta-side">
-            <p>Level Pemula bisa langsung dicoba gratis, bahkan tanpa akun. Level Menengah dan Mahir terbuka dengan paket <a href="#/harga">30 Hari atau Akses Penuh</a>.</p>
+            <p>Level Pemula bisa langsung dicoba gratis, bahkan tanpa akun. Level Menengah dan Mahir terbuka dengan paket <a href="#/excel/harga">30 Hari atau Lifetime</a>.</p>
             ${next ? `<a class="btn btn-lime btn-lg" href="#/pelajaran/${next.lesson.id}">${started ? 'Lanjutkan belajar' : 'Mulai pelajaran 01'} ${ARROW}</a>` : `<a class="btn btn-lime btn-lg" href="#/tantangan">Coba Tantangan ${ARROW}</a>`}
           </div>
         </div>
@@ -798,19 +968,7 @@
     if (pend) pend.then(fillMap).catch(() => {}); else fillMap();
     XL.mountFigures(main);
 
-    const model = new XL.SheetModel(7, 4).load([
-      [{ v: 'Produk', s: 'h' }, { v: 'Harga', s: 'h' }, { v: 'Qty', s: 'h' }, { v: 'Total', s: 'h' }],
-      ['Kopi Arabika', { v: 85000, f: '#,##0' }, 12, { v: '=B2*C2', f: '#,##0' }],
-      ['Teh Melati', { v: 45000, f: '#,##0' }, 20, { v: '=B3*C3', f: '#,##0' }],
-      ['Cokelat', { v: 60000, f: '#,##0' }, 15, { v: '=B4*C4', f: '#,##0' }],
-      ['Gula Aren', { v: 30000, f: '#,##0' }, 9, { v: '=B5*C5', f: '#,##0' }],
-      [null, null, { v: 'Total', s: 'h' }, { v: '=SUM(D2:D5)', f: '#,##0' }],
-    ]);
-    new XL.SheetView(document.getElementById('home-sheet'), model, {
-      colWidths: [104, 78, 46, 92],
-      label: 'Contoh spreadsheet',
-      initial: { r: 1, c: 2 },
-    });
+    mountHomeSheet();
     observeReveal(main);
     return 'Belajar Excel, sel demi sel';
   }
@@ -975,7 +1133,7 @@
             <p class="cl-sum">${esc(l.summary)}</p>
             ${lOpen ? `<ol class="cs-list">${rows.join('')}</ol>
             <a class="btn btn-primary btn-sm" href="${base}">${done ? 'Ulangi pelajaran' : stepsOf(l).some((s) => stepDone(l, s)) ? 'Lanjutkan pelajaran' : 'Mulai pelajaran'} ${ARROW}</a>`
-            : `<p class="cl-lock">${LOCK}<span>Terbuka dengan paket 30 Hari atau Akses Penuh. <a href="#/harga">Lihat harga</a></span></p>`}
+            : `<p class="cl-lock">${LOCK}<span>Terbuka dengan paket 30 Hari atau Lifetime. <a href="#/excel/harga">Lihat harga</a></span></p>`}
           </div>
         </details>
       </li>`;
@@ -988,7 +1146,7 @@
 
     const nxOpen = nx && nx.lesson.level === lv.id && open;
     const cta = !open
-      ? `<a class="btn btn-primary" href="#/harga">Buka level ini ${ARROW}</a>`
+      ? `<a class="btn btn-primary" href="#/excel/harga">Buka level ini ${ARROW}</a>`
       : nxOpen ? `<a class="btn btn-primary" href="#/pelajaran/${nx.lesson.id}">${nx.resume ? 'Lanjutkan' : 'Mulai'} pelajaran ${pad(nx.lesson.no)} ${ARROW}</a>`
         : `<a class="btn btn-primary" href="#/pelajaran/${focus.id}">${prog.done === prog.total ? 'Ulangi dari awal' : 'Mulai level ini'} ${ARROW}</a>`;
     const nextLv = levels[li + 1];
@@ -1058,7 +1216,7 @@
                 <div><dt>Total XP</dt><dd>${tot.xp} XP</dd></div>
               </dl>
               ${cta}
-              ${open ? '' : `<p class="course-lock">${LOCK}<span>Level ini terbuka dengan paket 30 Hari atau Akses Penuh.</span></p>`}
+              ${open ? '' : `<p class="course-lock">${LOCK}<span>Level ini terbuka dengan paket 30 Hari atau Lifetime.</span></p>`}
             </section>
             ${certSideCard(lv)}
             ${nextLv ? `<a class="course-card course-next" href="#/belajar/${nextLv.id}"><span class="pt-card-t">Berikutnya di jalur</span><strong>Langkah ${li + 2}: Level ${nextLv.num} · ${esc(nextLv.name)}</strong><span class="course-next-d">${esc(nextLv.desc)}</span></a>`
@@ -2061,7 +2219,7 @@
         </div>
         <h2 class="visually-hidden">Soal hari ini</h2>
         ${exerciseHTML(ex, i, 1, `<a class="btn btn-ghost btn-sm" href="#/pelajaran/${lesson.id}/latihan">Latihan lain di pelajaran ini ${ARROW}</a>`, { idPrefix: 'dx', single: true, visible: true, label: `Soal ${i + 1} dari pelajaran ${pad(lesson.no)}` })}
-        ${lockedLevels.length ? `<p class="daily-note">${LOCK}<span>Soal dari level ${lockedLevels.map((L) => esc(L.name)).join(' dan ')} ikut muncul setelah level itu terbuka. <a href="#/harga">Lihat paket</a></span></p>` : ''}
+        ${lockedLevels.length ? `<p class="daily-note">${LOCK}<span>Soal dari level ${lockedLevels.map((L) => esc(L.name)).join(' dan ')} ikut muncul setelah level itu terbuka. <a href="#/excel/harga">Lihat paket</a></span></p>` : ''}
       </div>`;
     const stat = main.querySelector('.daily-stat');
     const renderStat = () => { stat.textContent = `${solvedCount()} dari ${pool.length} soal yang terbuka sudah kamu jawab benar`; };
@@ -2097,7 +2255,7 @@
     } else if (Auth.plan() === 'free') {
       name = 'Paket Gratis';
       note = lockedNote;
-      link = `<a class="pt-card-link" href="#/harga">Lihat paket ${ARROW}</a>`;
+      link = `<a class="pt-card-link" href="#/excel/harga">Lihat paket ${ARROW}</a>`;
     } else {
       const info = Auth.planInfo();
       name = `Paket ${info.name}`;
@@ -2183,7 +2341,7 @@
               <span class="ws-lock-ico" aria-hidden="true">${LOCK}</span>
               <h2>Khusus paket Pro</h2>
               <p>${why}</p>
-              <p class="btns"><a class="btn btn-primary" href="#/harga">Lihat paket</a>${o.freeLink || ''}</p>
+              <p class="btns"><a class="btn btn-primary" href="#/excel/harga">Lihat paket</a>${o.freeLink || ''}</p>
             </div>
           </section>
         </div>
@@ -2264,7 +2422,7 @@
               ${meterHTML(solvedSoal, totalSoal, 'Progres semua latihan')}
               <a class="pt-card-link" href="#/latihan-harian">Latihan harian ${ARROW}</a>
             </div>
-            <div class="pt-card">${planStatusHTML('Semua soal fungsi level Pemula dan soal pertama fungsi lainnya terbuka. Sisanya butuh paket 30 Hari atau Akses Penuh.')}</div>
+            <div class="pt-card">${planStatusHTML('Semua soal fungsi level Pemula dan soal pertama fungsi lainnya terbuka. Sisanya butuh paket 30 Hari atau Lifetime.')}</div>
             <nav class="pt-card pt-cats" aria-label="Kategori latihan">
               <p class="pt-card-t">Kategori</p>
               <ul>${categories.map((cat, ci) => `<li data-tone="${toneOf(ci)}"><button type="button" data-jump="${cat.id}"><span class="pt-cat-dot" aria-hidden="true"></span><span>${esc(cat.name)}</span><span class="pt-cat-n">${cat.fns.length}</span></button></li>`).join('')}</ul>
@@ -2403,7 +2561,7 @@
             </dl>
             <ul class="chp-lvs">${byLv}</ul>
           </div>
-          ${planStatusHTML(`${nFree} tantangan bertanda Gratis terbuka. ${list.length - nFree} lainnya butuh paket 30 Hari atau Akses Penuh.`)}
+          ${planStatusHTML(`${nFree} tantangan bertanda Gratis terbuka. ${list.length - nFree} lainnya butuh paket 30 Hari atau Lifetime.`)}
         </section>
         <div class="pt-tools ch-tools">
           <label class="visually-hidden" for="ch-q">Cari tantangan</label>
@@ -2491,7 +2649,7 @@
       freeLink: `<a class="btn btn-ghost" href="#/tantangan">Lihat yang gratis</a>`,
     };
     if (!chOpen(ch)) {
-      main.innerHTML = workspaceLocked(o, 'Tantangan ini terbuka dengan paket 30 Hari atau Akses Penuh. Tantangan bertanda Gratis bisa langsung kamu coba.');
+      main.innerHTML = workspaceLocked(o, 'Tantangan ini terbuka dengan paket 30 Hari atau Lifetime. Tantangan bertanda Gratis bisa langsung kamu coba.');
       return ch.title;
     }
     main.innerHTML = workspaceHTML(o);
@@ -2965,7 +3123,7 @@
           <div class="dr-next-prog"><span>Pelajaran <strong>${idx}</strong> dari ${lvList.length} di level ini</span><span>${stepsDone}/${steps.length} tahap</span></div>
           <div class="gm-bar" aria-hidden="true"><i style="width:${pctOf([stepsDone, steps.length])}%"></i></div>
           <div class="dr-next-act">
-            ${open ? `<a class="btn btn-primary" href="#/pelajaran/${start.id}">${nx && nx.resume ? 'Lanjutkan' : 'Mulai'} ${ARROW}</a>` : `<a class="btn btn-primary" href="#/harga">${LOCK} Buka dengan Pro</a>`}
+            ${open ? `<a class="btn btn-primary" href="#/pelajaran/${start.id}">${nx && nx.resume ? 'Lanjutkan' : 'Mulai'} ${ARROW}</a>` : `<a class="btn btn-primary" href="#/excel/harga">${LOCK} Buka dengan Pro</a>`}
             <a class="btn btn-ghost" href="#/belajar/${start.level}">Lihat silabus</a>
           </div>
         </section>
@@ -3011,7 +3169,7 @@
       return `<li class="dash-card bk-card"><p class="dash-k">Level ${L.num} · ${esc(L.name)}</p><h3>${pad(l.no)} · ${esc(l.title)}</h3>
         <p class="bk-meta"><span>${n}/${steps.length} tahap</span>${stepDots(l)}</p>
         <div class="gm-bar" aria-hidden="true"><i style="width:${pctOf([n, steps.length])}%"></i></div>
-        ${open ? `<a class="btn btn-primary btn-sm" href="#/pelajaran/${l.id}">Lanjutkan ${ARROW}</a>` : `<a class="btn btn-primary btn-sm" href="#/harga">${LOCK} Buka dengan Pro</a>`}</li>`;
+        ${open ? `<a class="btn btn-primary btn-sm" href="#/pelajaran/${l.id}">Lanjutkan ${ARROW}</a>` : `<a class="btn btn-primary btn-sm" href="#/excel/harga">${LOCK} Buka dengan Pro</a>`}</li>`;
     };
     return `
       <div class="dash-titlebar"><div><h1 class="dash-h1" tabindex="-1">Belajarku</h1><p class="dash-lede">Semua yang sedang dan sudah kamu kerjakan, di satu tempat.</p></div></div>
@@ -3086,22 +3244,21 @@
           ${global.Mascot ? global.Mascot.svg('cheer', { className: 'sx-rank-m' }) : ''}
           <h2 id="sx-r-h" class="dash-card-t">Peringkat</h2>
           <p class="dash-muted">Bukan lomba, hanya untuk yang penasaran. Peringkat dihitung dari total XP pengguna yang masuk.</p>
-          <a class="btn btn-ghost btn-sm" href="#/peringkat">Buka papan peringkat ${ARROW}</a>
+          <a class="btn btn-ghost btn-sm" href="#/komunitas">Buka papan peringkat ${ARROW}</a>
         </section>
       </div>`;
   }
 
   function dashPencapaian(snap) {
-    const sorted = [...snap.ach.filter((a) => a.done), ...snap.ach.filter((a) => !a.done)];
     const M = global.Mascot;
     const how = [
       ['book', 'Selesaikan pelajaran', 'Tamatkan pelajaran dan satu level penuh.', '#/belajar', 'Ke Belajar'],
       ['spark', 'Jawab latihan', 'Latihan benar, apalagi tanpa membuka kunci.', '#/latihan', 'Ke Latihan'],
       ['flame', 'Belajar rutin', 'Beruntun 3, 7, dan 30 hari.', '#/latihan-harian', 'Latihan harian'],
-      ['star', 'Naik level', 'Kumpulkan XP sampai level 5 dan level maksimal.', '#/peringkat', 'Tangga level'],
+      ['star', 'Naik level', 'Kumpulkan XP sampai level 5 dan level maksimal.', '#/komunitas', 'Tangga level'],
     ];
     return `
-      <div class="dash-titlebar"><div><h1 class="dash-h1" tabindex="-1">Pencapaian</h1><p class="dash-lede">Badge dari semua yang sudah kamu bereskan. Tiap badge dibawakan Sela.</p></div>
+      <div class="dash-titlebar"><div><h1 class="dash-h1" tabindex="-1">Pencapaian</h1><p class="dash-lede">Tiap produk punya badge dan maskotnya sendiri. XP-nya tetap satu, dikumpulkan dari semua produk.</p></div>
         <dl class="pc-count"><div><dt>badge</dt><dd>${snap.badges[0]}/${snap.badges[1]}</dd></div><div><dt>level</dt><dd>${myLevel().n}</dd></div></dl></div>
       <section class="dash-card pc-how" aria-labelledby="pc-how-h">
         <div class="pc-how-head">${M ? M.svg('think', { className: 'pc-how-m' }) : ''}<div><h2 id="pc-how-h" class="dash-card-t">Cara membuka badge</h2><p class="dash-muted">Badge terbuka otomatis begitu syaratnya terpenuhi. Tidak perlu daftar atau bayar.</p></div></div>
@@ -3110,12 +3267,7 @@
       <div class="dash-sec-head"><h2>Sertifikat</h2><a href="#/sertifikat">Semua sertifikat ${ARROW}</a></div>
       ${certStripHTML()}
       <div class="dash-sec-head"><h2>Koleksi badge</h2><span class="dash-muted"><strong>${snap.badges[0]}</strong> dari ${snap.badges[1]} terbuka</span></div>
-      <ul class="bd-grid">${sorted.map((a) => `<li class="bd${a.done ? ' is-done' : ''}">
-          <span class="bd-medal">${medalHTML(a)}${a.done ? '' : `<span class="bd-lock" aria-hidden="true">${LOCK}</span>`}</span>
-          <p class="bd-t">${esc(a.title)}<span class="visually-hidden">${a.done ? ' (terbuka)' : ' (belum terbuka)'}</span></p>
-          <p class="bd-d">${esc(a.desc)}</p>
-          ${a.done ? '<p class="bd-ok">Terbuka</p>' : `<div class="ach-prog" aria-label="Kemajuan ${a.cur} dari ${a.goal}"><i style="width:${pctOf([a.cur, a.goal])}%"></i></div><p class="ach-num">${a.cur}/${a.goal}</p>`}
-        </li>`).join('')}</ul>`;
+      ${badgeCollection(snap.ach)}`;
   }
 
   function dashLangganan(user) {
@@ -3168,7 +3320,6 @@
     const display = user ? (user.name || user.email.split('@')[0]) : 'Tamu';
     const ini = (display.trim()[0] || '?').toUpperCase();
     const since = user && user.created ? new Date(user.created) : null;
-    const sorted = [...snap.ach.filter((a) => a.done), ...snap.ach.filter((a) => !a.done)];
     const ladder = Gamify.LEVELS.map((L) => `<li class="${L.n < lv.n ? 'is-past' : L.n === lv.n ? 'is-me' : ''}"><span class="pl-dot">${L.n}</span><span class="pl-name">${esc(L.name)}</span><span class="pl-xp">${L.min.toLocaleString('id-ID')} XP</span></li>`).join('');
 
     main.innerHTML = `
@@ -3176,7 +3327,7 @@
         <section class="pf-hero" aria-labelledby="pf-name">
           <div class="pf-cover" aria-hidden="true">${global.Mascot ? global.Mascot.svg('cheer', { className: 'pf-cover-m' }) : ''}</div>
           <div class="pf-id">
-            <span class="pf-avatar" aria-hidden="true">${esc(ini)}<span class="pf-lv">${lv.n}</span></span>
+            <span class="pf-avatar" aria-hidden="true">${user && user.avatar ? `<img src="${esc(user.avatar)}" alt="">` : esc(ini)}<span class="pf-lv">${lv.n}</span></span>
             <div class="pf-who">
               <h1 id="pf-name" class="pf-name" tabindex="-1">${esc(display)}</h1>
               <p class="pf-meta">
@@ -3207,12 +3358,7 @@
 
         <section class="pf-sec" aria-labelledby="pf-badges">
           <div class="pf-sec-head"><h2 id="pf-badges">Koleksi badge</h2><p><strong>${snap.badges[0]}</strong> dari ${snap.badges[1]} terbuka</p></div>
-          <ul class="bd-grid">${sorted.map((a) => `<li class="bd${a.done ? ' is-done' : ''}">
-              <span class="bd-medal">${medalHTML(a)}${a.done ? '' : `<span class="bd-lock" aria-hidden="true">${LOCK}</span>`}</span>
-              <p class="bd-t">${esc(a.title)}<span class="visually-hidden">${a.done ? ' (terbuka)' : ' (belum terbuka)'}</span></p>
-              <p class="bd-d">${esc(a.desc)}</p>
-              ${a.done ? '<p class="bd-ok">Terbuka</p>' : `<div class="ach-prog" aria-label="Kemajuan ${a.cur} dari ${a.goal}"><i style="width:${Math.round((a.cur / a.goal) * 100)}%"></i></div><p class="ach-num">${a.cur}/${a.goal}</p>`}
-            </li>`).join('')}</ul>
+          ${badgeCollection(snap.ach)}
         </section>
 
         <section class="pf-sec" aria-labelledby="pf-ladder">
@@ -3227,15 +3373,57 @@
   /* Sertifikat & ujian akhir                                            */
   /* ------------------------------------------------------------------ */
 
-  const EXAM_N = 15; // soal per ujian
   const EXAM_PASS = 0.8; // batas lulus
-  const EXAM_MIN = Math.ceil(EXAM_N * EXAM_PASS);
+  const examN = (c) => (c.course ? 10 : 15); // soal per ujian: materi SQL/SCM lebih pendek dari satu level Excel
+  const examMin = (c) => Math.ceil(examN(c) * EXAM_PASS);
+  const CERT_PROD = {
+    excel: { name: 'Selaras Excel', unit: 'level', host: 'sela', tag: 'Belajar Excel, sel demi sel.',
+      col: ['#0B3D2A', '#C8F169', '#CFE8D9', '#0F5A3C'], // panel, aksen, teks redup, teks judul
+      topic: 'Mulai dari mengisi data dan rumus dasar sampai lookup, PivotTable, analisis, dan laporan dengan Excel.' },
+    sql: { name: 'Selaras SQL', unit: 'materi', host: 'seqi', tag: 'Bertanya langsung ke data.',
+      col: ['#0F3A7D', '#9CC6FF', '#D3E3FB', '#1D5FC4'],
+      topic: 'Mulai dari SELECT dan WHERE sampai JOIN, CTE, window function, dan laporan bisnis.' },
+    scm: { name: 'Selaras Supply Chain', unit: 'materi', host: 'kardi', tag: 'Stok pas, kiriman tepat waktu.',
+      col: ['#26282F', '#FFC527', '#DEDBD0', '#765600'],
+      topic: 'Persediaan, gudang, pembelian, peramalan, perencanaan produksi, dan distribusi.' },
+  };
+  /** Satu sertifikat per materi (level Excel, materi SQL/SCM), ditambah satu "Tamat" per produk (`all`). */
   const CERTS = [
-    { id: 'pemula', title: 'Excel Pemula', level: 'pemula', medal: 'book' },
-    { id: 'menengah', title: 'Excel Menengah', level: 'menengah', medal: 'shield' },
-    { id: 'mahir', title: 'Excel Mahir', level: 'mahir', medal: 'star' },
-    { id: 'selaras', title: 'Tamat Selaras', level: null, medal: 'trophy' },
+    { id: 'pemula', prod: 'excel', title: 'Excel Pemula', level: 'pemula', medal: 'book' },
+    { id: 'menengah', prod: 'excel', title: 'Excel Menengah', level: 'menengah', medal: 'shield' },
+    { id: 'mahir', prod: 'excel', title: 'Excel Mahir', level: 'mahir', medal: 'star' },
+    { id: 'selaras', prod: 'excel', title: 'Tamat Excel', all: true, medal: 'trophy' },
+    ...[['sql', 'Tamat SQL', 'sql-tamat'], ['scm', 'Tamat Supply Chain', 'scm-tamat']].flatMap(([prod, title, medal]) => [
+      ...global.SELARAS_TRACKS[prod].courses.map((k) => ({ id: k.id, prod, title: k.title, course: k.id, free: k.free, topic: k.desc, medal: `cert-${k.id}` })),
+      { id: prod, prod, title, all: true, medal },
+    ]),
   ];
+  /** Produk yang sedang dibuka di situs ini. */
+  const certProds = () => ['excel', ...tracks.ids.filter((id) => id !== 'excel')];
+  const prodCerts = (prod) => CERTS.filter((c) => c.prod === prod);
+  /** Data satu kelas (level Excel atau materi SQL / Supply Chain) untuk kartu dan ujian. */
+  function certClass(c) {
+    if (c.course) {
+      const st = tracks.stats(c.prod);
+      const [done, total] = st.courses[c.course];
+      const mine = (l) => l.course === c.course;
+      return {
+        name: c.title, kicker: CERT_PROD[c.prod].name, scope: `materi ${c.title}`, learn: `#/${c.prod}/belajar/${c.course}`, plan: `#/${c.prod}/harga`, host: CERT_PROD[c.prod].host,
+        p: { done, total, pct: pctOf([done, total]) },
+        open: c.free || Auth.plan() !== 'free', left: st.left.filter(mine), pool: st.exam.filter(({ l }) => mine(l)).map(({ l, q }) => ({ lesson: l, q })),
+      };
+    }
+    const L = levelOf(c.level);
+    const ref = (l) => ({ title: `${pad(l.no)} · ${l.title}`, href: `#/pelajaran/${l.id}` });
+    return {
+      name: L.name, kicker: `Level ${L.num} · ${L.name}`, scope: `kuis level ${L.name}`, learn: `#/belajar/${c.level}`, plan: '#/excel/harga', host: 'sela',
+      p: levelProgress(c.level), open: Auth.canAccessLevel(c.level),
+      left: byLevel(c.level).filter((l) => !store.isDone(l.id)).map(ref),
+      pool: byLevel(c.level).flatMap((l) => { const r = { ...ref(l), href: `#/pelajaran/${l.id}/materi` }; return l.quiz.map((q) => ({ lesson: r, q })); }),
+    };
+  }
+  /** Teks soal; `kode` di antara backtick ditampilkan sebagai kode. */
+  const examText = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
   const certInfo = (id) => CERTS.find((c) => c.id === id);
   const certUrl = (code) => `${String(CFG.siteUrl || location.origin + location.pathname).replace(/\/?$/, '/')}#/sertifikat/${code}`;
   const fmtDate = (iso) => new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -3301,12 +3489,13 @@
   function certStatus(c) {
     const owned = ownedCert(c.id);
     if (owned) return { state: 'owned', cert: owned };
-    if (!c.level) {
-      const have = CERTS.filter((x) => x.level && ownedCert(x.id)).length;
-      return { state: have === 3 ? 'ready' : 'locked', have };
+    if (c.all) {
+      const parts = prodCerts(c.prod).filter((x) => !x.all);
+      const have = parts.filter((x) => ownedCert(x.id)).length;
+      return { state: have === parts.length ? 'ready' : 'locked', have, need: parts.length };
     }
-    const p = levelProgress(c.level);
-    if (!Auth.canAccessLevel(c.level)) return { state: 'plan', p };
+    const { p, open } = certClass(c);
+    if (!open) return { state: 'plan', p };
     if (p.done < p.total) return { state: 'learning', p };
     return { state: 'exam', p };
   }
@@ -3318,11 +3507,13 @@
     }
     return a;
   }
-  /** 15 soal acak dari kuis satu level: tiap pelajaran kebagian satu dulu, sisanya diambil acak. */
-  function drawExam(level) {
-    const perLesson = byLevel(level).map((l) => shuffle(l.quiz.map((q) => ({ lesson: l, q }))));
+  /** `n` soal acak dari satu kelas: tiap pelajaran kebagian satu dulu, sisanya diambil acak. */
+  function drawExam(pool, n) {
+    const groups = new Map();
+    pool.forEach((it, i) => { const k = it.lesson.href; if (!groups.has(k)) groups.set(k, []); groups.get(k).push({ ...it, at: i }); });
+    const perLesson = [...groups.values()].map(shuffle);
     const first = perLesson.map((a) => a.shift()).filter(Boolean);
-    const picked = [...shuffle(first), ...shuffle(perLesson.flat())].slice(0, EXAM_N);
+    const picked = [...shuffle(first), ...shuffle(perLesson.flat())].slice(0, n);
     return shuffle(picked).map((it) => {
       // Opsi seperti "Keduanya" bergantung pada urutan, jadi urutan opsi tidak diacak.
       return { ...it, order: it.q.options.map((_, k) => k) };
@@ -3347,16 +3538,26 @@
   function certSVG(c) {
     const info = certInfo(c.kind);
     const L = info.level ? levelOf(info.level) : null;
-    const n = L ? byLevel(L.id).length : lessons.length;
-    const SANS = `font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif"`;
+    const P = CERT_PROD[info.prod];
+    const [dark, accent, mute, ink] = P.col;
+    const st = info.prod === 'excel' ? null : tracks.stats(info.prod);
+    const n = info.course ? st.courses[info.course][1] : st ? st.total : L ? byLevel(L.id).length : lessons.length;
+    const SANS = `font-family="'Figtree', 'Segoe UI', Arial, sans-serif"`;
     const SERIF = `font-family="'Instrument Serif', Georgia, 'Times New Roman', serif"`;
-    const MONO = `font-family="'JetBrains Mono', Consolas, monospace"`;
+    const MONO = `font-family="'Geist Mono', Consolas, monospace"`;
     const name = String(c.full_name || '');
     const nameSize = name.length > 34 ? 50 : name.length > 26 ? 60 : 72;
-    const lead = L
+    const lead = info.course
+      ? `telah menyelesaikan ${n} pelajaran materi ${info.title} di ${P.name} dan lulus ujian akhir dengan nilai ${scorePct(c)}.`
+      : st
+      ? `telah menyelesaikan seluruh kurikulum ${P.name}: ${n} pelajaran dalam ${Object.keys(st.courses).length} materi${c.total ? `, dengan nilai ujian akhir ${scorePct(c)}` : ''}.`
+      : L
       ? `telah menyelesaikan ${n} pelajaran level ${L.name} di Selaras dan lulus ujian akhir dengan nilai ${scorePct(c)}.`
-      : `telah menyelesaikan seluruh kurikulum Selaras: ${n} pelajaran dari level Pemula, Menengah, dan Mahir.`;
-    const topic = L ? L.desc : 'Mulai dari mengisi data dan rumus dasar sampai lookup, PivotTable, analisis, dan laporan dengan Excel.';
+      : `telah menyelesaikan seluruh kurikulum Selaras Excel: ${n} pelajaran dari level Pemula, Menengah, dan Mahir.`;
+    const topic = info.topic || (L ? L.desc : P.topic);
+    // Judul materi bisa sampai 30 huruf: kecilkan di kanan, pecah jadi beberapa baris di panel kiri.
+    const titleSize = Math.min(104, Math.floor(1020 / (info.title.length * 0.43)));
+    const sideTitle = wrapText(info.title.toUpperCase(), 18);
     const tspans = (lines, x, y, gap) => lines.map((t, k) => `<tspan x="${x}" y="${y + k * gap}">${esc(t)}</tspan>`).join('');
     const leadLines = wrapText(lead, 62);
     const topicY = 652 + leadLines.length * 42 + 10;
@@ -3368,24 +3569,24 @@
 
     return `<svg class="cert-svg" viewBox="0 0 1600 1131" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sertifikat ${esc(info.title)} atas nama ${esc(name)}">
       <rect width="1600" height="1131" fill="#FBF9F2"/>
-      <rect x="28" y="28" width="1544" height="1075" rx="20" fill="none" stroke="#0B3D2A" stroke-width="6"/>
-      <rect x="46" y="46" width="360" height="1039" fill="#0B3D2A"/>
-      <g stroke="#C8F169" stroke-opacity="0.1" stroke-width="1.5">${grid}</g>
-      <rect x="1196" y="46" width="358" height="8" fill="#C8F169"/>
+      <rect x="28" y="28" width="1544" height="1075" rx="20" fill="none" stroke="${dark}" stroke-width="6"/>
+      <rect x="46" y="46" width="360" height="1039" fill="${dark}"/>
+      <g stroke="${accent}" stroke-opacity="0.1" stroke-width="1.5">${grid}</g>
+      <rect x="1196" y="46" width="358" height="8" fill="${accent}"/>
       <g transform="translate(96 104)">
-        <rect width="64" height="64" rx="16" fill="#C8F169"/><rect x="34" y="14" width="16" height="16" rx="3" fill="#0B3D2A"/>
-        <path d="M14 32h36M32 14v36" stroke="#0B3D2A" stroke-width="3.2" stroke-linecap="round"/>
+        <rect width="64" height="64" rx="16" fill="${accent}"/><rect x="34" y="14" width="16" height="16" rx="3" fill="${dark}"/>
+        <path d="M14 32h36M32 14v36" stroke="${dark}" stroke-width="3.2" stroke-linecap="round"/>
         <text x="84" y="46" ${SANS} font-size="38" font-weight="800" fill="#FFFFFF">Selaras</text>
       </g>
-      <text x="96" y="226" ${SANS} font-size="20" font-weight="500" fill="#CFE8D9">Belajar Excel, sel demi sel.</text>
+      <text x="96" y="226" ${SANS} font-size="20" font-weight="500" fill="${mute}">${P.tag}</text>
       ${M ? svgAt(M.badge(info.medal), 66, 390, 320, 320) : ''}
-      <text x="226" y="782" text-anchor="middle" ${SANS} font-size="22" font-weight="800" fill="#C8F169" letter-spacing="3">${esc(info.title.toUpperCase())}</text>
-      <text x="226" y="818" text-anchor="middle" ${SANS} font-size="18" fill="#CFE8D9">${L ? `Level ${L.num} dari ${levels.length}` : 'Semua level'}</text>
-      <text x="96" y="1024" ${SANS} font-size="16" fill="#CFE8D9" fill-opacity="0.85">Kode sertifikat</text>
+      <text text-anchor="middle" ${SANS} font-size="${info.title.length > 15 ? 19 : 22}" font-weight="800" fill="${accent}" letter-spacing="${info.title.length > 15 ? 2 : 3}">${tspans(sideTitle, 226, 782, 28)}</text>
+      <text x="226" y="${790 + sideTitle.length * 28}" text-anchor="middle" ${SANS} font-size="18" fill="${mute}">${L ? `Level ${L.num} dari ${levels.length}` : st ? `${n} pelajaran` : 'Semua level'}</text>
+      <text x="96" y="1024" ${SANS} font-size="16" fill="${mute}" fill-opacity="0.85">Kode sertifikat</text>
       <text x="96" y="1054" ${MONO} font-size="22" font-weight="500" fill="#FFFFFF">${esc(c.code)}</text>
 
-      <text x="480" y="186" ${SANS} font-size="22" font-weight="800" fill="#0F5A3C" letter-spacing="6">SERTIFIKAT PENYELESAIAN</text>
-      <text x="476" y="298" ${SERIF} font-size="104" font-style="italic" fill="#0B3D2A">${esc(info.title)}</text>
+      <text x="480" y="186" ${SANS} font-size="22" font-weight="800" fill="${ink}" letter-spacing="6">SERTIFIKAT PENYELESAIAN</text>
+      <text x="476" y="298" ${SERIF} font-size="${titleSize}" font-style="italic" fill="${dark}">${esc(info.title)}</text>
       <text x="480" y="404" ${SANS} font-size="24" fill="#5B6B62">Diberikan kepada</text>
       <text x="480" y="${430 + nameSize}" ${SANS} font-size="${nameSize}" font-weight="800" fill="#16241C" letter-spacing="-1">${esc(name)}</text>
       <path d="M480 562H1500" stroke="#D9D4C3" stroke-width="2"/>
@@ -3398,15 +3599,15 @@
       <text x="840" y="972" ${SANS} font-size="17" fill="#5B6B62">Diterbitkan oleh</text>
       <text x="840" y="1006" ${SANS} font-size="26" font-weight="700" fill="#16241C">Selaras</text>
       <text x="1120" y="972" ${SANS} font-size="17" fill="#5B6B62">Cek keaslian di</text>
-      <text x="1120" y="1002" ${MONO} font-size="16" fill="#0F5A3C">${esc(url.replace(/#.*/, ''))}</text>
-      <text x="1120" y="1026" ${MONO} font-size="16" fill="#0F5A3C">${esc(url.replace(/^[^#]*/, ''))}</text>
+      <text x="1120" y="1002" ${MONO} font-size="16" fill="${ink}">${esc(url.replace(/#.*/, ''))}</text>
+      <text x="1120" y="1026" ${MONO} font-size="16" fill="${ink}">${esc(url.replace(/^[^#]*/, ''))}</text>
       <text x="480" y="1062" ${SANS} font-size="15" fill="#8A968F">Sertifikat penyelesaian kursus. Bukan sertifikasi kompetensi resmi.</text>
     </svg>`;
   }
 
   /** @font-face situs disematkan sebagai data URL, supaya PNG memakai huruf yang sama. */
   async function embeddedFontCSS() {
-    const want = /Plus Jakarta Sans|Instrument Serif|JetBrains Mono/;
+    const want = /Figtree|Instrument Serif|Geist Mono/;
     const rules = [];
     const walk = (list) => {
       for (const r of list) {
@@ -3464,7 +3665,8 @@
 
   function certCardHTML(c) {
     const s = certStatus(c);
-    const L = c.level ? levelOf(c.level) : null;
+    const K = c.all ? null : certClass(c);
+    const unit = CERT_PROD[c.prod].unit;
     const M = global.Mascot;
     let body;
     let cta = '';
@@ -3472,27 +3674,27 @@
       body = `<p class="sf-state is-ok">${CHECK}<span>Terbit ${esc(fmtDate(s.cert.issued_at))}${s.cert.total ? ` · nilai ${scorePct(s.cert)}` : ''}</span></p>`;
       cta = `<a class="btn btn-primary btn-sm" href="#/sertifikat/${s.cert.code}">Lihat sertifikat ${ARROW}</a>`;
     } else if (s.state === 'ready') {
-      body = `<p class="sf-state is-ok">${CHECK}<span>Ketiga sertifikat level sudah kamu punya</span></p>`;
-      cta = '<button class="btn btn-primary btn-sm" type="button" data-cert-issue="selaras">Terbitkan sertifikat</button>';
+      body = `<p class="sf-state is-ok">${CHECK}<span>Semua sertifikat ${unit} sudah kamu punya</span></p>`;
+      cta = `<button class="btn btn-primary btn-sm" type="button" data-cert-issue="${c.id}">Terbitkan sertifikat</button>`;
     } else if (s.state === 'locked') {
-      body = `<p class="sf-state">${s.have} dari 3 sertifikat level</p><span class="dj-bar"><i style="width:${Math.round((s.have / 3) * 100)}%"></i></span>`;
+      body = `<p class="sf-state">${s.have} dari ${s.need} sertifikat ${unit}</p><span class="dj-bar"><i style="width:${Math.round((s.have / s.need) * 100)}%"></i></span>`;
     } else if (s.state === 'plan') {
-      body = `<p class="sf-state">${LOCK}<span>Level ini terbuka dengan paket Pro</span></p>`;
-      cta = '<a class="btn btn-ghost btn-sm" href="#/harga">Lihat paket</a>';
+      body = `<p class="sf-state">${LOCK}<span>${c.course ? 'Materi' : 'Level'} ini terbuka dengan paket Pro</span></p>`;
+      cta = `<a class="btn btn-ghost btn-sm" href="${K.plan}">Lihat paket</a>`;
     } else if (s.state === 'learning') {
       body = `<p class="sf-state">${s.p.done} dari ${s.p.total} pelajaran selesai</p><span class="dj-bar"><i style="width:${s.p.pct}%"></i></span>`;
-      cta = `<a class="btn btn-ghost btn-sm" href="#/belajar/${c.level}">Lanjut belajar</a>`;
+      cta = `<a class="btn btn-ghost btn-sm" href="${K.learn}">Lanjut belajar</a>`;
     } else {
       const log = examLog.get(c.id);
       body = `<p class="sf-state is-ok">${CHECK}<span>Semua pelajaran selesai${log ? ` · nilai terbaikmu ${Math.round((log.best / log.total) * 100)}` : ''}</span></p>`;
       cta = `<a class="btn btn-primary btn-sm" href="#/ujian/${c.id}">${log ? 'Ulangi ujian akhir' : 'Mulai ujian akhir'} ${ARROW}</a>`;
     }
-    const desc = L ? `${byLevel(L.id).length} pelajaran · ujian akhir ${EXAM_N} soal` : 'Diberikan setelah ketiga sertifikat level terkumpul';
-    return `<li class="sf-card${s.state === 'owned' ? ' is-owned' : ''}" data-cert="${c.id}">
+    const desc = K ? `${K.p.total} pelajaran · ujian akhir ${examN(c)} soal` : `Diberikan setelah semua sertifikat ${unit} terkumpul, tanpa ujian lagi`;
+    return `<li class="sf-card${s.state === 'owned' ? ' is-owned' : ''}" data-cert="${c.id}" data-prod="${c.prod}">
       <span class="sf-medal${s.state === 'owned' || s.state === 'ready' ? '' : ' is-dim'}">${M ? M.badge(c.medal) : ''}</span>
       <div class="sf-body">
-        <p class="sf-k">${L ? `Level ${L.num} · ${esc(L.name)}` : 'Sertifikat utama'}</p>
-        <h2 class="sf-t">${esc(c.title)}</h2>
+        <p class="sf-k">${c.level ? esc(K.kicker) : c.all ? `Semua ${unit}` : `Materi ${prodCerts(c.prod).indexOf(c) + 1}`}</p>
+        <h3 class="sf-t">${esc(c.title)}</h3>
         <p class="sf-d">${desc}</p>
         ${body}
         ${cta ? `<div class="sf-act">${cta}</div>` : ''}
@@ -3500,7 +3702,7 @@
     </li>`;
   }
 
-  /** Tombol "Terbitkan" untuk sertifikat Tamat Selaras (tanpa ujian). */
+  /** Tombol "Terbitkan" untuk sertifikat Tamat tiap produk (tanpa ujian). */
   function bindCertIssue(root) {
     root.querySelectorAll('[data-cert-issue]').forEach((btn) => btn.addEventListener('click', async () => {
       btn.disabled = true;
@@ -3525,7 +3727,7 @@
     const s = certStatus(c);
     const t = s.state === 'owned' ? 'Sertifikat level ini sudah kamu punya.'
       : s.state === 'exam' ? 'Semua pelajaran selesai. Ambil ujian akhir untuk mendapatkan sertifikat.'
-        : `Tamatkan ${levelProgress(lv.id).total} pelajaran, lalu lulus ujian akhir ${EXAM_N} soal (minimal ${Math.round(EXAM_PASS * 100)}%).`;
+        : `Tamatkan ${levelProgress(lv.id).total} pelajaran, lalu lulus ujian akhir ${examN(c)} soal (minimal ${Math.round(EXAM_PASS * 100)}%).`;
     const href = s.state === 'owned' ? `#/sertifikat/${s.cert.code}` : s.state === 'exam' ? `#/ujian/${c.id}` : '#/sertifikat';
     const cta = s.state === 'owned' ? 'Lihat sertifikat' : s.state === 'exam' ? 'Mulai ujian akhir' : 'Tentang sertifikat';
     return `<a class="course-card course-cert" href="${href}">
@@ -3534,15 +3736,17 @@
     </a>`;
   }
 
-  /** Daftar ringkas sertifikat untuk dashboard dan profil. */
+  /** Daftar ringkas untuk dashboard dan profil: yang sudah didapat, lalu satu target berikutnya per produk. */
   function certStripHTML() {
     const mine = myCerts();
-    return `<ul class="sf-strip">${CERTS.map((c) => {
+    const has = (c) => mine.some((x) => x.kind === c.id);
+    const list = [...CERTS.filter(has), ...certProds().map((p) => prodCerts(p).find((c) => !has(c))).filter(Boolean)];
+    return `<ul class="sf-strip">${list.map((c) => {
       const own = mine.find((x) => x.kind === c.id);
       const M = global.Mascot;
       return `<li><a class="sf-chip${own ? ' is-owned' : ''}" href="${own ? `#/sertifikat/${own.code}` : '#/sertifikat'}">
         <span class="sf-medal${own ? '' : ' is-dim'}">${M ? M.badge(c.medal) : ''}</span>
-        <span><strong>${esc(c.title)}</strong><small>${own ? `Terbit ${esc(fmtDate(own.issued_at))}` : 'Belum didapat'}</small></span></a></li>`;
+        <span><strong>${esc(c.title)}</strong><small>${own ? `Terbit ${esc(fmtDate(own.issued_at))}` : `Target berikutnya · ${CERT_PROD[c.prod].name.replace('Selaras ', '')}`}</small></span></a></li>`;
     }).join('')}</ul>`;
   }
 
@@ -3552,27 +3756,32 @@
     const user = Auth.user();
     ensureCerts();
     const M = global.Mascot;
+    const prods = certProds();
+    const cur = global.SelarasTracks.productOf('sertifikat'); // body.dataset.prod baru diisi setelah halaman digambar
     main.innerHTML = `
       <div class="container cert-hub">
         <header class="sf-hero">
           <div>
             <p class="dash-k">Sertifikat</p>
             <h1 class="dash-h1" tabindex="-1">Sertifikat penyelesaian</h1>
-            <p class="dash-lede">Satu sertifikat untuk tiap level yang kamu tamatkan, ditambah sertifikat Tamat Selaras setelah ketiganya terkumpul. Setiap sertifikat punya kode unik yang bisa dicek siapa saja.</p>
+            <p class="dash-lede">Setiap materi punya sertifikat sendiri. Tamatkan pelajarannya, lulus ujiannya, dan sertifikatnya terbit atas namamu dengan kode yang bisa dicek siapa saja.</p>
           </div>
           ${M ? M.svg('cheer', { className: 'sf-hero-m' }) : ''}
         </header>
         ${user ? '' : '<p class="dh-guest">Sertifikat dicetak atas nama akunmu. <a href="#/masuk">Masuk</a> atau <a href="#/daftar">daftar gratis</a> dulu supaya bisa ikut ujian akhir.</p>'}
         ${user && certCache.error ? `<p class="dh-guest">${esc(certCache.error)}</p>` : ''}
-        <ul class="sf-grid">${CERTS.map(certCardHTML).join('')}</ul>
+        <div class="tr-filter sf-filter" role="group" aria-label="Pilih produk">${prods.map((p) => `<button type="button" class="ref-cat" data-p="${p}" aria-pressed="${p === cur}">${esc(CERT_PROD[p].name.replace('Selaras ', ''))} <span>${prodCerts(p).filter((c) => ownedCert(c.id)).length}/${prodCerts(p).length}</span></button>`).join('')}</div>
+        ${prods.map((p) => `<section aria-labelledby="sf-${p}" data-p="${p}"${p === cur ? '' : ' hidden'}><h2 class="sf-gh" id="sf-${p}">${esc(CERT_PROD[p].name)}</h2>
+          <ul class="sf-grid">${prodCerts(p).map(certCardHTML).join('')}</ul></section>`).join('')}
 
         <div class="sf-lower">
           <section class="dash-card sf-how" aria-labelledby="sf-how-h">
             <h2 id="sf-how-h" class="dash-card-t">Cara mendapatkannya</h2>
             <ol class="sf-steps">
-              <li><strong>Tamatkan semua pelajaran di satu level.</strong> <span>Materi, latihan, dan kuis di tiap pelajaran.</span></li>
-              <li><strong>Lulus ujian akhir.</strong> <span>${EXAM_N} soal pilihan ganda yang diambil acak dari materi level itu. Lulus bila benar minimal ${EXAM_MIN} soal (${Math.round(EXAM_PASS * 100)}%). Tanpa batas waktu, dan boleh diulang dengan soal baru.</span></li>
+              <li><strong>Tamatkan satu materi.</strong> <span>Excel dihitung per level. SQL dan Supply Chain dihitung per materi.</span></li>
+              <li><strong>Lulus ujian akhir.</strong> <span>Pilihan ganda: 15 soal untuk level Excel, 10 soal untuk materi SQL dan Supply Chain. Lulus bila benar minimal ${Math.round(EXAM_PASS * 100)}%. Tanpa batas waktu dan boleh diulang.</span></li>
               <li><strong>Sertifikat terbit atas namamu.</strong> <span>Bisa diunduh sebagai gambar atau PDF, ditambahkan ke LinkedIn, dan dicek keasliannya lewat kode.</span></li>
+              <li><strong>Kumpulkan semuanya.</strong> <span>Kalau semua sertifikat satu produk lengkap, sertifikat Tamat bisa langsung diterbitkan tanpa ujian lagi.</span></li>
             </ol>
             <p class="sf-fine">Ini sertifikat penyelesaian kursus dari Selaras, bukan sertifikasi kompetensi resmi (BNSP), dan tidak berafiliasi dengan Microsoft.</p>
           </section>
@@ -3589,6 +3798,10 @@
         </div>
       </div>`;
     bindCertIssue(main);
+    main.querySelectorAll('.sf-filter button').forEach((b) => b.addEventListener('click', () => {
+      main.querySelectorAll('.sf-filter button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      main.querySelectorAll('section[data-p]').forEach((s) => { s.hidden = s.dataset.p !== b.dataset.p; });
+    }));
     const form = main.querySelector('.sf-form');
     const err = main.querySelector('.sf-form-err');
     form.addEventListener('submit', (e) => {
@@ -3609,27 +3822,27 @@
 
   function viewExam(kind) {
     const c = certInfo(kind);
-    if (!c || !c.level) return viewNotFound();
-    const L = levelOf(c.level);
+    if (!c || c.all || !certProds().includes(c.prod)) return viewNotFound();
+    const K = certClass(c);
     const user = Auth.user();
     ensureCerts();
     const s = certStatus(c);
     const M = global.Mascot;
-    const title = `Ujian akhir ${L.name}`;
+    const title = `Ujian akhir ${K.name}`;
     const back = `<nav class="crumbs" aria-label="Lokasi"><a href="#/sertifikat">Sertifikat</a><span aria-hidden="true">/</span><span>${esc(title)}</span></nav>`;
     const gate = (pose, h, text, actions) => {
       main.innerHTML = `<div class="container exam">${back}
-        <section class="dash-card xm-gate">${M ? M.svg(pose, { className: 'xm-gate-m' }) : ''}
+        <section class="dash-card xm-gate">${M ? M.svg(pose, { className: 'xm-gate-m', who: K.host }) : ''}
           <div><h1 class="dash-h1" tabindex="-1">${h}</h1><p class="dash-lede">${text}</p>${actions}</div></section></div>`;
       return title;
     };
     if (!user) return gate('wave', esc(title), 'Sertifikat dicetak atas nama akunmu, jadi masuk dulu sebelum ujian.', '<div class="xm-act"><a class="btn btn-primary" href="#/masuk">Masuk</a><a class="btn btn-ghost" href="#/daftar">Daftar gratis</a></div>');
-    if (s.state === 'owned') return gate('cheer', 'Sertifikat ini sudah kamu punya', `Kamu sudah lulus ujian akhir ${esc(L.name)} dengan nilai ${scorePct(s.cert)}.`, `<div class="xm-act"><a class="btn btn-primary" href="#/sertifikat/${s.cert.code}">Lihat sertifikat ${ARROW}</a></div>`);
-    if (s.state === 'plan') return gate('think', esc(title), 'Level ini beserta ujian akhirnya terbuka dengan paket Pro.', '<div class="xm-act"><a class="btn btn-primary" href="#/harga">Lihat paket</a></div>');
+    if (s.state === 'owned') return gate('cheer', 'Sertifikat ini sudah kamu punya', `Kamu sudah lulus ujian akhir ${esc(K.name)} dengan nilai ${scorePct(s.cert)}.`, `<div class="xm-act"><a class="btn btn-primary" href="#/sertifikat/${s.cert.code}">Lihat sertifikat ${ARROW}</a></div>`);
+    if (s.state === 'plan') return gate('think', esc(title), `${c.course ? 'Materi' : 'Level'} ini beserta ujian akhirnya terbuka dengan paket Pro.`, `<div class="xm-act"><a class="btn btn-primary" href="${K.plan}">Lihat paket</a></div>`);
     if (s.state === 'learning') {
-      const left = byLevel(L.id).filter((l) => !store.isDone(l.id));
-      return gate('point', 'Tamatkan pelajarannya dulu', `Ujian akhir terbuka setelah semua pelajaran level ${esc(L.name)} selesai. Tinggal ${left.length} lagi:`,
-        `<ul class="xm-left">${left.slice(0, 6).map((l) => `<li><a href="#/pelajaran/${l.id}">${pad(l.no)} · ${esc(l.title)}</a></li>`).join('')}${left.length > 6 ? `<li class="sf-d">dan ${left.length - 6} pelajaran lainnya</li>` : ''}</ul>`);
+      const { left } = K;
+      return gate('point', 'Tamatkan pelajarannya dulu', `Ujian akhir terbuka setelah semua pelajaran ${c.course ? 'materi' : 'level'} ${esc(K.name)} selesai. Tinggal ${left.length} lagi:`,
+        `<ul class="xm-left">${left.slice(0, 6).map((l) => `<li><a href="${l.href}">${esc(l.title)}</a></li>`).join('')}${left.length > 6 ? `<li class="sf-d">dan ${left.length - 6} pelajaran lainnya</li>` : ''}</ul>`);
     }
 
     const log = examLog.get(kind);
@@ -3637,11 +3850,11 @@
       <section class="dash-card xm-intro">
         <span class="xm-intro-m">${M ? M.badge(c.medal) : ''}</span>
         <div>
-          <p class="dash-k">Ujian akhir · Level ${L.num}</p>
+          <p class="dash-k">Ujian akhir · ${esc(K.kicker)}</p>
           <h1 class="dash-h1" tabindex="-1">${esc(c.title)}</h1>
           <ul class="xm-rules">
-            <li>${CHECK}<span><strong>${EXAM_N} soal</strong> pilihan ganda, diambil acak dari kuis level ${esc(L.name)}</span></li>
-            <li>${CHECK}<span>Lulus bila benar minimal <strong>${EXAM_MIN} soal</strong> (${Math.round(EXAM_PASS * 100)}%)</span></li>
+            <li>${CHECK}<span><strong>${examN(c)} soal</strong> pilihan ganda, diambil acak dari ${esc(K.scope)}</span></li>
+            <li>${CHECK}<span>Lulus bila benar minimal <strong>${examMin(c)} soal</strong> (${Math.round(EXAM_PASS * 100)}%)</span></li>
             <li>${CHECK}<span>Tanpa batas waktu. Boleh diulang, soalnya diacak lagi</span></li>
             <li>${CHECK}<span>Sertifikat terbit atas nama <strong>${esc(user.name || 'akunmu')}</strong>. Nama tidak bisa diubah setelah terbit, jadi <a href="#/akun">periksa namamu</a> dulu</span></li>
           </ul>
@@ -3649,21 +3862,21 @@
           <div class="xm-act"><button class="btn btn-primary" type="button" data-start>Mulai ujian ${ARROW}</button></div>
         </div>
       </section></div>`;
-    main.querySelector('[data-start]').addEventListener('click', () => startExam(c, L));
+    main.querySelector('[data-start]').addEventListener('click', () => startExam(c, K));
     return title;
   }
 
-  function startExam(c, L) {
-    const items = drawExam(L.id);
+  function startExam(c, K) {
+    const items = drawExam(K.pool, examN(c));
     const host = main.querySelector('.exam');
     host.innerHTML = `
-      <div class="xm-head"><p class="dash-k">Ujian akhir · Level ${L.num}</p><h1 class="dash-h1" tabindex="-1">${esc(c.title)}</h1>
+      <div class="xm-head"><p class="dash-k">Ujian akhir · ${esc(K.kicker)}</p><h1 class="dash-h1" tabindex="-1">${esc(c.title)}</h1>
         <p class="dash-lede">Jawab semua soal, lalu kumpulkan. Jawaban baru dinilai setelah dikumpulkan.</p></div>
       <form class="xm-form" novalidate>
         <ol class="xm-list">${items.map((it, n) => `<li class="xmq">
           <fieldset>
-            <legend><span class="xmq-n">Soal ${n + 1} dari ${items.length}</span><span class="xmq-q">${esc(it.q.q)}</span></legend>
-            <div class="xmq-opts">${it.order.map((k, j) => `<label class="quiz-opt"><input type="radio" name="q${n}" value="${k}"><span class="quiz-key">${'ABCDEF'[j]}</span><span>${esc(it.q.options[k])}</span></label>`).join('')}</div>
+            <legend><span class="xmq-n">Soal ${n + 1} dari ${items.length}</span><span class="xmq-q">${examText(it.q.q)}</span></legend>
+            <div class="xmq-opts">${it.order.map((k, j) => `<label class="quiz-opt"><input type="radio" name="q${n}" value="${k}"><span class="quiz-key">${'ABCDEF'[j]}</span><span>${examText(it.q.options[k])}</span></label>`).join('')}</div>
           </fieldset>
         </li>`).join('')}</ol>
         <div class="xm-bar">
@@ -3690,37 +3903,37 @@
       items.forEach((it, n) => {
         if (Number(form.querySelector(`input[name="q${n}"]:checked`).value) !== it.q.answer) wrong.push({ n, it });
       });
-      finishExam(c, L, items.length - wrong.length, items.length, wrong);
+      finishExam(c, K, items.length - wrong.length, items.length, wrong);
     });
     host.querySelector('h1').focus({ preventScroll: true });
     global.scrollTo(0, 0);
   }
 
-  function finishExam(c, L, score, total, wrong) {
+  function finishExam(c, K, score, total, wrong) {
     examLog.add(c.id, score, total);
     const need = Math.ceil(total * EXAM_PASS);
     const pass = score >= need;
     const M = global.Mascot;
     const host = main.querySelector('.exam');
-    const review = [...new Map(wrong.map((w) => [w.it.lesson.id, w.it.lesson])).values()].sort((a, b) => a.no - b.no);
+    const review = [...new Map([...wrong].sort((a, b) => a.it.at - b.it.at).map((w) => [w.it.lesson.href, w.it.lesson])).values()];
     host.innerHTML = `
       <section class="dash-card xm-result ${pass ? 'is-pass' : 'is-fail'}">
-        ${M ? M.svg(pass ? 'cheer' : 'think', { className: 'xm-result-m' }) : ''}
+        ${M ? M.svg(pass ? 'cheer' : 'think', { className: 'xm-result-m', who: K.host }) : ''}
         <div class="xm-result-b">
           <p class="dash-k">${pass ? 'Lulus' : 'Belum lulus'}</p>
-          <h1 class="dash-h1" tabindex="-1">${pass ? `Selamat, kamu lulus ujian ${esc(L.name)}!` : 'Sedikit lagi'}</h1>
+          <h1 class="dash-h1" tabindex="-1">${pass ? `Selamat, kamu lulus ujian ${esc(K.name)}!` : 'Sedikit lagi'}</h1>
           <p class="xm-score"><strong>${score}</strong><span>/${total} benar · nilai ${Math.round((score / total) * 100)}</span></p>
           <p class="dash-lede">${pass ? '' : `Butuh minimal ${need} jawaban benar. Pelajari lagi pelajaran di bawah, lalu coba dengan soal baru.`}</p>
           ${pass ? '<div class="xm-issue" aria-live="polite"></div>' : ''}
           ${review.length ? `<div class="xm-review"><p class="xm-review-t">${pass ? 'Yang masih keliru' : 'Pelajari lagi'}</p>
-            <ul>${review.map((l) => `<li><a href="#/pelajaran/${l.id}/materi">${pad(l.no)} · ${esc(l.title)}</a><span>${wrong.filter((w) => w.it.lesson.id === l.id).map((w) => `soal ${w.n + 1}`).join(', ')}</span></li>`).join('')}</ul></div>` : ''}
-          ${pass ? '' : `<div class="xm-act"><button class="btn btn-primary" type="button" data-retry>Ulangi dengan soal baru</button><a class="btn btn-ghost" href="#/belajar/${L.id}">Ke daftar pelajaran</a></div>`}
+            <ul>${review.map((l) => `<li><a href="${l.href}">${esc(l.title)}</a><span>${wrong.filter((w) => w.it.lesson.href === l.href).map((w) => `soal ${w.n + 1}`).join(', ')}</span></li>`).join('')}</ul></div>` : ''}
+          ${pass ? '' : `<div class="xm-act"><button class="btn btn-primary" type="button" data-retry>Ulangi dengan soal baru</button><a class="btn btn-ghost" href="${K.learn}">Ke daftar pelajaran</a></div>`}
         </div>
       </section>`;
     host.querySelector('h1').focus({ preventScroll: true });
     global.scrollTo(0, 0);
     const retry = host.querySelector('[data-retry]');
-    if (retry) retry.addEventListener('click', () => startExam(c, L));
+    if (retry) retry.addEventListener('click', () => startExam(c, K));
     if (pass) {
       burst(host.querySelector('.xm-score'));
       issueAfterExam(c, score, total, host.querySelector('.xm-issue'));
@@ -3798,7 +4011,7 @@
               <a class="btn btn-ghost" href="${esc(li)}" target="_blank" rel="noopener noreferrer">Tambahkan ke LinkedIn</a>` : ''}
               <button class="btn btn-ghost" type="button" data-copy>Salin tautan verifikasi</button>
             </div>
-            <p class="sf-fine">Sertifikat penyelesaian kursus dari Selaras. Bukan sertifikasi kompetensi resmi (BNSP), dan tidak berafiliasi dengan Microsoft.</p>
+            <p class="sf-fine">Sertifikat penyelesaian kursus dari Selaras. Bukan sertifikasi kompetensi resmi (BNSP), dan tidak berafiliasi dengan ${info.prod !== 'excel' ? 'lembaga sertifikasi mana pun' : 'Microsoft'}.</p>
             ${mine ? '' : '<p class="sf-fine"><a href="#/sertifikat">Mau punya juga? Lihat cara mendapatkannya</a></p>'}
           </aside>
         </div>
@@ -3827,21 +4040,57 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Halaman: Peringkat                                                  */
+  /* Halaman: Komunitas                                                  */
   /* ------------------------------------------------------------------ */
 
-  function viewLeaderboard() {
+  function viewCommunity() {
     const R = Points.RULES;
     const user = Auth.user();
+    const guest = !user || Auth.isLocalMode();
     const lvRows = Gamify.LEVELS.map((L) => `<li class="${myLevel().n === L.n ? 'is-me' : ''}"><span class="lv-chip lv-${L.n}">${L.n}</span><span>${esc(L.name)}</span><b>${L.min.toLocaleString('id-ID')} XP</b></li>`).join('');
     main.innerHTML = `
       <div class="container">
         <header class="page-head">
-          <p class="eyebrow">Peringkat & pencapaian</p>
-          <h1 class="display" tabindex="-1">Naik level, sel demi sel</h1>
-          <p class="lede">Setiap latihan dan kuis memberi XP. Total XP menentukan level (1 sampai ${Gamify.MAX_LEVEL}). Petunjuk dan kunci jawaban gratis dan tidak mengurangi XP.</p>
+          <h1 class="display" tabindex="-1">Komunitas</h1>
+          <p class="lede">Lihat posisimu di antara pengguna lain, dan beri tahu kami apa yang perlu diperbaiki.</p>
         </header>
-        <div class="gm-top">
+        <div class="lb-wrap">
+          <section aria-labelledby="lb-h">
+            <h2 class="sec-h" id="lb-h">Papan peringkat</h2>
+            <div id="lb-body" aria-live="polite"><p class="lb-empty">Memuat peringkat…</p></div>
+          </section>
+          <aside class="lb-side">
+            <section class="lb-card" aria-labelledby="fb-h">
+              <h2 id="fb-h">Masukan untuk Selaras</h2>
+              ${guest ? `<p class="muted fb-note">Ada materi yang membingungkan atau fitur yang kurang? Masuk dulu supaya masukanmu sampai ke kami.</p>${Auth.isLocalMode() ? '' : '<p class="fb-in"><a class="btn btn-primary btn-sm" href="#/masuk">Masuk</a> <a class="btn btn-ghost btn-sm" href="#/daftar">Daftar gratis</a></p>'}` : `
+              <form id="fb-form" class="fb" novalidate>
+                <div class="fld"><label for="fb-topic">Tentang apa?</label>
+                  <select id="fb-topic"><option value="saran">Saran fitur</option><option value="materi">Materi belajar</option><option value="bug">Ada yang rusak</option><option value="lainnya">Lainnya</option></select></div>
+                <div class="fld"><label for="fb-msg">Ceritakan</label>
+                  <textarea id="fb-msg" rows="5" maxlength="1000" aria-describedby="fb-err fb-hint"></textarea>
+                  <p class="fld-msg" id="fb-err" role="alert"></p></div>
+                <p class="form-alert" role="status" hidden></p>
+                <button class="btn btn-primary" type="submit">Kirim masukan</button>
+                <p class="muted fb-note" id="fb-hint">Hanya dibaca tim Selaras, tidak tampil ke pengguna lain.</p>
+              </form>`}
+            </section>
+            <section class="lb-card">
+              <h2>XP kamu</h2>
+              <p class="lb-balance"><span id="lb-bal">${Points.balance()}</span><small>XP</small></p>
+              <p class="muted fb-note" id="lb-note"></p>
+              <details class="lb-how"><summary>Cara mendapat XP</summary>
+              <ul class="lb-rules">
+                <li><span>Latihan dijawab benar</span><b>+${R.exercise} XP</b></li>
+                <li><span>Tantangan Mudah / Sedang / Sulit</span><b>+20 / 30 / 50 XP</b></li>
+                <li><span>Soal kuis dijawab benar</span><b>+${R.quiz} XP</b></li>
+                <li><span>Bonus akun baru</span><b>+${R.welcome} XP</b></li>
+                <li><span>Buka petunjuk atau kunci jawaban</span><b>Gratis</b></li>
+                <li><span>Benar setelah membuka kunci</span><b>+${R.afterSolution} XP</b></li>
+              </ul></details>
+            </section>
+          </aside>
+        </div>
+        <div class="gm-top cm-lv">
           <div class="gm-col">
             ${levelCardHTML()}
             <section class="gm-card" aria-labelledby="lv-ladder-h">
@@ -3851,46 +4100,47 @@
           </div>
           ${streakCardHTML(true)}
         </div>
-        <div class="lb-wrap">
-          <section aria-labelledby="lb-h">
-            <h2 class="sec-h" id="lb-h">Papan peringkat</h2>
-            <div id="lb-body" aria-live="polite"><p class="lb-empty">Memuat peringkat…</p></div>
-          </section>
-          <aside class="lb-side">
-            <div class="lb-card">
-              <h2>Saldo XP</h2>
-              <p class="lb-balance"><span id="lb-bal">${Points.balance()}</span><small>XP</small></p>
-              <p class="muted" id="lb-note" style="margin:var(--s2) 0 0;font-size:var(--fs-sm)"></p>
-            </div>
-            <div class="lb-card">
-              <h2>Cara mendapat XP</h2>
-              <ul class="lb-rules">
-                <li><span>Latihan dijawab benar</span><b>+${R.exercise} XP</b></li>
-                <li><span>Tantangan Mudah / Sedang / Sulit</span><b>+20 / 30 / 50 XP</b></li>
-                <li><span>Soal kuis dijawab benar</span><b>+${R.quiz} XP</b></li>
-                <li><span>Bonus akun baru</span><b>+${R.welcome} XP</b></li>
-                <li><span>Buka petunjuk atau kunci jawaban</span><b>Gratis</b></li>
-                <li><span>Benar setelah membuka kunci</span><b>+${R.afterSolution} XP</b></li>
-              </ul>
-              <p class="muted" style="margin:var(--s3) 0 0;font-size:var(--fs-xs)">Tiap latihan dan soal hanya memberi XP sekali. Latihan yang sudah selesai bisa dilihat petunjuk dan kuncinya tanpa biaya.</p>
-            </div>
-          </aside>
-        </div>
         <section class="lb-ach" aria-labelledby="ach-h">
           <h2 class="sec-h" id="ach-h">Pencapaian</h2>
           ${achievementsHTML()}
         </section>
       </div>`;
 
+    const form = document.getElementById('fb-form');
+    if (form) form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = form.querySelector('#fb-msg');
+      const err = form.querySelector('#fb-err');
+      const box = form.querySelector('.form-alert');
+      const btn = form.querySelector('button');
+      const text = msg.value.trim();
+      err.textContent = text.length < 10 ? 'Tulis minimal 10 karakter supaya kami paham maksudnya.' : '';
+      msg.setAttribute('aria-invalid', String(!!err.textContent));
+      box.hidden = true;
+      if (err.textContent) { msg.focus(); return; }
+      btn.disabled = true;
+      try {
+        await Auth.rpc('send_feedback', { p_topic: form.querySelector('#fb-topic').value, p_message: text });
+        msg.value = '';
+        box.className = 'form-alert is-success';
+        box.textContent = 'Terkirim. Terima kasih, masukanmu kami baca.';
+      } catch (x) {
+        box.className = 'form-alert';
+        box.textContent = x.code === 'disabled' ? 'Kotak masukan belum aktif. Coba lagi nanti.' : x.message;
+      }
+      box.hidden = false;
+      btn.disabled = false;
+    });
+
     const body = document.getElementById('lb-body');
     const note = document.getElementById('lb-note');
     const bal = document.getElementById('lb-bal');
     onLeave(Points.on(() => { bal.textContent = Points.balance(); }));
 
-    if (!user || Auth.isLocalMode()) {
+    if (guest) {
       note.textContent = user ? 'Mode pratinjau lokal: XP hanya tersimpan di peramban ini.' : 'Saldo tamu tersimpan di peramban ini. Masuk agar XP ikut ke akun dan tampil di peringkat.';
       body.innerHTML = `<div class="lb-empty"><p style="margin:0 0 var(--s4)">Papan peringkat hanya untuk pengguna yang sudah masuk.</p>${Auth.isLocalMode() ? '' : '<a class="btn btn-primary" href="#/masuk">Masuk</a> <a class="btn btn-ghost" href="#/daftar">Daftar gratis</a>'}</div>`;
-      return 'Peringkat';
+      return 'Komunitas';
     }
     note.textContent = 'Nama di peringkat ditampilkan singkat, misalnya "Rina S.".';
 
@@ -3899,19 +4149,35 @@
     Points.leaderboard(20).then((rows) => {
       if (!alive) return;
       if (!rows || !rows.length) { body.innerHTML = '<p class="lb-empty">Belum ada yang mengumpulkan XP. Jadilah yang pertama.</p>'; return; }
-      body.innerHTML = `<table class="lb-table">
+      const xpOf = (r) => Number(r.earned != null ? r.earned : r.points) || 0;
+      const top = [0, 1, 2].map((i) => {
+        const r = rows[i];
+        if (!r) return `<li class="pd pd-p${i + 1} is-empty"><div class="pd-who"><span class="pd-av" aria-hidden="true">?</span><p class="pd-name">Masih kosong</p><p class="pd-lv">Bisa jadi kamu</p></div><div class="pd-base" aria-hidden="true"><span class="pd-rank">${i + 1}</span></div></li>`;
+        const n = Math.min(3, Number(r.rank) || i + 1);
+        return `<li class="pd pd-p${i + 1} pd-r${n}${r.is_me ? ' is-me' : ''}">
+          <div class="pd-who">
+            ${n === 1 ? '<svg class="pd-crown" viewBox="0 0 48 34" aria-hidden="true"><path d="M5 29 2 8l12 9L24 3l10 14 12-9-3 21z"/><path class="pd-crown-b" d="M5 29h38v3H5z"/><circle cx="24" cy="21" r="2.6"/></svg>' : ''}
+            <span class="pd-av" aria-hidden="true">${esc((String(r.name).trim()[0] || '?').toUpperCase())}</span>
+            <p class="pd-name">${esc(r.name)}</p>
+            <p class="pd-lv">${r.is_me ? '<b>Kamu</b> · ' : ''}Level ${Gamify.levelFor(xpOf(r)).n}</p>
+          </div>
+          <div class="pd-base"><span class="pd-rank"><span class="visually-hidden">Peringkat </span>${Number(r.rank)}</span><span class="pd-xp"><strong>${xpOf(r).toLocaleString('id-ID')}</strong> XP</span></div>
+        </li>`;
+      }).join('');
+      const rest = rows.slice(3);
+      body.innerHTML = `<ol class="podium" aria-label="Tiga peringkat teratas">${top}</ol>${!rest.length ? '' : `<table class="lb-table">
         <thead><tr><th scope="col" style="width:64px">#</th><th scope="col">Nama</th><th scope="col">Level</th><th scope="col" class="num">Total XP</th></tr></thead>
-        <tbody>${rows.map((r) => {
-          const xp = Number(r.earned != null ? r.earned : r.points) || 0;
+        <tbody>${rest.map((r) => {
+          const xp = xpOf(r);
           const L = Gamify.levelFor(xp);
-          return `<tr class="${r.is_me ? 'is-me' : ''}"><td><span class="lb-rank ${r.rank <= 3 ? 'r' + r.rank : ''}">${Number(r.rank)}</span></td><td>${esc(r.name)}${r.is_me ? ' <span class="muted">(kamu)</span>' : ''}</td><td><span class="lv-chip lv-${L.n}" title="${esc(L.name)}">${L.n}</span><span class="lb-lvname">${esc(L.name)}</span></td><td class="num">${xp.toLocaleString('id-ID')}</td></tr>`;
+          return `<tr class="${r.is_me ? 'is-me' : ''}"><td><span class="lb-rank">${Number(r.rank)}</span></td><td>${esc(r.name)}${r.is_me ? ' <span class="muted">(kamu)</span>' : ''}</td><td><span class="lv-chip lv-${L.n}" title="${esc(L.name)}">${L.n}</span><span class="lb-lvname">${esc(L.name)}</span></td><td class="num">${xp.toLocaleString('id-ID')}</td></tr>`;
         }).join('')}</tbody>
-      </table>`;
+      </table>`}`;
     }).catch((e) => {
       if (!alive) return;
       body.innerHTML = `<p class="lb-empty">Peringkat belum bisa dimuat. ${esc(e.message || '')}</p>`;
     });
-    return 'Peringkat';
+    return 'Komunitas';
   }
 
   /* ------------------------------------------------------------------ */
@@ -3919,12 +4185,14 @@
   /* ------------------------------------------------------------------ */
 
   function viewLegal(kind) {
-    const updated = '14 Desember 2026';
+    const updated = '18 Desember 2026';
     const privacy = `
       <h2>Data yang kami simpan</h2>
       <ul>
         <li><strong>Akun:</strong> nama dan alamat email yang kamu isi saat mendaftar. Kata sandi dikelola layanan autentikasi Supabase dalam bentuk hash, tidak pernah kami simpan atau lihat dalam bentuk asli.</li>
         <li><strong>Progres belajar:</strong> pelajaran yang selesai, jawaban latihan yang benar, jawaban kuis, dan tanggal hari belajar (untuk check-in harian).</li>
+        <li><strong>Foto profil (opsional):</strong> dipotong dan dikecilkan di perangkatmu sebelum disimpan. Hanya kamu yang melihatnya, dan bisa dihapus kapan saja.</li>
+        <li><strong>Masukan:</strong> pesan yang kamu kirim dari halaman Komunitas, dibaca tim Selaras bersama namamu.</li>
         <li><strong>XP:</strong> catatan XP yang didapat, petunjuk dan kunci jawaban yang dibuka.</li>
         <li><strong>Paket:</strong> paket aktif dan riwayat pesanan (nomor pesanan, paket, nominal tagihan, dan status). Pembayaran QRIS terjadi di aplikasi bank atau e-wallet kamu; kami tidak pernah menerima data kartu, rekening, atau PIN.</li>
       </ul>
@@ -3940,7 +4208,7 @@
         <li>Papan peringkat hanya menampilkan nama depan dan inisial nama belakang.</li>
       </ul>
       <h2>Hak kamu</h2>
-      <p>Dari halaman <a href="#/akun">Akun</a> kamu bisa mengubah nama, mengunduh seluruh datamu dalam format JSON, dan menghapus akun beserta semua datanya secara permanen.</p>
+      <p>Dari halaman <a href="#/akun">Akun</a> kamu bisa mengubah nama dan foto, mengunduh seluruh datamu dalam format JSON, dan menghapus akun beserta semua datanya secara permanen.</p>
       <h2>Layanan pihak ketiga</h2>
       <p>Selaras memakai Supabase untuk akun dan database, serta PostHog untuk analitik penggunaan. Bila kamu memilih <strong>Masuk dengan Google</strong>, Google membagikan nama, alamat email, dan tautan foto profil akun Google-mu ke layanan autentikasi Supabase; kata sandi Google tidak pernah kami terima. Pembayaran memakai QRIS yang diproses oleh bank atau e-wallet yang kamu pakai untuk memindai; admin Selaras hanya melihat email akun, nomor pesanan, dan nominal untuk mencocokkan pembayaran. Huruf dan pustaka situs di-host sendiri, jadi tidak ada permintaan ke Google Fonts atau CDN lain.</p>`;
     const terms = `
@@ -3950,7 +4218,7 @@
       <p>Kamu bertanggung jawab menjaga kata sandi. Akun yang dipakai untuk menyalahgunakan layanan dapat dinonaktifkan.</p>
       <h2>Paket berbayar</h2>
       ${CFG.payments === 'qris'
-        ? '<p>Pembayaran memakai QRIS dengan nominal unik per tagihan. Paket aktif setelah admin mencocokkan pembayaranmu, biasanya dalam 1×24 jam. Tagihan yang belum dibayar kedaluwarsa setelah 24 jam. Paket 30 Hari berlaku 30 hari sejak dikonfirmasi; membelinya lagi saat masih aktif menambah 30 hari setelah tanggal berakhir yang berjalan. Akses Penuh dibayar sekali dan berlaku tanpa batas waktu selama layanan Selaras beroperasi. Tidak ada tagihan otomatis. Pembayaran yang tidak bisa dicocokkan atau salah nominal dapat dikembalikan setelah kamu menghubungi kami.</p>'
+        ? '<p>Pembayaran memakai QRIS dengan nominal unik per tagihan. Paket aktif setelah admin mencocokkan pembayaranmu, biasanya dalam 1×24 jam. Tagihan yang belum dibayar kedaluwarsa setelah 24 jam. Paket 30 Hari berlaku 30 hari sejak dikonfirmasi; membelinya lagi saat masih aktif menambah 30 hari setelah tanggal berakhir yang berjalan. Lifetime dibayar sekali dan berlaku tanpa batas waktu selama layanan Selaras beroperasi. Tidak ada tagihan otomatis. Pembayaran yang tidak bisa dicocokkan atau salah nominal dapat dikembalikan setelah kamu menghubungi kami.</p>'
         : '<p>Pembayaran saat ini masih mode uji: tidak ada uang yang ditarik. Ketentuan pembayaran sungguhan akan diumumkan sebelum diberlakukan.</p>'}
       <h2>XP dan peringkat</h2>
       <p>XP dan level adalah fitur motivasi, tidak bernilai uang, dan bisa disesuaikan bila ditemukan kecurangan.</p>
@@ -4067,13 +4335,22 @@
     runTeardown();
     let title;
     let navKey = '';
-    if (!parts.length) { title = viewHome(); navKey = 'home'; }
+    let trackFocus = false;
+    if (!parts.length) { title = viewPortal(); navKey = 'portal'; }
+    else if (parts[0] === 'excel' && parts.length === 1) { title = viewHome(); navKey = 'home'; }
     else if ((parts[0] === 'belajar' || parts[0] === 'kurikulum') && parts.length <= 2) { title = parts[1] ? viewCurriculum(decodeURIComponent(parts[1])) : viewLearnHub(); navKey = 'belajar'; }
     else if (parts[0] === 'pelajaran' && (parts.length === 2 || parts.length === 3)) {
       title = viewLesson(decodeURIComponent(parts[1]), parts[2]);
       navKey = lessonPage ? 'belajar' : '';
       if (lessonPage) markStudyDay();
       if (lessonPage && STEP_INFO[parts[2]]) title = `${STEP_INFO[parts[2]].name} · ${title}`;
+    }
+    else if (parts.length === 2 && parts[1] === 'harga' && (['excel', 'sql'].includes(parts[0]) || (parts[0] === 'scm' && global.SELARAS_CONFIG.scm))) { title = acct.pricing(); navKey = 'harga'; }
+    else if (parts[0] === 'sql' || (parts[0] === 'scm' && global.SELARAS_CONFIG.scm)) {
+      const r = tracks.route(parts.map(decodeURIComponent));
+      title = (r && r.title) || viewNotFound();
+      navKey = r && r.title ? r.nav : '';
+      trackFocus = !!(r && r.focus);
     }
     else if (parts[0] === 'latihan-harian' && parts.length === 1) { title = viewDaily(); navKey = 'latihan'; markStudyDay(); }
     else if (parts[0] === 'latihan' && parts.length === 1) { title = viewDrills(); navKey = 'latihan'; }
@@ -4089,8 +4366,8 @@
     else if (parts[0] === 'sertifikat' && parts.length === 1) { title = viewCertHub(); navKey = 'sertifikat'; }
     else if (parts[0] === 'sertifikat' && parts.length === 2) { title = viewCertificate(decodeURIComponent(parts[1])); navKey = 'sertifikat'; }
     else if (parts[0] === 'ujian' && parts.length === 2) { title = viewExam(decodeURIComponent(parts[1])); navKey = 'sertifikat'; }
-    else if (parts[0] === 'peringkat' && parts.length === 1) { title = viewLeaderboard(); navKey = 'peringkat'; }
-    else if (parts[0] === 'harga' && parts.length === 1) { title = acct.pricing(); navKey = 'harga'; }
+    else if (['komunitas', 'peringkat'].includes(parts[0]) && parts.length === 1) { title = viewCommunity(); navKey = 'komunitas'; }
+    else if (parts[0] === 'harga' && parts.length === 1) { title = acct.portalPricing(); navKey = 'harga'; }
     else if (parts[0] === 'masuk' && parts.length === 1) { title = acct.signIn(); navKey = 'masuk'; }
     else if (parts[0] === 'daftar' && parts.length === 1) { title = acct.signUp(); navKey = 'masuk'; }
     else if (parts[0] === 'lupa-sandi' && parts.length === 1) title = acct.forgot();
@@ -4102,11 +4379,12 @@
     else if (parts[0] === 'pembayaran' && parts.length === 2) title = acct.payment(decodeURIComponent(parts[1]));
     else title = viewNotFound();
 
-    document.title = navKey === 'home' ? `${SITE} — ${title}` : `${title} · ${SITE}`;
+    document.title = navKey === 'home' || navKey === 'portal' ? `${SITE} — ${title}` : `${title} · ${SITE}`;
     document.body.dataset.page = navKey || 'other';
     acct.renderNav();
     // Menu bawah disembunyikan di halaman mengerjakan (pelajaran, soal, ujian, bayar) dan formulir akun.
-    document.body.classList.toggle('is-focus', ['latihan-harian', 'masuk', 'daftar', 'lupa-sandi', 'sandi-baru'].includes(parts[0]) || (parts.length > 1 && ['pelajaran', 'latihan', 'tantangan', 'ujian', 'langganan', 'pembayaran'].includes(parts[0])));
+    document.body.classList.toggle('is-focus', trackFocus || ['latihan-harian', 'masuk', 'daftar', 'lupa-sandi', 'sandi-baru'].includes(parts[0]) || (parts.length > 1 && ['pelajaran', 'latihan', 'tantangan', 'ujian', 'langganan', 'pembayaran'].includes(parts[0])));
+    global.SelarasTracks.applyProduct(parts[0] || '', parts[1]);
     document.querySelectorAll('[data-nav]').forEach((a) => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
@@ -4192,7 +4470,7 @@
     if (atHome) {
       global.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' });
       if (location.hash !== '#/') history.replaceState(null, '', '#/');
-      if (document.body.dataset.page !== 'home') route();
+      if (document.body.dataset.page !== 'portal') route();
     } else {
       location.hash = '#/';
     }
@@ -4214,12 +4492,17 @@
   }
   function setTheme(t, save) {
     const root = document.documentElement;
-    root.classList.add('theme-anim');
-    root.dataset.theme = t;
+    const swap = () => { root.dataset.theme = t; syncTheme(); };
     if (save) { try { localStorage.setItem('xlbelajar:theme', t); } catch (e) { /* abaikan */ } }
-    syncTheme();
-    clearTimeout(setTheme._t);
-    setTheme._t = setTimeout(() => root.classList.remove('theme-anim'), 450);
+    // Satu pudar untuk seluruh layar. Transisi per elemen dimatikan supaya ribuan elemen tidak dihitung ulang tiap frame.
+    root.classList.add('theme-swap');
+    const done = () => root.classList.remove('theme-swap');
+    if (!document.startViewTransition || document.hidden || global.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      swap();
+      requestAnimationFrame(() => requestAnimationFrame(done));
+      return;
+    }
+    document.startViewTransition(swap).finished.then(done, done);
   }
   if (themeBtn) {
     syncTheme();
@@ -4235,12 +4518,13 @@
     if (mq.addEventListener) mq.addEventListener('change', onScheme);
   }
 
+  const tracks = global.SelarasTracks.create({ main, esc, Auth, Points });
   const acct = global.SelarasAccount.create({
     main, esc, store, lessons, levels,
     gm: {
       levelCard: levelCardHTML,
       streakCard: streakCardHTML,
-      achievementCount: () => Gamify.ACHIEVEMENTS.length,
+      achievementCount: () => achievementList().length,
     },
   });
 
@@ -4280,10 +4564,10 @@
     const prefetch = () => idle(() => { const w = lazyData(['demos', 'datasets']); if (w) w.catch(() => {}); });
     if (document.readyState === 'complete') prefetch();
     else global.addEventListener('load', prefetch, { once: true });
-    let lastSig = JSON.stringify([u && u.id, Auth.plan(), u && u.name]);
+    let lastSig = JSON.stringify([u && u.id, Auth.plan(), u && u.name, u && u.avatar]);
     Auth.on(async () => {
       const cur = Auth.user();
-      const sig = JSON.stringify([cur && cur.id, Auth.plan(), cur && cur.name]);
+      const sig = JSON.stringify([cur && cur.id, Auth.plan(), cur && cur.name, cur && cur.avatar]);
       // Pengguna sama (mis. tamu yang menunggu layanan akun siap): cukup isi ulang tombol akun di navigasi.
       if (sig === lastSig) { acct.renderNav(); showFlash(); return; }
       const sameUser = JSON.parse(lastSig)[0] === (cur && cur.id);
@@ -4299,6 +4583,117 @@
   }
 
   boot();
+
+  // Panel soal bisa dibuka-tutup di semua lembar kerja (Excel .ws, SQL/SCM .qw-grid). Pilihan diingat antarhalaman.
+  (() => {
+    const KEY = 'selaras-panel-soal';
+    let off = false;
+    try { off = localStorage.getItem(KEY) === '0'; } catch (e) { /* mode privat */ }
+    const ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>';
+    const paint = (box, btn) => {
+      box.classList.toggle('side-off', off);
+      btn.setAttribute('aria-expanded', String(!off));
+      btn.querySelector('span').textContent = off ? `Tampilkan ${btn.dataset.name}` : `Sembunyikan ${btn.dataset.name}`;
+    };
+    const mount = () => {
+      main.querySelectorAll('.ws:not(.ws--locked):not([data-side]), .qw-grid:not([data-side])').forEach((box) => {
+        box.dataset.side = '1';
+        const side = box.querySelector(':scope > .ws-panel, :scope > .qw-side');
+        if (!side) return;
+        side.id = side.id || 'panel-soal';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'side-tg';
+        btn.dataset.name = box.previousElementSibling?.matches('.qw-intro') ? 'menu' : 'soal';
+        btn.setAttribute('aria-controls', side.id);
+        btn.innerHTML = `${ICO}<span></span>`;
+        const bar = box.matches('.ws') ? box.querySelector('.ws-top') : box.previousElementSibling?.matches('.qw-top') ? box.previousElementSibling : null;
+        if (bar) bar.insertBefore(btn, bar.matches('.qw-top') ? bar.children[1] : bar.firstChild);
+        else box.querySelector(':scope > .qw-main')?.prepend(btn);
+        btn.addEventListener('click', () => {
+          off = !off;
+          try { localStorage.setItem(KEY, off ? '0' : '1'); } catch (e) { /* abaikan */ }
+          paint(box, btn);
+          global.dispatchEvent(new Event('resize'));
+        });
+        paint(box, btn);
+        grip(box, side);
+      });
+    };
+    // Batas panel bisa diseret untuk melebar/menyempitkan soal (hanya saat panel di samping lembar kerja).
+    const WKEY = 'selaras-panel-lebar';
+    const clampW = (box, w) => Math.round(Math.max(240, Math.min(w, box.clientWidth * 0.6)));
+    const grip = (box, side) => {
+      const h = document.createElement('div');
+      h.className = 'side-grip';
+      h.tabIndex = 0;
+      h.setAttribute('role', 'separator');
+      h.setAttribute('aria-orientation', 'vertical');
+      h.setAttribute('aria-controls', side.id);
+      h.setAttribute('aria-label', 'Ubah lebar panel. Seret, atau pakai panah kiri dan kanan. Klik ganda untuk ukuran awal.');
+      box.appendChild(h);
+      const setW = (w, save) => {
+        if (w == null) box.style.removeProperty('--side-w');
+        else box.style.setProperty('--side-w', clampW(box, w) + 'px');
+        if (save) try { if (w == null) localStorage.removeItem(WKEY); else localStorage.setItem(WKEY, String(clampW(box, w))); } catch (e) { /* abaikan */ }
+        pos();
+      };
+      const pos = () => {
+        const work = side.nextElementSibling;
+        const beside = !box.classList.contains('side-off') && work && Math.abs(side.offsetTop - work.offsetTop) < 4;
+        h.hidden = !beside;
+        if (beside) h.style.left = Math.round((side.offsetLeft + side.offsetWidth + work.offsetLeft) / 2) + 'px';
+      };
+      let saved = null;
+      try { saved = +localStorage.getItem(WKEY) || null; } catch (e) { /* abaikan */ }
+      if (saved) setW(saved, false);
+      new ResizeObserver(pos).observe(box);
+      h.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        h.setPointerCapture(e.pointerId);
+        box.classList.add('is-sizing');
+        const left = box.getBoundingClientRect().left + side.offsetLeft;
+        const move = (ev) => setW(ev.clientX - left, false);
+        const up = () => {
+          h.removeEventListener('pointermove', move);
+          box.classList.remove('is-sizing');
+          setW(side.offsetWidth, true);
+          global.dispatchEvent(new Event('resize'));
+        };
+        h.addEventListener('pointermove', move);
+        h.addEventListener('pointerup', up, { once: true });
+        h.addEventListener('pointercancel', up, { once: true });
+      });
+      h.addEventListener('dblclick', () => { setW(null, true); global.dispatchEvent(new Event('resize')); });
+      h.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        setW(side.offsetWidth + (e.key === 'ArrowRight' ? 24 : -24), true);
+      });
+      box.querySelector('.side-tg')?.addEventListener('click', () => requestAnimationFrame(pos));
+    };
+    new MutationObserver(mount).observe(main, { childList: true, subtree: true });
+    mount();
+  })();
+
+  // Header: kalau menu tidak muat (font bawaan browser besar, XP atau nama panjang), rapatkan chip Dashboard
+  // dan nama akun dulu supaya tombol menu tidak terpotong.
+  (() => {
+    const hdr = document.querySelector('.site-header');
+    const links = document.querySelector('.nav-links');
+    if (!hdr || !links || !('ResizeObserver' in global)) return;
+    const fit = () => {
+      const sesak = () => links.clientWidth && links.scrollWidth > links.clientWidth + 1;
+      hdr.classList.remove('nav-padat', 'nav-sesak');
+      if (sesak()) hdr.classList.add('nav-padat');
+      if (sesak()) hdr.classList.add('nav-sesak');
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(hdr);
+    ro.observe(links);
+    if (document.fonts) document.fonts.ready.then(fit);
+    new MutationObserver(fit).observe(hdr.querySelector('.site-nav'), { subtree: true, childList: true, characterData: true });
+  })();
 
   // Service worker untuk akses offline (hanya di HTTPS atau localhost).
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {

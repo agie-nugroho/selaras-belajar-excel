@@ -18,8 +18,8 @@ declare
 begin
   if v_uid is null then raise exception 'not authenticated'; end if;
 
-  if p_plan = 'bulanan' then v_price := 29000;
-  elsif p_plan = 'selamanya' then v_price := 129000;
+  if p_plan = 'bulanan' then v_price := 39000;
+  elsif p_plan = 'selamanya' then v_price := 179000;
   else raise exception 'unknown plan';
   end if;
 

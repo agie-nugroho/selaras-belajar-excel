@@ -19,6 +19,10 @@ require('../js/formula.js');
 require('../js/data/lessons.js');
 require('../js/data/drills.js');
 require('../js/data/challenges.js');
+require('../js/data/sql-lessons.js');
+require('../js/data/track-sql.js');
+require('../js/data/scm-lessons.js');
+require('../js/data/track-scm.js');
 
 const XP = { exercise: 20, quiz: 10, sub: 5, lesson: 25 };
 
@@ -44,12 +48,21 @@ for (const fn of global.DRILLS.fns) {
 }
 // Tantangan (halaman #/tantangan): satu soal per tantangan, kunci ex:ch-<slug>:0.
 for (const ch of global.CHALLENGES.list) rows.push([`ex:${ch.id}:0`, ch.xp]);
+// Selaras SQL & Supply Chain (js/tracks.js): latihan SQL ex:, kuis SCM q:, tantangan ex:sqlch-<id>:0 dan ex:scmch-<id>:0.
+let trackCount = 0;
+for (const tr of Object.values(global.SELARAS_TRACKS)) {
+  const pre = tr.kind === 'sql' ? 'ex' : 'q';
+  const amt = tr.kind === 'sql' ? XP.exercise : XP.quiz;
+  const units = [...tr.courses.flatMap((c) => c.chapters.flatMap((ch) => ch.lessons.map((l) => [`${c.id}-${l.id}`, l]))), ...tr.projects.map((p) => [`${tr.id}p-${p.id}`, p])];
+  for (const [id, u] of units) u.tasks.forEach((_, i) => { rows.push([`${pre}:${id}:${i}`, amt]); trackCount++; });
+}
+for (const [tr, pre] of [['sql', 'sqlch'], ['scm', 'scmch']]) for (const ch of global.SELARAS_TRACKS[tr].challenges) { rows.push([`ex:${pre}-${ch.id}:0`, ch.xp]); trackCount++; }
 
 const BEGIN = '-- >>> point_items (dibuat otomatis oleh scripts/gen-point-items.cjs; jangan diubah manual)';
 const END = '-- <<< point_items';
 const block = [
   BEGIN,
-  `-- ${global.CURRICULUM.lessons.length} pelajaran, ${drillCount} soal latihan fungsi, ${global.CHALLENGES.list.length} tantangan, ${rows.length} item.`,
+  `-- ${global.CURRICULUM.lessons.length} pelajaran, ${drillCount} soal latihan fungsi, ${global.CHALLENGES.list.length} tantangan, ${trackCount} soal SQL/SCM, ${rows.length} item.`,
   'insert into public.point_items (key, amount) values',
   rows.map(([k, v]) => `  ('${k}', ${v})`).join(',\n'),
   'on conflict (key) do update set amount = excluded.amount;',

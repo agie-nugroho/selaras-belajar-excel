@@ -93,7 +93,7 @@
     },
 
     publicUser(rec) {
-      return rec ? { id: rec.id, email: rec.email, name: rec.name, created: rec.created } : null;
+      return rec ? { id: rec.id, email: rec.email, name: rec.name, avatar: rec.avatar || '', created: rec.created } : null;
     },
     profileOf(rec) {
       return rec ? { plan: rec.plan || 'free', plan_until: rec.plan_until || null } : null;
@@ -198,6 +198,13 @@
       return this.publicUser(users[user.email]);
     },
 
+    async updateAvatar(user, avatar) {
+      const users = this.users();
+      users[user.email].avatar = avatar;
+      this.saveUsers(users);
+      return this.publicUser(users[user.email]);
+    },
+
     async setPlan(user, planId) {
       const plan = planById(planId);
       const users = this.users();
@@ -287,6 +294,8 @@
     if (code === 'weak_password' || (/password/i.test(msg) && /(weak|short|least|characters)/i.test(msg))) return weakPasswordError(err, msg);
     if (/same.*password|different from the old/i.test(msg)) return new AuthError('Kata sandi baru harus berbeda dari yang lama.', 'same');
     if (/failed to fetch|network/i.test(msg)) return new AuthError('Tidak bisa terhubung ke server. Periksa koneksi internet.', 'network');
+    if (/feedback limit/i.test(msg)) return new AuthError('Kamu sudah mengirim 5 masukan hari ini. Coba lagi besok, ya.', 'rate_limit');
+    if (/feedback length/i.test(msg)) return new AuthError('Tulis masukan antara 10 dan 1.000 karakter.', 'length');
     if (/not admin/i.test(msg)) return new AuthError('Akun ini bukan admin.', 'not_admin');
     if (/berstatus/i.test(msg)) return new AuthError(msg.replace(/^order /i, 'Pesanan '), 'order_state');
     if (/unknown order/i.test(msg)) return new AuthError('Pesanan tidak ditemukan.', 'order_state');
@@ -299,7 +308,7 @@
 
   function mapOrderError(err) {
     const msg = String((err && err.message) || '');
-    if (/already lifetime/i.test(msg)) return new AuthError('Akunmu sudah punya Akses Penuh, jadi tidak perlu membayar lagi.', 'lifetime');
+    if (/already lifetime/i.test(msg)) return new AuthError('Akunmu sudah punya paket Lifetime, jadi tidak perlu membayar lagi.', 'lifetime');
     if (/too many orders/i.test(msg)) return new AuthError('Terlalu banyak tagihan dibuat. Tunggu 1 jam lalu coba lagi.', 'rate_limit');
     if (/not authenticated|jwt/i.test(msg)) return new AuthError('Sesi kamu berakhir. Masuk lagi lalu ulangi pembayaran.', 'auth');
     if (/unknown order/i.test(msg)) return new AuthError('Tagihan tidak ditemukan.', 'order');
@@ -443,8 +452,9 @@
         throw new AuthError(purged ? GONE_PURGED_MSG : GONE_MSG, 'gone');
       }
       if (profile.full_name) user.name = profile.full_name;
+      user.avatar = profile.avatar || '';
       const plan = { plan: profile.plan || 'free', plan_until: profile.plan_until || null };
-      rememberProfile(u.id, { full_name: profile.full_name || '', plan: plan.plan, plan_until: plan.plan_until });
+      rememberProfile(u.id, { full_name: profile.full_name || '', avatar: user.avatar, plan: plan.plan, plan_until: plan.plan_until });
       return { user, profile: plan };
     },
 
@@ -461,7 +471,10 @@
 
     /** Baris profil, atau null bila sudah dihapus. */
     async fetchProfile(uid) {
-      const { data, error } = await this.client.from('profiles').select('full_name, plan, plan_until').eq('id', uid).maybeSingle();
+      const read = (cols) => this.client.from('profiles').select(cols).eq('id', uid).maybeSingle();
+      let { data, error } = await read('full_name, plan, plan_until, avatar');
+      // Kolom avatar belum ada (patch-komunitas.sql belum dijalankan): tetap bisa masuk.
+      if (error && error.code === '42703') ({ data, error } = await read('full_name, plan, plan_until'));
       if (error) throw mapSupabaseError(error);
       return data || null;
     },
@@ -549,6 +562,14 @@
       return Object.assign({}, user, { name });
     },
 
+    async updateAvatar(user, avatar) {
+      const { error } = await this.client.from('profiles').update({ avatar: avatar || null }).eq('id', user.id);
+      if (error && ['42501', '42703', 'PGRST204'].includes(error.code)) throw new AuthError('Foto profil belum aktif di server. Coba lagi nanti.', 'setup');
+      if (error) throw mapSupabaseError(error);
+      rememberProfile(user.id, Object.assign(cachedProfile(user.id) || {}, { avatar }));
+      return Object.assign({}, user, { avatar });
+    },
+
     async setPlan(user, planId) {
       const { error } = await this.client.rpc('activate_test_plan', { p_plan: planId });
       if (error) throw mapSupabaseError(error);
@@ -634,16 +655,18 @@
 
   /* ---------- Sertifikat (bantuan) ---------- */
 
-  const CERT_KINDS = ['pemula', 'menengah', 'mahir', 'selaras'];
+  const CERT_TAMAT = ['selaras', 'sql', 'scm']; // terbit tanpa ujian, jadi tanpa nilai
+  // Pola yang sama dengan batasan tabel certificates; daftar pastinya diperiksa server.
+  const CERT_KIND = /^(pemula|menengah|mahir|selaras|(sql|scm)(-[a-z0-9]+)?)$/;
   const CERT_CODE = /^SLR-[0-9A-F]{5}-[0-9A-F]{5}$/;
   // Mode pratinjau lokal: sertifikat hanya tersimpan di peramban ini.
   const LOCAL_CERTS = 'selaras:sertifikat-lokal';
   const publicCert = (c) => ({ code: c.code, kind: c.kind, full_name: c.full_name, score: c.score, total: c.total, issued_at: c.issued_at });
   const CERT_MSG = {
     name: 'Isi nama lengkapmu di Pengaturan akun dulu. Nama itu yang tercetak di sertifikat.',
-    requirements: 'Server belum mencatat semua pelajaran di level ini selesai. Tunggu beberapa detik lalu coba lagi.',
+    requirements: 'Server belum mencatat semua pelajaran di kelas ini selesai. Tunggu beberapa detik lalu coba lagi.',
     score: 'Nilai ujian belum mencapai 80%.',
-    plan: 'Sertifikat level ini butuh paket Pro yang masih aktif.',
+    plan: 'Sertifikat ini butuh paket Pro yang masih aktif.',
     setup: 'Sertifikat sedang disiapkan dan belum bisa diterbitkan. Progres belajarmu tetap tersimpan, jadi sertifikat bisa diambil begitu fiturnya aktif.',
   };
   function certError(err) {
@@ -653,7 +676,7 @@
     if (/certificate score/.test(msg)) return new AuthError(CERT_MSG.score, 'score');
     if (/certificate plan/.test(msg)) return new AuthError(CERT_MSG.plan, 'plan');
     const code = err && err.code;
-    if (['PGRST202', 'PGRST205', '42P01', '42883'].includes(code) || /could not find the (function|table)|schema cache|relation .*certificates.* does not exist/i.test(msg)) return new AuthError(CERT_MSG.setup, 'setup');
+    if (/certificate kind/.test(msg) || ['PGRST202', 'PGRST205', '42P01', '42883'].includes(code) || /could not find the (function|table)|schema cache|relation .*certificates.* does not exist/i.test(msg)) return new AuthError(CERT_MSG.setup, 'setup');
     return mapSupabaseError(err);
   }
 
@@ -705,7 +728,7 @@
   function applySession(user, profile) {
     const changed = (state.user && state.user.id) !== (user && user.id)
       || JSON.stringify(state.profile) !== JSON.stringify(profile)
-      || (state.user && user && state.user.name !== user.name);
+      || (state.user && user && (state.user.name !== user.name || state.user.avatar !== user.avatar));
     state.user = user;
     state.profile = profile;
     if (changed && state.ready) emit();
@@ -783,7 +806,7 @@
     plan: activePlan,
     planInfo: (id) => planById(id || activePlan()),
     planUntil: () => (activePlan() === 'free' ? null : state.profile.plan_until),
-    /** Paket tanpa tanggal kedaluwarsa (Akses Penuh). */
+    /** Paket tanpa tanggal kedaluwarsa (Lifetime). */
     isLifetime: () => !!planById(activePlan()).lifetime,
     canAccessLevel(levelId) {
       if (CFG.freeLevels.includes(levelId)) return true;
@@ -867,6 +890,14 @@
       if (!name) throw new AuthError('Nama tidak boleh kosong.', 'name');
       const next = await adapter.updateName(user, name);
       state.user = next;
+      emit();
+    },
+
+    /** avatar: data URL gambar kecil, atau '' untuk menghapus foto. */
+    async updateAvatar(avatar) {
+      const user = requireUser();
+      if (avatar && (avatar.length > 80000 || !/^data:image\/(jpeg|png|webp);base64,/.test(avatar))) throw new AuthError('Foto ini tidak bisa dipakai. Pilih JPG, PNG, atau WebP.', 'avatar');
+      state.user = await adapter.updateAvatar(user, avatar);
       emit();
     },
 
@@ -1000,7 +1031,7 @@
      */
     async issueCertificate(kind, score, total) {
       const user = requireUser();
-      if (!CERT_KINDS.includes(kind)) throw new AuthError('Jenis sertifikat tidak dikenal.', 'cert');
+      if (!CERT_KIND.test(kind)) throw new AuthError('Jenis sertifikat tidak dikenal.', 'cert');
       if (adapter.name !== 'supabase') {
         const all = readJSON(LOCAL_CERTS, []);
         const old = all.find((c) => c.uid === user.id && c.kind === kind);
@@ -1008,7 +1039,7 @@
         const name = String(user.name || '').trim();
         if (!name) throw new AuthError(CERT_MSG.name, 'name');
         const hex = toHex(crypto.getRandomValues(new Uint8Array(5)).buffer).toUpperCase();
-        const rec = { uid: user.id, code: `SLR-${hex.slice(0, 5)}-${hex.slice(5, 10)}`, kind, full_name: name.slice(0, 80), score: kind === 'selaras' ? null : score, total: kind === 'selaras' ? null : total, issued_at: new Date().toISOString() };
+        const rec = { uid: user.id, code: `SLR-${hex.slice(0, 5)}-${hex.slice(5, 10)}`, kind, full_name: name.slice(0, 80), score: CERT_TAMAT.includes(kind) ? null : score, total: CERT_TAMAT.includes(kind) ? null : total, issued_at: new Date().toISOString() };
         all.push(rec);
         writeJSON(LOCAL_CERTS, all);
         return publicCert(rec);

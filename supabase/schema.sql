@@ -152,8 +152,8 @@ begin
     raise exception 'test payments are disabled';
   end if;
 
-  if p_plan = 'bulanan' then v_days := 30;  v_amount := 29000;
-  elsif p_plan = 'selamanya' then v_days := null; v_amount := 129000;
+  if p_plan = 'bulanan' then v_days := 30;  v_amount := 39000;
+  elsif p_plan = 'selamanya' then v_days := null; v_amount := 179000;
   elsif p_plan = 'free' then v_days := null; v_amount := 0;
   else raise exception 'unknown plan';
   end if;
@@ -268,8 +268,8 @@ declare
 begin
   if v_uid is null then raise exception 'not authenticated'; end if;
 
-  if p_plan = 'bulanan' then v_price := 29000;
-  elsif p_plan = 'selamanya' then v_price := 129000;
+  if p_plan = 'bulanan' then v_price := 39000;
+  elsif p_plan = 'selamanya' then v_price := 179000;
   else raise exception 'unknown plan';
   end if;
 
@@ -628,7 +628,7 @@ grant execute on function public.leaderboard(integer) to authenticated;
 
 -- Daftar item yang bernilai XP, dari js/data/lessons.js.
 -- >>> point_items (dibuat otomatis oleh scripts/gen-point-items.cjs; jangan diubah manual)
--- 34 pelajaran, 91 soal latihan fungsi, 100 tantangan, 576 item.
+-- 34 pelajaran, 91 soal latihan fungsi, 100 tantangan, 305 soal SQL/SCM, 881 item.
 insert into public.point_items (key, amount) values
   ('ex:antarmuka:0', 20),
   ('q:antarmuka:0', 10),
@@ -1205,7 +1205,312 @@ insert into public.point_items (key, amount) values
   ('ex:ch-prediksi-tren:0', 50),
   ('ex:ch-deteksi-pencilan:0', 50),
   ('ex:ch-pertumbuhan-tahunan:0', 50),
-  ('ex:ch-median-per-kota:0', 50)
+  ('ex:ch-median-per-kota:0', 50),
+  ('ex:sql-101-select:0', 20),
+  ('ex:sql-101-kolom:0', 20),
+  ('ex:sql-101-hitung:0', 20),
+  ('ex:sql-101-urut:0', 20),
+  ('ex:sql-101-urut:1', 20),
+  ('ex:sql-101-where:0', 20),
+  ('ex:sql-101-where:1', 20),
+  ('ex:sql-101-and-or:0', 20),
+  ('ex:sql-101-and-or:1', 20),
+  ('ex:sql-101-like:0', 20),
+  ('ex:sql-101-unik:0', 20),
+  ('ex:sql-ringkas-agregat:0', 20),
+  ('ex:sql-ringkas-agregat:1', 20),
+  ('ex:sql-ringkas-group-by:0', 20),
+  ('ex:sql-ringkas-group-by:1', 20),
+  ('ex:sql-ringkas-group-dua:0', 20),
+  ('ex:sql-ringkas-having:0', 20),
+  ('ex:sql-join-inner-join:0', 20),
+  ('ex:sql-join-join-agregat:0', 20),
+  ('ex:sql-join-omzet:0', 20),
+  ('ex:sql-join-left-join:0', 20),
+  ('ex:sql-join-tanpa-pasangan:0', 20),
+  ('ex:sql-case-case:0', 20),
+  ('ex:sql-case-case-kelompok:0', 20),
+  ('ex:sql-case-case-agregat:0', 20),
+  ('ex:sql-case-case-urut:0', 20),
+  ('ex:sql-subquery-subquery:0', 20),
+  ('ex:sql-subquery-subquery-in:0', 20),
+  ('ex:sql-subquery-cte:0', 20),
+  ('ex:sql-subquery-cte-bertingkat:0', 20),
+  ('ex:sql-tanggal-tanggal-saring:0', 20),
+  ('ex:sql-tanggal-tanggal-bulan:0', 20),
+  ('ex:sql-tanggal-tanggal-selisih:0', 20),
+  ('ex:sql-tanggal-tanggal-tambah:0', 20),
+  ('ex:sql-teks-teks-rapi:0', 20),
+  ('ex:sql-teks-teks-potong:0', 20),
+  ('ex:sql-teks-null:0', 20),
+  ('ex:sql-teks-coalesce:0', 20),
+  ('ex:sql-window-rank:0', 20),
+  ('ex:sql-window-nomor:0', 20),
+  ('ex:sql-window-running-total:0', 20),
+  ('ex:sql-window-lag:0', 20),
+  ('ex:sql-bisnis-union:0', 20),
+  ('ex:sql-bisnis-laporan-bulanan:0', 20),
+  ('ex:sql-bisnis-persen:0', 20),
+  ('ex:sql-bisnis-pelanggan-setia:0', 20),
+  ('ex:sqlp-audit-pesanan:0', 20),
+  ('ex:sqlp-audit-pesanan:1', 20),
+  ('ex:sqlp-audit-pesanan:2', 20),
+  ('ex:sqlp-omzet-pelanggan:0', 20),
+  ('ex:sqlp-omzet-pelanggan:1', 20),
+  ('ex:sqlp-omzet-pelanggan:2', 20),
+  ('q:scm-dasar-apa-itu:0', 10),
+  ('q:scm-dasar-apa-itu:1', 10),
+  ('q:scm-dasar-hulu-hilir:0', 10),
+  ('q:scm-dasar-hulu-hilir:1', 10),
+  ('q:scm-dasar-lead-time:0', 10),
+  ('q:scm-dasar-lead-time:1', 10),
+  ('q:scm-dasar-lead-time:2', 10),
+  ('q:scm-dasar-bullwhip:0', 10),
+  ('q:scm-dasar-bullwhip:1', 10),
+  ('q:scm-dasar-bullwhip:2', 10),
+  ('q:scm-dasar-push-pull:0', 10),
+  ('q:scm-dasar-push-pull:1', 10),
+  ('q:scm-dasar-proses:0', 10),
+  ('q:scm-dasar-proses:1', 10),
+  ('q:scm-dasar-proses:2', 10),
+  ('q:scm-dasar-strategi:0', 10),
+  ('q:scm-dasar-strategi:1', 10),
+  ('q:scm-persediaan-biaya:0', 10),
+  ('q:scm-persediaan-biaya:1', 10),
+  ('q:scm-persediaan-biaya:2', 10),
+  ('q:scm-persediaan-eoq:0', 10),
+  ('q:scm-persediaan-eoq:1', 10),
+  ('q:scm-persediaan-eoq:2', 10),
+  ('q:scm-persediaan-rop:0', 10),
+  ('q:scm-persediaan-rop:1', 10),
+  ('q:scm-persediaan-rop:2', 10),
+  ('q:scm-persediaan-safety-stock:0', 10),
+  ('q:scm-persediaan-safety-stock:1', 10),
+  ('q:scm-persediaan-safety-stock:2', 10),
+  ('q:scm-persediaan-tinjauan-berkala:0', 10),
+  ('q:scm-persediaan-tinjauan-berkala:1', 10),
+  ('q:scm-persediaan-tinjauan-berkala:2', 10),
+  ('q:scm-persediaan-abc:0', 10),
+  ('q:scm-persediaan-abc:1', 10),
+  ('q:scm-persediaan-abc:2', 10),
+  ('q:scm-gudang-penerimaan:0', 10),
+  ('q:scm-gudang-penerimaan:1', 10),
+  ('q:scm-gudang-penerimaan:2', 10),
+  ('q:scm-gudang-fifo-fefo:0', 10),
+  ('q:scm-gudang-fifo-fefo:1', 10),
+  ('q:scm-gudang-fifo-fefo:2', 10),
+  ('q:scm-gudang-slotting:0', 10),
+  ('q:scm-gudang-slotting:1', 10),
+  ('q:scm-gudang-slotting:2', 10),
+  ('q:scm-gudang-picking:0', 10),
+  ('q:scm-gudang-picking:1', 10),
+  ('q:scm-gudang-picking:2', 10),
+  ('q:scm-gudang-stok-opname:0', 10),
+  ('q:scm-gudang-stok-opname:1', 10),
+  ('q:scm-gudang-stok-opname:2', 10),
+  ('q:scm-pembelian-alur-beli:0', 10),
+  ('q:scm-pembelian-alur-beli:1', 10),
+  ('q:scm-pembelian-alur-beli:2', 10),
+  ('q:scm-pembelian-biaya-total:0', 10),
+  ('q:scm-pembelian-biaya-total:1', 10),
+  ('q:scm-pembelian-biaya-total:2', 10),
+  ('q:scm-pembelian-diskon:0', 10),
+  ('q:scm-pembelian-diskon:1', 10),
+  ('q:scm-pembelian-diskon:2', 10),
+  ('q:scm-pembelian-menilai:0', 10),
+  ('q:scm-pembelian-menilai:1', 10),
+  ('q:scm-pembelian-menilai:2', 10),
+  ('q:scm-pembelian-risiko:0', 10),
+  ('q:scm-pembelian-risiko:1', 10),
+  ('q:scm-pembelian-risiko:2', 10),
+  ('q:scm-kinerja-moving-average:0', 10),
+  ('q:scm-kinerja-moving-average:1', 10),
+  ('q:scm-kinerja-moving-average:2', 10),
+  ('q:scm-kinerja-smoothing:0', 10),
+  ('q:scm-kinerja-smoothing:1', 10),
+  ('q:scm-kinerja-smoothing:2', 10),
+  ('q:scm-kinerja-mad:0', 10),
+  ('q:scm-kinerja-mad:1', 10),
+  ('q:scm-kinerja-mad:2', 10),
+  ('q:scm-kinerja-otif:0', 10),
+  ('q:scm-kinerja-otif:1', 10),
+  ('q:scm-kinerja-otif:2', 10),
+  ('q:scm-kinerja-perputaran:0', 10),
+  ('q:scm-kinerja-perputaran:1', 10),
+  ('q:scm-kinerja-perputaran:2', 10),
+  ('q:scm-kinerja-siklus-kas:0', 10),
+  ('q:scm-kinerja-siklus-kas:1', 10),
+  ('q:scm-kinerja-siklus-kas:2', 10),
+  ('q:scm-perencanaan-sop:0', 10),
+  ('q:scm-perencanaan-sop:1', 10),
+  ('q:scm-perencanaan-sop:2', 10),
+  ('q:scm-perencanaan-mrp:0', 10),
+  ('q:scm-perencanaan-mrp:1', 10),
+  ('q:scm-perencanaan-mrp:2', 10),
+  ('q:scm-perencanaan-leher-botol:0', 10),
+  ('q:scm-perencanaan-leher-botol:1', 10),
+  ('q:scm-perencanaan-leher-botol:2', 10),
+  ('q:scm-perencanaan-takt:0', 10),
+  ('q:scm-perencanaan-takt:1', 10),
+  ('q:scm-perencanaan-takt:2', 10),
+  ('q:scm-distribusi-moda:0', 10),
+  ('q:scm-distribusi-moda:1', 10),
+  ('q:scm-distribusi-moda:2', 10),
+  ('q:scm-distribusi-muatan:0', 10),
+  ('q:scm-distribusi-muatan:1', 10),
+  ('q:scm-distribusi-muatan:2', 10),
+  ('q:scm-distribusi-transit:0', 10),
+  ('q:scm-distribusi-transit:1', 10),
+  ('q:scm-distribusi-transit:2', 10),
+  ('q:scm-distribusi-last-mile:0', 10),
+  ('q:scm-distribusi-last-mile:1', 10),
+  ('q:scm-distribusi-last-mile:2', 10),
+  ('q:scmp-stok-toko-bangunan:0', 10),
+  ('q:scmp-stok-toko-bangunan:1', 10),
+  ('q:scmp-stok-toko-bangunan:2', 10),
+  ('q:scmp-stok-toko-bangunan:3', 10),
+  ('q:scmp-rapor-pemasok:0', 10),
+  ('q:scmp-rapor-pemasok:1', 10),
+  ('q:scmp-rapor-pemasok:2', 10),
+  ('q:scmp-rapor-pemasok:3', 10),
+  ('q:scmp-produksi-kaus:0', 10),
+  ('q:scmp-produksi-kaus:1', 10),
+  ('q:scmp-produksi-kaus:2', 10),
+  ('q:scmp-produksi-kaus:3', 10),
+  ('q:scmp-kirim-antarkota:0', 10),
+  ('q:scmp-kirim-antarkota:1', 10),
+  ('q:scmp-kirim-antarkota:2', 10),
+  ('q:scmp-kirim-antarkota:3', 10),
+  ('ex:sqlch-kota-terbanyak:0', 20),
+  ('ex:sqlch-produk-hemat:0', 20),
+  ('ex:sqlch-pesanan-juni:0', 20),
+  ('ex:sqlch-daftar-kontak:0', 20),
+  ('ex:sqlch-produk-termahal:0', 20),
+  ('ex:sqlch-jumlah-produk:0', 20),
+  ('ex:sqlch-pelanggan-bandung:0', 20),
+  ('ex:sqlch-produk-kopi:0', 20),
+  ('ex:sqlch-harga-rata:0', 20),
+  ('ex:sqlch-jumlah-selesai:0', 20),
+  ('ex:sqlch-kategori-unik:0', 20),
+  ('ex:sqlch-kota-unik:0', 20),
+  ('ex:sqlch-produk-abjad:0', 20),
+  ('ex:sqlch-pelanggan-perintis:0', 20),
+  ('ex:sqlch-rentang-harga:0', 20),
+  ('ex:sqlch-sedang-dikirim:0', 20),
+  ('ex:sqlch-teh-dan-kopi:0', 20),
+  ('ex:sqlch-harga-diskon:0', 20),
+  ('ex:sqlch-nama-huruf-s:0', 20),
+  ('ex:sqlch-harga-menengah:0', 20),
+  ('ex:sqlch-total-barang:0', 20),
+  ('ex:sqlch-riwayat-rina:0', 20),
+  ('ex:sqlch-luar-jakarta:0', 20),
+  ('ex:sqlch-pesanan-mei:0', 20),
+  ('ex:sqlch-pelanggan-per-kota:0', 20),
+  ('ex:sqlch-pesanan-per-status:0', 20),
+  ('ex:sqlch-produk-per-kategori:0', 20),
+  ('ex:sqlch-pesanan-terbaru:0', 20),
+  ('ex:sqlch-qty-besar:0', 20),
+  ('ex:sqlch-gabung-awal:0', 20),
+  ('ex:sqlch-pelanggan-batal:0', 30),
+  ('ex:sqlch-qty-kategori:0', 30),
+  ('ex:sqlch-barang-per-pesanan:0', 30),
+  ('ex:sqlch-kategori-mahal:0', 30),
+  ('ex:sqlch-pesanan-bernama:0', 30),
+  ('ex:sqlch-isi-pesanan:0', 30),
+  ('ex:sqlch-subtotal-baris:0', 30),
+  ('ex:sqlch-omzet-total:0', 30),
+  ('ex:sqlch-nilai-pesanan:0', 30),
+  ('ex:sqlch-frekuensi-pelanggan:0', 30),
+  ('ex:sqlch-belum-pernah-pesan:0', 30),
+  ('ex:sqlch-qty-terlaris:0', 30),
+  ('ex:sqlch-pesanan-per-kota:0', 30),
+  ('ex:sqlch-label-uang:0', 30),
+  ('ex:sqlch-kelas-harga:0', 30),
+  ('ex:sqlch-jumlah-per-kelas:0', 30),
+  ('ex:sqlch-di-atas-rata:0', 30),
+  ('ex:sqlch-berisi-v60:0', 30),
+  ('ex:sqlch-pembeli-arabika:0', 30),
+  ('ex:sqlch-langganan-tetap:0', 30),
+  ('ex:sqlch-ragam-per-pesanan:0', 30),
+  ('ex:sqlch-omzet-bulanan:0', 30),
+  ('ex:sqlch-qty-kategori-selesai:0', 30),
+  ('ex:sqlch-satu-jenis:0', 30),
+  ('ex:sqlch-pecinta-teh:0', 30),
+  ('ex:sqlch-belanja-pertama:0', 30),
+  ('ex:sqlch-nilai-batal:0', 30),
+  ('ex:sqlch-persen-selesai:0', 30),
+  ('ex:sqlch-status-per-kota:0', 30),
+  ('ex:sqlch-rentang-kategori:0', 30),
+  ('ex:sqlch-baru-dan-aktif:0', 30),
+  ('ex:sqlch-total-belanja:0', 30),
+  ('ex:sqlch-pesanan-campur:0', 30),
+  ('ex:sqlch-qty-rata-produk:0', 30),
+  ('ex:sqlch-kota-belum-tuntas:0', 30),
+  ('ex:sqlch-termasuk-nol:0', 30),
+  ('ex:sqlch-jarak-gabung:0', 30),
+  ('ex:sqlch-tiga-teratas:0', 30),
+  ('ex:sqlch-akhir-pekan:0', 30),
+  ('ex:sqlch-sekota-rina:0', 30),
+  ('ex:sqlch-juara-kota:0', 50),
+  ('ex:sqlch-jeda-belanja:0', 50),
+  ('ex:sqlch-porsi-kategori:0', 50),
+  ('ex:sqlch-termahal-kategori:0', 50),
+  ('ex:sqlch-omzet-harian-kumulatif:0', 50),
+  ('ex:sqlch-selisih-rata-kategori:0', 50),
+  ('ex:sqlch-pesanan-ke-berapa:0', 50),
+  ('ex:sqlch-status-terakhir:0', 50),
+  ('ex:sqlch-dua-termahal:0', 50),
+  ('ex:sqlch-di-atas-rata-belanja:0', 50),
+  ('ex:sqlch-naik-turun-bulanan:0', 50),
+  ('ex:sqlch-porsi-pelanggan:0', 50),
+  ('ex:sqlch-rata-bergerak:0', 50),
+  ('ex:sqlch-kategori-favorit:0', 50),
+  ('ex:sqlch-kopi-dan-alat:0', 50),
+  ('ex:sqlch-tiga-kelompok:0', 50),
+  ('ex:sqlch-jeda-rata:0', 50),
+  ('ex:sqlch-lebih-besar-dari-biasanya:0', 50),
+  ('ex:sqlch-porsi-dalam-pesanan:0', 50),
+  ('ex:sqlch-pesanan-kedua:0', 50),
+  ('ex:sqlch-pivot-bulan:0', 50),
+  ('ex:sqlch-peringkat-kota:0', 50),
+  ('ex:sqlch-produk-pembuka:0', 50),
+  ('ex:sqlch-kalender-rekursif:0', 50),
+  ('ex:sqlch-lompatan-harga:0', 50),
+  ('ex:sqlch-rekor-bulanan:0', 50),
+  ('ex:sqlch-kembali-juni:0', 50),
+  ('ex:sqlch-selalu-tuntas:0', 50),
+  ('ex:sqlch-pertumbuhan-member:0', 50),
+  ('ex:sqlch-sering-bersama:0', 50),
+  ('ex:scmch-kopi-kedai:0', 20),
+  ('ex:scmch-susu-fefo:0', 20),
+  ('ex:scmch-rak-cocok:0', 20),
+  ('ex:scmch-menginap:0', 20),
+  ('ex:scmch-simpan-kipas:0', 20),
+  ('ex:scmch-palet:0', 20),
+  ('ex:scmch-ongkos-dus:0', 20),
+  ('ex:scmch-potong-rute:0', 20),
+  ('ex:scmch-ramal-empat:0', 20),
+  ('ex:scmch-irama-sepatu:0', 20),
+  ('ex:scmch-jarak-pesan:0', 30),
+  ('ex:scmch-rop-sarung:0', 30),
+  ('ex:scmch-diskon-gelas:0', 30),
+  ('ex:scmch-impor-lokal:0', 30),
+  ('ex:scmch-mad-roti:0', 30),
+  ('ex:scmch-otif-tumpang:0', 30),
+  ('ex:scmch-roda-sepeda:0', 30),
+  ('ex:scmch-jalur-jahit:0', 30),
+  ('ex:scmch-kas-furnitur:0', 30),
+  ('ex:scmch-halus-dua:0', 30),
+  ('ex:scmch-moq-mahal:0', 50),
+  ('ex:scmch-harga-layanan:0', 50),
+  ('ex:scmch-senin-pagi:0', 50),
+  ('ex:scmch-truk-campur:0', 50),
+  ('ex:scmch-ongkos-rute:0', 50),
+  ('ex:scmch-dua-pemasok:0', 50),
+  ('ex:scmch-skor-tipis:0', 50),
+  ('ex:scmch-produksi-rata:0', 50),
+  ('ex:scmch-tukar-rak:0', 50),
+  ('ex:scmch-antar-ulang:0', 50)
 on conflict (key) do update set amount = excluded.amount;
 -- <<< point_items
 
@@ -1278,7 +1583,8 @@ begin
     'unlocks',  coalesce((select jsonb_agg(jsonb_build_object('key', key, 'kind', kind, 'cost', cost, 'at', created_at) order by created_at) from public.unlocks where user_id = v_uid), '[]'::jsonb),
     'payments', coalesce((select jsonb_agg(jsonb_build_object('plan', plan, 'amount', amount, 'status', status, 'at', created_at) order by created_at) from public.payments where user_id = v_uid), '[]'::jsonb),
     'orders',   coalesce((select jsonb_agg(jsonb_build_object('id', id, 'plan', plan, 'amount', amount, 'status', status, 'at', created_at, 'claimed_at', claimed_at, 'paid_at', paid_at) order by created_at) from public.orders where user_id = v_uid), '[]'::jsonb),
-    'certificates', coalesce((select jsonb_agg(to_jsonb(c) - 'user_id' order by issued_at) from public.certificates c where c.user_id = v_uid), '[]'::jsonb)
+    'certificates', coalesce((select jsonb_agg(to_jsonb(c) - 'user_id' order by issued_at) from public.certificates c where c.user_id = v_uid), '[]'::jsonb),
+    'feedback', coalesce((select jsonb_agg(jsonb_build_object('topic', topic, 'message', message, 'at', created_at) order by created_at) from public.feedback where user_id = v_uid), '[]'::jsonb)
   );
 end;
 $$;
@@ -1336,13 +1642,19 @@ delete from auth.users u
 where not exists (select 1 from public.profiles p where p.id = u.id);
 
 -- ===========================================================================
--- Patch Sertifikat: sertifikat penyelesaian per level + "Tamat Selaras".
+-- Patch Sertifikat: satu sertifikat per level Excel, satu per materi SQL dan
+-- Supply Chain, ditambah "Tamat Excel", "Tamat SQL", dan "Tamat Supply Chain".
 -- --
 -- Aturan terbit (diperiksa di server):
 --   * pemula / menengah / mahir: semua pelajaran level itu tercatat selesai di
 --     tabel progress, nilai ujian akhir minimal 80%, dan untuk menengah/mahir
 --     paket Pro masih aktif saat ujian.
---   * selaras: ketiga sertifikat level sudah dimiliki.
+--   * materi SQL / Supply Chain (mis. sql-join, scm-gudang): XP semua pelajaran
+--     materi itu tercatat di xp_events, nilai ujian akhir minimal 80%, dan paket Pro
+--     masih aktif (kecuali materi gratis: sql-101 dan scm-dasar). Daftar pelajarannya
+--     diambil dari point_items, jadi jalankan patch-xp.sql lebih dulu.
+--   * selaras / sql / scm (Tamat): semua sertifikat level atau materi produk itu
+--     sudah dimiliki. Tanpa ujian lagi. Sertifikat lama tetap berlaku.
 --   * Nama di sertifikat diambil dari profiles.full_name saat terbit.
 -- Satu pengguna hanya punya satu sertifikat per jenis.
 -- ===========================================================================
@@ -1350,13 +1662,18 @@ where not exists (select 1 from public.profiles p where p.id = u.id);
 create table if not exists public.certificates (
   code       text primary key check (code ~ '^SLR-[0-9A-F]{5}-[0-9A-F]{5}$'),
   user_id    uuid not null references auth.users (id) on delete cascade,
-  kind       text not null check (kind in ('pemula', 'menengah', 'mahir', 'selaras')),
+  kind       text not null,
   full_name  text not null check (char_length(full_name) between 1 and 80),
   score      smallint,
   total      smallint,
   issued_at  timestamptz not null default now(),
   unique (user_id, kind)
 );
+
+-- Jenis yang boleh terbit diperiksa lagi di issue_certificate.
+alter table public.certificates drop constraint if exists certificates_kind_check;
+alter table public.certificates add constraint certificates_kind_check
+  check (kind ~ '^(pemula|menengah|mahir|selaras|(sql|scm)(-[a-z0-9]+)?)$');
 
 alter table public.certificates enable row level security;
 
@@ -1383,6 +1700,21 @@ as $$
   end;
 $$;
 
+-- Sertifikat yang harus terkumpul untuk "Tamat" tiap produk. Daftar materi SQL dan
+-- Supply Chain harus sama dengan js/data/track-*.js (dicek oleh tests/cert.test.js).
+create or replace function public.cert_parts(p_kind text)
+returns text[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select case p_kind
+    when 'selaras' then array['pemula', 'menengah', 'mahir']
+    when 'sql' then array['sql-101', 'sql-ringkas', 'sql-join', 'sql-case', 'sql-subquery', 'sql-tanggal', 'sql-teks', 'sql-window', 'sql-bisnis']
+    when 'scm' then array['scm-dasar', 'scm-persediaan', 'scm-gudang', 'scm-pembelian', 'scm-kinerja', 'scm-perencanaan', 'scm-distribusi']
+  end;
+$$;
+
 create or replace function public.issue_certificate(p_kind text, p_score integer default null, p_total integer default null)
 returns jsonb
 language plpgsql
@@ -1395,11 +1727,13 @@ declare
   v_plan  text;
   v_until timestamptz;
   v_done  jsonb;
+  v_like  text;
   v_code  text;
   v_row   public.certificates;
 begin
   if v_uid is null then raise exception 'not authenticated'; end if;
-  if p_kind is null or p_kind not in ('pemula', 'menengah', 'mahir', 'selaras') then
+  if p_kind is null or not (p_kind in ('selaras', 'sql', 'scm')
+     or p_kind = any (public.cert_parts('selaras') || public.cert_parts('sql') || public.cert_parts('scm'))) then
     raise exception 'certificate kind';
   end if;
 
@@ -1411,22 +1745,37 @@ begin
   v_name := btrim(coalesce(v_name, ''));
   if v_name = '' then raise exception 'certificate name required'; end if;
 
-  if p_kind = 'selaras' then
+  if p_kind in ('selaras', 'sql', 'scm') then
     if (select count(*) from public.certificates
-        where user_id = v_uid and kind in ('pemula', 'menengah', 'mahir')) < 3 then
+        where user_id = v_uid and kind = any (public.cert_parts(p_kind))) < cardinality(public.cert_parts(p_kind)) then
       raise exception 'certificate requirements';
     end if;
     p_score := null;
     p_total := null;
   else
-    if p_kind <> 'pemula'
+    if p_kind not in ('pemula', 'sql-101', 'scm-dasar')
        and not (coalesce(v_plan, 'free') <> 'free' and (v_until is null or v_until > now())) then
       raise exception 'certificate plan';
     end if;
-    select data -> 'done' into v_done from public.progress where user_id = v_uid;
-    if v_done is null or jsonb_typeof(v_done) <> 'object'
-       or not (v_done ?& public.cert_lessons(p_kind)) then
-      raise exception 'certificate requirements';
+    if p_kind like 'sql-%' or p_kind like 'scm-%' then
+      -- Kunci pelajaran: ex:sql-<materi>-<pelajaran>:<n> dan q:scm-<materi>-<pelajaran>:<n>.
+      v_like := case when p_kind like 'sql-%' then 'ex:' else 'q:' end || p_kind || '-%';
+      if not exists (select 1 from public.point_items i where i.key like v_like) then
+        raise exception 'certificate kind';
+      end if;
+      if exists (
+        select 1 from public.point_items i
+        where i.key like v_like
+          and not exists (select 1 from public.xp_events e where e.user_id = v_uid and e.key = i.key)
+      ) then
+        raise exception 'certificate requirements';
+      end if;
+    else
+      select data -> 'done' into v_done from public.progress where user_id = v_uid;
+      if v_done is null or jsonb_typeof(v_done) <> 'object'
+         or not (v_done ?& public.cert_lessons(p_kind)) then
+        raise exception 'certificate requirements';
+      end if;
     end if;
     if p_total is null or p_total < 10 or p_total > 30
        or p_score is null or p_score < 0 or p_score > p_total
@@ -1471,3 +1820,71 @@ as $$
 $$;
 revoke all on function public.verify_certificate(text) from public;
 grant execute on function public.verify_certificate(text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Komunitas: foto profil dan masukan pengguna
+-- ---------------------------------------------------------------------------
+-- Foto profil: gambar kecil (sudah dipotong di peramban) sebagai data URL.
+-- Hanya pemilik akun yang bisa membacanya (RLS profil).
+alter table public.profiles add column if not exists avatar text;
+alter table public.profiles drop constraint if exists profiles_avatar_valid;
+alter table public.profiles add constraint profiles_avatar_valid check (
+  avatar is null or (char_length(avatar) <= 80000 and avatar ~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$')
+);
+grant update (avatar) on public.profiles to authenticated;
+
+-- Masukan pengguna. Ditulis dan dibaca hanya lewat fungsi di bawah.
+create table if not exists public.feedback (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  topic      text not null check (topic in ('saran', 'materi', 'bug', 'lainnya')),
+  message    text not null check (char_length(message) between 10 and 1000),
+  created_at timestamptz not null default now()
+);
+create index if not exists feedback_user_idx on public.feedback (user_id, created_at desc);
+alter table public.feedback enable row level security;
+revoke all on public.feedback from anon, authenticated;
+
+-- Kirim masukan: maksimal 5 per akun dalam 24 jam.
+create or replace function public.send_feedback(p_topic text, p_message text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_msg text := trim(regexp_replace(coalesce(p_message, ''), '[\x01-\x08\x0B-\x1F\x7F]', '', 'g'));
+begin
+  if v_uid is null then raise exception 'not authenticated'; end if;
+  if char_length(v_msg) < 10 or char_length(v_msg) > 1000 then raise exception 'feedback length'; end if;
+  perform pg_advisory_xact_lock(hashtext('feedback:' || v_uid::text));
+  if (select count(*) from public.feedback where user_id = v_uid and created_at > now() - interval '24 hours') >= 5 then
+    raise exception 'feedback limit';
+  end if;
+  insert into public.feedback (user_id, topic, message) values (v_uid, p_topic, v_msg);
+end;
+$$;
+revoke all on function public.send_feedback(text, text) from public, anon;
+grant execute on function public.send_feedback(text, text) to authenticated;
+
+-- Daftar masukan untuk halaman #/admin.
+create or replace function public.admin_list_feedback()
+returns table (id bigint, full_name text, topic text, message text, created_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then raise exception 'not admin'; end if;
+  return query
+  select f.id, p.full_name, f.topic, f.message, f.created_at
+    from public.feedback f
+    left join public.profiles p on p.id = f.user_id
+   order by f.created_at desc
+   limit 100;
+end;
+$$;
+revoke all on function public.admin_list_feedback() from public, anon;
+grant execute on function public.admin_list_feedback() to authenticated;

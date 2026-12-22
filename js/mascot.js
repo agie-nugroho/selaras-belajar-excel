@@ -3,7 +3,11 @@
  * sekelilingnya adalah kursor seleksi, dan kotak kecil di sudut kanan bawah
  * adalah fill handle. Semua digambar sebagai SVG supaya tajam di ukuran apa pun.
  *
- * Mascot.svg(pose, opts)  -> SVG karakter (pose: wave, point, think, cheer)
+ * Teman Sela: "Seqi" (tabung database, Selaras SQL) dan "Kardi" (kardus,
+ * Selaras Supply Chain). Ketiganya berbagi pose dan wajah yang sama.
+ *
+ * Mascot.svg(pose, opts)  -> SVG karakter (pose: wave, point, think, cheer; opts.who: sela, seqi, kardi)
+ * Mascot.figure(pose,who) -> isi SVG 128 x 128 tanpa pembungkus, dipakai js/covers.js
  * Mascot.levelArt(id)     -> ilustrasi kartu level (pemula, menengah, mahir)
  * Mascot.scene(kind)      -> maskot + properti untuk kepala halaman
  * Mascot.badge(icon)      -> medali pencapaian bergambar Sela
@@ -39,9 +43,47 @@
     cheer: `<path d="M52 61 Q60 72 68 61 Z" fill="${C.ink}"/>`,
   };
 
+  const eyes = `<circle cx="48" cy="54" r="5.5" fill="${C.ink}"/><circle cx="72" cy="54" r="5.5" fill="${C.ink}"/>
+      <circle cx="50" cy="52" r="1.8" fill="#fff"/><circle cx="74" cy="52" r="1.8" fill="#fff"/>
+      <circle cx="39" cy="64" r="4" fill="${C.cheek}" opacity="0.75"/><circle cx="81" cy="64" r="4" fill="${C.cheek}" opacity="0.75"/>`;
+
+  // Teman Sela. Lengan dan kaki memakai rangka yang sama, hanya warnanya diganti.
+  const FRIENDS = {
+    seqi: {
+      body: '#3F86E8', dark: '#1F4F9E',
+      draw: (face) => `
+        <path d="M22 26 V88 A38 13 0 0 0 98 88 V26 Z" fill="#3F86E8"/>
+        <path d="M84 37 V99 Q98 95 98 88 V26 Q98 33 84 37 Z" fill="#1F4F9E" opacity="0.35"/>
+        <ellipse cx="60" cy="26" rx="38" ry="13" fill="#A9DBFF"/>
+        <ellipse cx="60" cy="26" rx="24" ry="7" fill="#3F86E8" opacity="0.35"/>
+        <path d="M22 84 A38 13 0 0 0 98 84" fill="none" stroke="#A9DBFF" stroke-width="3"/>
+        <rect x="30" y="44" width="60" height="40" rx="14" fill="#F3F9FF"/>
+        <g transform="translate(0 6)">${face}</g>`,
+    },
+    kardi: {
+      body: '#E2A04A', dark: '#9A6220',
+      draw: (face) => `
+        <path d="M22 34 L10 22 L46 18 L58 32 Z" fill="#C98634"/>
+        <path d="M98 34 L110 22 L74 18 L62 32 Z" fill="#C98634"/>
+        <rect x="20" y="30" width="80" height="74" rx="9" fill="#E2A04A"/>
+        <path d="M86 30 H91 A9 9 0 0 1 100 39 V95 A9 9 0 0 1 91 104 H86 Z" fill="#9A6220" opacity="0.28"/>
+        <rect x="52" y="30" width="16" height="13" fill="#FFE3A8"/>
+        <rect x="30" y="42" width="60" height="40" rx="14" fill="#FFFAF0"/>
+        <g transform="translate(0 4)">${face}</g>
+        <path d="M34 98 V89 M30.5 92.5 L34 89 L37.5 92.5 M46 98 V89 M42.5 92.5 L46 89 L49.5 92.5" stroke="#7A4C14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+    },
+  };
+
   /** Karakter dalam koordinat 0..128 (tanpa elemen <svg> pembungkus). */
-  function figure(pose) {
+  function figure(pose, who) {
     const p = ARMS[pose] ? pose : 'wave';
+    const f = FRIENDS[who];
+    if (f) {
+      const tint = (t) => t.split(C.bodyDark).join(f.dark).split(C.body).join(f.body);
+      return tint(`<ellipse cx="60" cy="122" rx="30" ry="4" fill="${C.ink}" opacity="0.12"/>
+        <rect x="40" y="98" width="12" height="20" rx="6" fill="${C.bodyDark}"/><rect x="68" y="98" width="12" height="20" rx="6" fill="${C.bodyDark}"/>
+        ${ARMS[p]}`) + f.draw(eyes + FACES[p]);
+    }
     return `
       <ellipse cx="60" cy="122" rx="30" ry="4" fill="${C.ink}" opacity="0.12"/>
       <rect x="40" y="100" width="12" height="18" rx="6" fill="${C.bodyDark}"/>
@@ -50,11 +92,9 @@
       <rect x="16" y="12" width="88" height="92" rx="24" fill="none" stroke="${C.lime}" stroke-width="4"/>
       <rect x="22" y="18" width="76" height="80" rx="19" fill="${C.body}"/>
       <rect x="22" y="18" width="76" height="14" rx="7" fill="${C.bodyDark}" opacity="0.55"/>
-      <text x="60" y="29" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="500" fill="${C.lime}">fx</text>
+      <text x="60" y="29" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9" font-weight="500" fill="${C.lime}">fx</text>
       <rect x="30" y="36" width="60" height="44" rx="13" fill="${C.face}"/>
-      <circle cx="48" cy="54" r="5.5" fill="${C.ink}"/><circle cx="72" cy="54" r="5.5" fill="${C.ink}"/>
-      <circle cx="50" cy="52" r="1.8" fill="#fff"/><circle cx="74" cy="52" r="1.8" fill="#fff"/>
-      <circle cx="39" cy="64" r="4" fill="${C.cheek}" opacity="0.7"/><circle cx="81" cy="64" r="4" fill="${C.cheek}" opacity="0.7"/>
+      ${eyes}
       ${FACES[p]}
       <rect x="97" y="97" width="12" height="12" rx="2" fill="${C.lime}" stroke="${C.ink}" stroke-width="2"/>`;
   }
@@ -62,7 +102,7 @@
   function svg(pose = 'wave', opts = {}) {
     const cls = opts.className ? ` class="${opts.className}"` : '';
     const label = opts.label ? `role="img" aria-label="${opts.label}"` : 'aria-hidden="true"';
-    return `<svg${cls} viewBox="0 0 128 128" ${label} focusable="false">${figure(pose)}</svg>`;
+    return `<svg${cls} viewBox="0 0 128 128" ${label} focusable="false">${figure(pose, opts.who)}</svg>`;
   }
 
   /* ---------- Ilustrasi kartu level (320 x 180) ---------- */
@@ -75,7 +115,7 @@
 
   const cell = (x, y, w, h, fill, text, o = {}) => `
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${C.line}"/>
-    ${text ? `<text x="${o.right ? x + w - 6 : x + 6}" y="${y + h / 2 + 4}" text-anchor="${o.right ? 'end' : 'start'}" font-family="${o.mono ? 'JetBrains Mono, monospace' : 'Plus Jakarta Sans, sans-serif'}" font-size="${o.size || 10}" font-weight="${o.bold ? 700 : 500}" fill="${o.color || C.ink}">${text}</text>` : ''}`;
+    ${text ? `<text x="${o.right ? x + w - 6 : x + 6}" y="${y + h / 2 + 4}" text-anchor="${o.right ? 'end' : 'start'}" font-family="${o.mono ? 'Geist Mono, monospace' : 'Figtree, sans-serif'}" font-size="${o.size || 10}" font-weight="${o.bold ? 700 : 500}" fill="${o.color || C.ink}">${text}</text>` : ''}`;
 
   const ART = {
     pemula: () => `${bg('#EEF7E6')}
@@ -92,11 +132,11 @@
       <g transform="translate(30 26)">
         <rect x="58" y="34" width="8" height="100" rx="3" fill="#8A6A3A"/>
         <path d="M18 40 H96 L110 52 L96 64 H18 Z" fill="${C.body}"/>
-        <text x="58" y="56" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="${C.lime}">=IF(…)</text>
+        <text x="58" y="56" text-anchor="middle" font-family="Geist Mono, monospace" font-size="12" font-weight="700" fill="${C.lime}">=IF(…)</text>
         <path d="M110 76 H30 L16 88 L30 100 H110 Z" fill="#fff" stroke="${C.line}"/>
-        <text x="66" y="92" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" fill="${C.ink}">"Lulus" / "Ulang"</text>
+        <text x="66" y="92" text-anchor="middle" font-family="Figtree, sans-serif" font-size="11" font-weight="700" fill="${C.ink}">"Lulus" / "Ulang"</text>
         <rect x="40" y="106" width="44" height="22" rx="11" fill="${C.lime}"/>
-        <text x="62" y="121" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10" font-weight="800" fill="${C.ink}">LOGIKA</text>
+        <text x="62" y="121" text-anchor="middle" font-family="Figtree, sans-serif" font-size="10" font-weight="700" fill="${C.ink}">LOGIKA</text>
       </g>
       <g transform="translate(192 40) scale(0.98)">${figure('think')}</g>`,
     mahir: () => `${bg('#E4F1EC')}
@@ -106,7 +146,7 @@
         ${[34, 52, 46, 70, 88].map((h, i) => `<rect x="${20 + i * 26}" y="${112 - h}" width="16" height="${h}" rx="3" fill="${i === 4 ? C.body : '#9CCFB2'}"/>`).join('')}
         <path d="M28 70 L54 54 L80 60 L106 38 L132 20" fill="none" stroke="#E0A43A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="132" cy="20" r="5" fill="#E0A43A"/>
-        <text x="14" y="14" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="${C.body}">FILTER · SORT</text>
+        <text x="14" y="14" font-family="Geist Mono, monospace" font-size="10" font-weight="700" fill="${C.body}">FILTER · SORT</text>
       </g>
       <g transform="translate(192 40) scale(0.98)">${figure('cheer')}</g>`,
   };
@@ -121,7 +161,7 @@
     latihan: `<g transform="translate(8 36)">
         <rect width="92" height="74" rx="10" fill="${C.paper}" stroke="${C.line}"/>
         <rect x="10" y="10" width="72" height="14" rx="4" fill="#fff" stroke="${C.line}"/>
-        <text x="16" y="21" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="${C.body}">=COUNTIF(</text>
+        <text x="16" y="21" font-family="Geist Mono, monospace" font-size="9" font-weight="700" fill="${C.body}">=COUNTIF(</text>
         <rect x="10" y="32" width="34" height="12" rx="3" fill="#EEF7E6"/><rect x="48" y="32" width="34" height="12" rx="3" fill="#EEF7E6"/>
         <rect x="10" y="48" width="34" height="12" rx="3" fill="#EEF7E6"/><rect x="48" y="48" width="34" height="12" rx="3" fill="${C.lime}"/>
         <path d="M55 54 l4 4 l8 -8" stroke="${C.ink}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -131,23 +171,23 @@
         <path d="M18 14 H8 A10 10 0 0 0 20 34 M62 14 H72 A10 10 0 0 1 60 34" stroke="#B8862A" stroke-width="3" fill="none"/>
         <rect x="34" y="52" width="12" height="14" fill="#B8862A"/>
         <rect x="22" y="66" width="36" height="10" rx="3" fill="${C.bodyDark}"/>
-        <text x="40" y="34" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="15" font-weight="800" fill="#7A5514">XP</text>
+        <text x="40" y="34" text-anchor="middle" font-family="Figtree, sans-serif" font-size="15" font-weight="700" fill="#7A5514">XP</text>
         <path d="M78 6 l3 6 6 1 -4.5 4 1 6 -5.5 -3 -5.5 3 1 -6 -4.5 -4 6 -1 z" fill="${C.lime}" stroke="${C.ink}" stroke-width="1.2"/>
       </g>`,
     referensi: `<g transform="translate(6 40)">
         <path d="M4 10 Q26 2 50 10 V74 Q26 66 4 74 Z" fill="#fff" stroke="${C.line}" stroke-width="1.5"/>
         <path d="M50 10 Q74 2 96 10 V74 Q74 66 50 74 Z" fill="#fff" stroke="${C.line}" stroke-width="1.5"/>
         <path d="M50 10 V74" stroke="${C.body}" stroke-width="2"/>
-        <text x="12" y="30" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="${C.body}">SUM</text>
+        <text x="12" y="30" font-family="Geist Mono, monospace" font-size="9" font-weight="700" fill="${C.body}">SUM</text>
         <path d="M12 38 H42 M12 46 H36 M12 54 H40" stroke="${C.line}" stroke-width="3" stroke-linecap="round"/>
-        <text x="58" y="30" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#2F6F9A">Ctrl+T</text>
+        <text x="58" y="30" font-family="Geist Mono, monospace" font-size="9" font-weight="700" fill="#2F6F9A">Ctrl+T</text>
         <path d="M58 38 H88 M58 46 H80 M58 54 H86" stroke="${C.line}" stroke-width="3" stroke-linecap="round"/>
       </g>`,
     dataset: `<g transform="translate(16 30)">
         <ellipse cx="40" cy="12" rx="36" ry="10" fill="#D9ECF7" stroke="#2F6F9A" stroke-width="2"/>
         <path d="M4 12 V68 A36 10 0 0 0 76 68 V12" fill="#EAF4FA" stroke="#2F6F9A" stroke-width="2"/>
         <path d="M4 31 A36 10 0 0 0 76 31 M4 50 A36 10 0 0 0 76 50" fill="none" stroke="#2F6F9A" stroke-width="2"/>
-        <text x="40" y="44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#2F6F9A">.csv</text>
+        <text x="40" y="44" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="700" fill="#2F6F9A">.csv</text>
       </g>`,
   };
   const SCENE_POSE = { latihan: 'point', tantangan: 'cheer', referensi: 'think', dataset: 'wave' };
@@ -168,12 +208,21 @@
     star: '<path d="M14 3 l3.3 6.8 7.4 1 -5.4 5.2 1.3 7.4 -6.6 -3.5 -6.6 3.5 1.3 -7.4 -5.4 -5.2 7.4 -1 z" fill="#fff"/>',
     flame: '<path d="M14 3 C16 8 22 10 21 17 A7 7 0 0 1 7 17 C7 13 10 11 10 7 C12 9 13 11 13 13 C15 11 15 7 14 3 Z" fill="#fff"/>',
     book: '<path d="M4 6 Q9 4 14 7 V24 Q9 21 4 23 Z M24 6 Q19 4 14 7 V24 Q19 21 24 23 Z" fill="#fff"/>',
-    fx: '<text x="14" y="19" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="#fff">fx</text>',
+    fx: '<text x="14" y="19" text-anchor="middle" font-family="Geist Mono, monospace" font-size="12" font-weight="700" fill="#fff">fx</text>',
     grid: '<rect x="5" y="5" width="18" height="18" rx="3" fill="#fff"/><path d="M5 11 H23 M5 17 H23 M11 5 V23 M17 5 V23" stroke="CLR" stroke-width="1.6"/><path d="M13 14 l2 2 l4 -4" stroke="CLR" stroke-width="2" fill="none" stroke-linecap="round"/>',
     key: '<circle cx="10" cy="11" r="5.5" fill="none" stroke="#fff" stroke-width="3"/><path d="M14 15 L22 23 M18 19 L20.5 16.5 M20 21 L22.5 18.5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
-    hundred: '<text x="14" y="18.5" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#fff">100</text>',
+    hundred: '<text x="14" y="18.5" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="700" fill="#fff">100</text>',
     calendar: '<rect x="4" y="6" width="20" height="18" rx="3" fill="#fff"/><rect x="4" y="6" width="20" height="5" rx="2" fill="#fff"/><path d="M9 3 V8 M19 3 V8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M8 15 H11 M13 15 H16 M18 15 H20 M8 19 H11 M13 19 H16" stroke="CLR" stroke-width="2"/>',
     cap: '<path d="M14 5 L26 11 L14 17 L2 11 Z" fill="#fff"/><path d="M7 14 V19 C10 22 18 22 21 19 V14 L14 18 Z" fill="#fff"/><path d="M24 12 V19" stroke="#fff" stroke-width="1.8"/>',
+    db: '<path d="M5 7 V21 C5 23.2 9 25 14 25 C19 25 23 23.2 23 21 V7 Z" fill="#fff"/><ellipse cx="14" cy="7" rx="9" ry="3.6" fill="#fff" stroke="CLR" stroke-width="1.6"/><path d="M5 13 C5 15.2 9 17 14 17 C19 17 23 15.2 23 13 M5 18.4 C5 20.6 9 22.4 14 22.4 C19 22.4 23 20.6 23 18.4" stroke="CLR" stroke-width="1.6" fill="none"/>',
+    join: '<circle cx="10" cy="14" r="6.6" fill="none" stroke="#fff" stroke-width="2.8"/><circle cx="18" cy="14" r="6.6" fill="none" stroke="#fff" stroke-width="2.8"/><path d="M14 9 C16.4 11.6 16.4 16.4 14 19 C11.6 16.4 11.6 11.6 14 9 Z" fill="#fff"/>',
+    code: '<path d="M10 8 L4 14 L10 20 M18 8 L24 14 L18 20" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    chart: '<path d="M6 23 V15 M14 23 V6 M22 23 V11" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/>',
+    box: '<path d="M14 3 L24 8 V20 L14 25 L4 20 V8 Z" fill="#fff"/><path d="M4 8 L14 13 L24 8 M14 13 V25" stroke="CLR" stroke-width="1.8" fill="none" stroke-linejoin="round"/>',
+    truck: '<path d="M2 8 H16 V20 H2 Z M17 12 H22 L26 16 V20 H17 Z" fill="#fff"/><circle cx="8" cy="21" r="3" fill="#fff" stroke="CLR" stroke-width="1.8"/><circle cx="21" cy="21" r="3" fill="#fff" stroke="CLR" stroke-width="1.8"/>',
+    chain: '<rect x="3" y="10" width="13" height="8" rx="4" fill="none" stroke="#fff" stroke-width="2.8"/><rect x="12" y="10" width="13" height="8" rx="4" fill="none" stroke="#fff" stroke-width="2.8"/>',
+    calc: '<rect x="5" y="3" width="18" height="22" rx="3" fill="#fff"/><path d="M9 8 H19" stroke="CLR" stroke-width="3"/><path d="M9.5 14 H10.5 M13.5 14 H14.5 M17.5 14 H18.5 M9.5 19 H10.5 M13.5 19 H14.5 M17.5 19 H18.5" stroke="CLR" stroke-width="2.4" stroke-linecap="round"/>',
+    home: '<path d="M3 12 L14 4 L25 12 V24 H3 Z" fill="#fff"/><path d="M9 24 V15 H19 V24 M9 19.5 H19" stroke="CLR" stroke-width="1.8" fill="none"/>',
   };
 
   // Desain tiap badge: bentuk, warna, pose Sela, simbol, pita, dan hiasan.
@@ -194,6 +243,20 @@
     'hari-20': { shape: 'squircle', ring: ['#5DB4E8', '#2A7FB8'], fill: '#E0F1FB', pose: 'wave', glyph: 'calendar', ribbon: '20 hari', rib: '#1D5E8A' },
     'level-5': { shape: 'star', ring: ['#F3A64A', '#C96F12'], fill: '#FFEBD1', pose: 'cheer', glyph: 'star', ribbon: 'Level 5', rib: '#8F4D0A' },
     'level-max': { shape: 'burst', ring: ['#2E6B4E', '#0B3D2A'], fill: '#EEF9D9', pose: 'cheer', glyph: 'star', ribbon: 'Level max', rib: '#0B3D2A', crown: true, accent: '#C8F169' },
+    // Selaras SQL: keluarga biru, dibawakan Seqi.
+    'sql-mulai': { who: 'seqi', shape: 'squircle', ring: ['#6FA8F2', '#2B6BD0'], fill: '#E1EDFD', pose: 'wave', glyph: 'db', ribbon: 'Query 1', rib: '#164A99' },
+    'sql-dasar': { who: 'seqi', shape: 'hex', ring: ['#4FA3DD', '#1D5FC4'], fill: '#DDEFFB', pose: 'point', glyph: 'cap', ribbon: 'Dasar SQL', rib: '#144384' },
+    'sql-join': { who: 'seqi', shape: 'octa', ring: ['#7F8CF0', '#3F4BC4'], fill: '#E6E9FD', pose: 'think', glyph: 'join', ribbon: 'Join', rib: '#2B358F' },
+    'sql-tantang': { who: 'seqi', shape: 'diamond', ring: ['#3FB9D8', '#12738F'], fill: '#DBF3F9', pose: 'point', glyph: 'code', ribbon: '10 soal', rib: '#0D5469' },
+    'sql-proyek': { who: 'seqi', shape: 'shield', ring: ['#3B6FC0', '#173A75'], fill: '#DFE9F8', pose: 'cheer', glyph: 'chart', ribbon: 'Analis', rib: '#102A57' },
+    'sql-tamat': { who: 'seqi', shape: 'burst', ring: ['#5B9BFF', '#123E8A'], fill: '#E3EEFF', pose: 'cheer', glyph: 'trophy', ribbon: 'Tamat SQL', rib: '#0E2F69', crown: true, accent: '#9CC6FF' },
+    // Selaras Supply Chain: keluarga kuning dan arang, dibawakan Kardi.
+    'scm-mulai': { who: 'kardi', shape: 'squircle', ring: ['#FFD666', '#D99A00'], fill: '#FFF4D1', pose: 'wave', glyph: 'box', ribbon: 'Kirim 1', rib: '#6B4C00' },
+    'scm-dasar': { who: 'kardi', shape: 'hex', ring: ['#4A4E5A', '#26282F'], fill: '#FFF1C2', pose: 'point', glyph: 'chain', ribbon: 'Dasar SCM', rib: '#26282F' },
+    'scm-stok': { who: 'kardi', shape: 'octa', ring: ['#F7B733', '#B87400'], fill: '#FFEFC7', pose: 'think', glyph: 'home', ribbon: 'Stok', rib: '#7A4D00' },
+    'scm-tantang': { who: 'kardi', shape: 'diamond', ring: ['#FF9F4A', '#C25A0C'], fill: '#FFE9D4', pose: 'point', glyph: 'calc', ribbon: '10 soal', rib: '#7F3906' },
+    'scm-proyek': { who: 'kardi', shape: 'shield', ring: ['#FFC527', '#26282F'], fill: '#FFF6DC', pose: 'cheer', glyph: 'truck', ribbon: 'Gudang', rib: '#26282F' },
+    'scm-tamat': { who: 'kardi', shape: 'burst', ring: ['#FFD84D', '#C48A00'], fill: '#FFF3C9', pose: 'cheer', glyph: 'trophy', ribbon: 'Tamat SCM', rib: '#26282F', crown: true, accent: '#FFC527' },
   };
 
   // Desain lama per ikon, tetap dipakai untuk medali sertifikat.
@@ -204,6 +267,25 @@
     star: { shape: 'circle', ring: ['#E0953A', '#C77A1E'], fill: '#FCE8CF', pose: 'cheer', glyph: 'star' },
     flame: { shape: 'circle', ring: ['#D9705A', '#C4553A'], fill: '#FBE1D8', pose: 'wave', glyph: 'flame' },
     book: { shape: 'circle', ring: ['#8670C2', '#6B54A8'], fill: '#E9E2F6', pose: 'think', glyph: 'book' },
+    db: { who: 'seqi', shape: 'circle', ring: ['#5B9BFF', '#1D5FC4'], fill: '#E1EDFD', pose: 'cheer', glyph: 'db' },
+    box: { who: 'kardi', shape: 'circle', ring: ['#FFD24D', '#B98300'], fill: '#FFF4D1', pose: 'cheer', glyph: 'box' },
+    // Sertifikat per materi SQL (biru) dan Supply Chain (kuning, arang).
+    'cert-sql-101': { who: 'seqi', shape: 'circle', ring: ['#5B9BFF', '#1D5FC4'], fill: '#E1EDFD', pose: 'wave', glyph: 'db' },
+    'cert-sql-ringkas': { who: 'seqi', shape: 'hex', ring: ['#4FB3E8', '#1A6FA8'], fill: '#DDF1FB', pose: 'point', glyph: 'calc' },
+    'cert-sql-join': { who: 'seqi', shape: 'octa', ring: ['#7F8CF0', '#3F4BC4'], fill: '#E6E9FD', pose: 'think', glyph: 'join' },
+    'cert-sql-case': { who: 'seqi', shape: 'squircle', ring: ['#48BFD6', '#12738F'], fill: '#DBF3F9', pose: 'think', glyph: 'key' },
+    'cert-sql-subquery': { who: 'seqi', shape: 'shield', ring: ['#4C7FD0', '#173A75'], fill: '#DFE9F8', pose: 'point', glyph: 'code' },
+    'cert-sql-tanggal': { who: 'seqi', shape: 'circle', ring: ['#6CC0F0', '#2A7FB8'], fill: '#E0F1FB', pose: 'wave', glyph: 'calendar' },
+    'cert-sql-teks': { who: 'seqi', shape: 'hex', ring: ['#9A8CF0', '#5746B8'], fill: '#ECE8FD', pose: 'point', glyph: 'book' },
+    'cert-sql-window': { who: 'seqi', shape: 'octa', ring: ['#3D8BE0', '#124C96'], fill: '#DCEBFB', pose: 'think', glyph: 'grid' },
+    'cert-sql-bisnis': { who: 'seqi', shape: 'burst', ring: ['#5B9BFF', '#123E8A'], fill: '#E3EEFF', pose: 'cheer', glyph: 'chart' },
+    'cert-scm-dasar': { who: 'kardi', shape: 'circle', ring: ['#FFD24D', '#B98300'], fill: '#FFF4D1', pose: 'wave', glyph: 'chain' },
+    'cert-scm-persediaan': { who: 'kardi', shape: 'hex', ring: ['#F7B733', '#B87400'], fill: '#FFEFC7', pose: 'point', glyph: 'box' },
+    'cert-scm-gudang': { who: 'kardi', shape: 'squircle', ring: ['#5A5E6B', '#26282F'], fill: '#FFF1C2', pose: 'think', glyph: 'home' },
+    'cert-scm-pembelian': { who: 'kardi', shape: 'shield', ring: ['#FF9F4A', '#C25A0C'], fill: '#FFE9D4', pose: 'point', glyph: 'check' },
+    'cert-scm-kinerja': { who: 'kardi', shape: 'octa', ring: ['#FFC527', '#8A6100'], fill: '#FFF6DC', pose: 'think', glyph: 'chart' },
+    'cert-scm-perencanaan': { who: 'kardi', shape: 'hex', ring: ['#6B7080', '#33363F'], fill: '#FFF4D1', pose: 'wave', glyph: 'calendar' },
+    'cert-scm-distribusi': { who: 'kardi', shape: 'burst', ring: ['#FFD84D', '#C48A00'], fill: '#FFF3C9', pose: 'cheer', glyph: 'truck' },
   };
 
   const f1 = (n) => n.toFixed(1);
@@ -242,7 +324,7 @@
       <path d="M${f1(x - 7)} 95 L${f1(x + 4)} 95 L${f1(x + 4)} 111 L${f1(x - 7)} 111 L${f1(x - 2)} 103 Z" fill="${color}" opacity="0.75"/>
       <path d="M${f1(x + w + 7)} 95 L${f1(x + w - 4)} 95 L${f1(x + w - 4)} 111 L${f1(x + w + 7)} 111 L${f1(x + w + 2)} 103 Z" fill="${color}" opacity="0.75"/>
       <rect x="${f1(x)}" y="91" width="${f1(w)}" height="17" rx="3" fill="${color}"/>
-      <text x="60" y="103.2" text-anchor="middle" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="9.5" font-weight="800" letter-spacing="0.6" fill="#fff">${text.toUpperCase()}</text>
+      <text x="60" y="103.2" text-anchor="middle" font-family="Figtree, system-ui, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.6" fill="#fff">${text.toUpperCase()}</text>
     </g>`;
   }
 
@@ -277,11 +359,11 @@
       ${ticks}
       <path d="${outline(out, d.shape === 'flames' ? 40 : 46)}" fill="${d.fill}"/>
       ${shine}
-      <g transform="translate(29 ${d.ribbon ? 22 : 25}) scale(0.5)">${figure(d.pose)}</g>
+      <g transform="translate(29 ${d.ribbon ? 22 : 25}) scale(0.5)">${figure(d.pose, d.who)}</g>
       ${crown}${stars}${corner}
       ${d.ribbon ? ribbonSVG(d.ribbon, d.rib) : ''}
     </svg>`;
   }
 
-  global.Mascot = { svg, levelArt, scene, badge };
+  global.Mascot = { svg, figure, levelArt, scene, badge };
 })(window);

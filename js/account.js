@@ -27,6 +27,29 @@
   const fmtDate = (d) => new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   const fmtDateTime = (d) => new Date(d).toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const initial = (name, email) => ((name || email || '?').trim()[0] || '?').toUpperCase();
+  const escAttr = (s) => String(s).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  /** Isi lingkaran avatar: foto bila ada, kalau tidak huruf pertama nama. */
+  const avatarHTML = (user) => (user.avatar ? `<img src="${escAttr(user.avatar)}" alt="">` : escAttr(initial(user.name, user.email)));
+
+  /** Memotong foto jadi persegi 192px di peramban, sebelum disimpan. */
+  async function squarePhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 192;
+      const g = cv.getContext('2d');
+      g.fillStyle = '#fff'; // PNG transparan
+      g.fillRect(0, 0, 192, 192);
+      g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 192, 192);
+      return cv.toDataURL('image/jpeg', 0.86);
+    } catch (e) {
+      throw new Error('Foto ini tidak bisa dibaca. Pilih JPG, PNG, atau WebP.');
+    } finally { URL.revokeObjectURL(url); }
+  }
 
   function create(ctx) {
     const { main, esc, store, lessons, levels, gm } = ctx;
@@ -342,7 +365,7 @@
           </figure>
           <ul class="auth-points">
             <li>${ICON.check}<span>Progres latihan dan kuis tersimpan di akunmu, bukan hanya di satu peramban.</span></li>
-            <li>${ICON.check}<span>Level Pemula gratis. Menengah dan Mahir terbuka dengan paket 30 Hari atau Akses Penuh.</span></li>
+            <li>${ICON.check}<span>Level Pemula gratis. Menengah dan Mahir terbuka dengan paket 30 Hari atau Lifetime.</span></li>
             <li>${ICON.shield}<span>Kata sandi disimpan sebagai hash, tidak pernah sebagai teks biasa.</span></li>
           </ul>
         </aside>`;
@@ -587,6 +610,87 @@
       return `<p class="plan-save">Seharga ${times}× paket ${esc(short.name)}, tanpa batas waktu.</p>`;
     }
 
+    /** Tanya jawab paket, dipakai halaman harga utama dan halaman harga tiap produk. */
+    const priceFaq = () => `
+              <details><summary>Perlu akun untuk belajar yang gratis?</summary><p>Tidak wajib. Tanpa akun, progres tersimpan di peramban yang kamu pakai. Dengan akun, progres ikut tersimpan di akunmu sehingga aman bila kamu ganti perangkat.</p></details>
+              <details><summary>Apa bedanya 30 Hari dan Lifetime?</summary><p>Isinya sama: semua materi ${global.SELARAS_CONFIG.produk}. Paket 30 Hari berlaku 30 hari sejak pembayaran dikonfirmasi. Lifetime dibayar sekali dan tidak punya tanggal berakhir.</p></details>
+              <details><summary>Apakah ada tagihan otomatis?</summary><p>Tidak. Kedua paket dibayar sekali. Paket 30 Hari tidak diperpanjang otomatis; bila ingin lanjut, kamu bisa menambah 30 hari lagi atau pindah ke Lifetime.</p></details>
+              <details><summary>Apa yang terjadi saat paket 30 Hari habis?</summary><p>Akunmu kembali ke paket Gratis. Progres tidak hilang. Pelajaran Menengah dan Mahir terkunci lagi sampai kamu membeli paket lagi.</p></details>
+              <details><summary>Bisa bayar pakai apa?</summary><p>${CFG.testPayments
+                ? 'Saat ini pembayaran masih mode uji, jadi belum ada tagihan sungguhan.'
+                : 'QRIS, jadi bisa dari aplikasi bank atau e-wallet apa pun yang mendukung QRIS (GoPay, OVO, DANA, ShopeePay, m-banking). Selaras tidak pernah meminta data kartu atau rekeningmu.'}</p></details>
+              ${CFG.testPayments ? '' : `<details><summary>Kenapa nominalnya ada tambahan beberapa rupiah?</summary><p>Itu kode unik (1–999 rupiah) supaya pembayaranmu bisa dikenali di antara pembayaran lain. Bayar persis sebesar nominal yang tertera.</p></details>
+              <details><summary>Kapan paket aktif?</summary><p>Setelah pembayaran dicek dan dikonfirmasi secara manual. Kamu bisa melihat statusnya di halaman Akun.${contactText(' Bila lama belum aktif, ', ' dengan menyertakan nomor pesanan.')}</p></details>`}`;
+
+    /** Halaman harga Selaras utama (#/harga): satu pilihan paket, isi yang terbuka langsung terlihat. */
+    function portalPricing() {
+      const T = global.SELARAS_TRACKS;
+      const jalur = [
+        { id: 'excel', name: 'Excel', who: 'sela', on: lessons.filter((l) => CFG.freeLevels.includes(l.level)).length, all: lessons.length, ch: [10, 100], tail: ['', 'ujian tiap level'] },
+        ...[['sql', 'SQL', 'seqi'], ['scm', 'Supply Chain', 'kardi']].filter(([id]) => id !== 'scm' || global.SELARAS_CONFIG.scm).map(([id, name, who]) => {
+          const t = T[id];
+          const n = (cs) => cs.reduce((a, c) => a + c.chapters.reduce((b, h) => b + h.lessons.length, 0), 0);
+          const pf = t.projects.filter((x) => x.free).length;
+          return { id, name, who, on: n(t.courses.filter((c) => c.free)), all: n(t.courses), ch: [t.challenges.filter((c) => c.level === 'mudah').length, t.challenges.length], tail: [pf ? `${pf} proyek` : '', `${t.projects.length} proyek`] };
+        }),
+      ];
+      const first = CFG.plans.find((x) => x.id === Auth.plan() && x.price) || CFG.plans.find((x) => x.highlight) || CFG.plans[0];
+      const semua = jalur.length === 3 ? 'ketiga jalur' : 'kedua jalur';
+      main.innerHTML = `
+        <div class="container hg">
+          <header class="hg-head">
+            <h1 class="display" tabindex="-1">Satu paket untuk <em>${semua}.</em></h1>
+            <p class="lede">Pilih paketnya, lalu lihat pelajaran mana saja yang terbuka. Satu kotak berwarna berarti satu pelajaran yang bisa kamu buka.</p>
+          </header>
+          ${CFG.testPayments ? `<p class="test-banner">${ICON.lock}<span><strong>Pembayaran masih mode uji.</strong> Checkout bisa dicoba, tetapi tidak ada uang yang ditarik.</span></p>` : ''}
+          <div class="hg-main">
+            <section class="hg-isi" aria-label="Pelajaran yang terbuka">
+              <fieldset class="hg-pick"><legend class="visually-hidden">Pilih paket</legend>
+                ${CFG.plans.map((x) => `<label><input type="radio" name="hg-plan" value="${esc(x.id)}"${x === first ? ' checked' : ''}><span>${esc(x.name)}</span></label>`).join('')}
+              </fieldset>
+              <ul>${jalur.map((j) => `
+                <li data-p="${j.id}">
+                  <span class="hg-m">${global.Mascot ? global.Mascot.svg('wave', { who: j.who }) : ''}</span>
+                  <div><h2>${j.name}</h2><p class="hg-n"></p>
+                    <div class="hg-sel" aria-hidden="true">${Array.from({ length: j.all }, (_, i) => `<i${i < j.on ? ' class="is-free"' : ` style="--d:${(i - j.on) * 9}ms"`}></i>`).join('')}</div>
+                    <p class="hg-x"></p></div>
+                </li>`).join('')}</ul>
+            </section>
+            <section class="hg-nota" aria-live="polite" aria-label="Rincian paket"></section>
+          </div>
+          <section class="hg-bayar" aria-labelledby="hg-b">
+            <h2 id="hg-b">Cara bayarnya</h2>
+            <ol><li><strong>Pilih paket</strong><span>Masuk ke akunmu, lalu nominal dan kode QRIS muncul.</span></li><li><strong>Scan QRIS</strong><span>Dari aplikasi bank atau e-wallet apa pun yang mendukung QRIS.</span></li><li><strong>Tunggu dicek</strong><span>Pembayaran dicek manual. Statusnya terlihat di halaman Akun.</span></li></ol>
+          </section>
+          <section class="faq po-faq" aria-labelledby="faq-h"><h2 id="faq-h">Soal paket <em>dan pembayaran.</em></h2><div>${priceFaq()}</div></section>
+        </div>`;
+      const root = main.querySelector('.hg-main');
+      const show = (id) => {
+        const x = CFG.plans.find((q) => q.id === id);
+        const paid = x.price > 0;
+        root.classList.toggle('is-full', paid);
+        root.querySelectorAll('.hg-isi li').forEach((li, i) => {
+          const j = jalur[i];
+          li.querySelector('.hg-n').textContent = paid ? `Semua ${j.all} pelajaran` : `${j.on} dari ${j.all} pelajaran`;
+          li.querySelector('.hg-x').textContent = [paid ? `${j.ch[1]} tantangan` : `${j.ch[0]} dari ${j.ch[1]} tantangan`, j.tail[paid ? 1 : 0]].filter(Boolean).join(', ');
+        });
+        const rows = [
+          ...jalur.map((j) => [j.name, paid ? 'Semua materi' : 'Materi dasar']),
+          ['Masa aktif', !paid ? 'Selamanya' : x.lifetime ? 'Tanpa batas waktu' : `${x.days} hari`],
+          ['Tagihan otomatis', 'Tidak ada'],
+          ...(x.lifetime ? [['Pelajaran baru nanti', 'Termasuk']] : []),
+        ];
+        root.querySelector('.hg-nota').innerHTML = `
+          <h2>Paket ${esc(x.name)}</h2><p>${esc(x.blurb)}</p>
+          <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+          <p class="hg-total"><span>Total</span><strong>${paid ? rupiah(x.price) : 'Rp0'}</strong></p>
+          ${planCTA({ ...x, highlight: false })}`;
+      };
+      root.addEventListener('change', (e) => { if (e.target.name === 'hg-plan') show(e.target.value); });
+      show(first.id);
+      return 'Harga';
+    }
+
     function pricing() {
       const testNote = CFG.testPayments
         ? `<p class="test-banner">${ICON.lock}<span><strong>Pembayaran masih mode uji.</strong> Checkout bisa dicoba dari awal sampai akhir, tetapi tidak ada uang yang ditarik.</span></p>`
@@ -604,7 +708,7 @@
             <header class="pricing-head">
               <p class="eyebrow">Harga</p>
               <h1 class="display" tabindex="-1">Mulai gratis. <em>Buka semua level</em> saat kamu siap.</h1>
-              <p class="lede">Harga dibuat untuk pelajar dan mahasiswa. Level Pemula selalu gratis, jadi kamu bisa mencoba cara belajarnya dulu.</p>
+              <p class="lede">Satu paket membuka Selaras ${global.SELARAS_CONFIG.produk} sekaligus, dengan satu akun dan satu XP. Level Pemula di ${global.SELARAS_CONFIG.scm ? 'ketiganya' : 'keduanya'} selalu gratis.</p>
             </header>
             ${testNote}
             <div class="plans">
@@ -623,7 +727,7 @@
             <section class="compare" aria-labelledby="cmp-h">
               <h2 id="cmp-h" class="compare-title">Apa saja yang terbuka</h2>
               <div class="compare-table" role="table" aria-label="Perbandingan paket">
-                <div class="ct-row ct-head" role="row"><span role="columnheader">Materi</span><span role="columnheader">Gratis</span><span role="columnheader">30 Hari / Akses Penuh</span></div>
+                <div class="ct-row ct-head" role="row"><span role="columnheader">Materi</span><span role="columnheader">Gratis</span><span role="columnheader">30 Hari / Lifetime</span></div>
                 ${rows.map(([name, desc, free, paid]) => `
                   <div class="ct-row" role="row">
                     <span role="cell"><strong>${name}</strong><small>${desc}</small></span>
@@ -635,15 +739,7 @@
 
             <section class="faq" aria-labelledby="faq-h">
               <h2 id="faq-h" class="compare-title">Pertanyaan yang sering muncul</h2>
-              <details><summary>Perlu akun untuk belajar yang gratis?</summary><p>Tidak wajib. Tanpa akun, progres tersimpan di peramban yang kamu pakai. Dengan akun, progres ikut tersimpan di akunmu sehingga aman bila kamu ganti perangkat.</p></details>
-              <details><summary>Apa bedanya 30 Hari dan Akses Penuh?</summary><p>Isinya sama: semua 34 pelajaran. Paket 30 Hari berlaku 30 hari sejak pembayaran dikonfirmasi. Akses Penuh dibayar sekali dan tidak punya tanggal berakhir.</p></details>
-              <details><summary>Apakah ada tagihan otomatis?</summary><p>Tidak. Kedua paket dibayar sekali. Paket 30 Hari tidak diperpanjang otomatis; bila ingin lanjut, kamu bisa menambah 30 hari lagi atau pindah ke Akses Penuh.</p></details>
-              <details><summary>Apa yang terjadi saat paket 30 Hari habis?</summary><p>Akunmu kembali ke paket Gratis. Progres tidak hilang. Pelajaran Menengah dan Mahir terkunci lagi sampai kamu membeli paket lagi.</p></details>
-              <details><summary>Bisa bayar pakai apa?</summary><p>${CFG.testPayments
-                ? 'Saat ini pembayaran masih mode uji, jadi belum ada tagihan sungguhan.'
-                : 'QRIS, jadi bisa dari aplikasi bank atau e-wallet apa pun yang mendukung QRIS (GoPay, OVO, DANA, ShopeePay, m-banking). Selaras tidak pernah meminta data kartu atau rekeningmu.'}</p></details>
-              ${CFG.testPayments ? '' : `<details><summary>Kenapa nominalnya ada tambahan beberapa rupiah?</summary><p>Itu kode unik (1–999 rupiah) supaya pembayaranmu bisa dikenali di antara pembayaran lain. Bayar persis sebesar nominal yang tertera.</p></details>
-              <details><summary>Kapan paket aktif?</summary><p>Setelah pembayaran dicek dan dikonfirmasi secara manual. Kamu bisa melihat statusnya di halaman Akun.${contactText(' Bila lama belum aktif, ', ' dengan menyertakan nomor pesanan.')}</p></details>`}
+              ${priceFaq()}
             </section>
           </div>
         </section>`;
@@ -722,7 +818,7 @@
         location.replace('#/masuk');
         return 'Pembayaran';
       }
-      // Pemilik Akses Penuh sudah punya semua; tidak ada yang perlu dibeli.
+      // Pemilik Lifetime sudah punya semua; tidak ada yang perlu dibeli.
       if (Auth.isLifetime()) { checkoutDone(Auth.planInfo(), false); return 'Pembayaran'; }
       // Mode uji tidak punya perpanjangan; pembayaran QRIS menambah masa aktif yang masih berjalan.
       if (CFG.testPayments && Auth.plan() === plan.id) { checkoutDone(plan, false); return 'Pembayaran'; }
@@ -731,7 +827,7 @@
       const renewing = Auth.plan() !== 'free' && until && new Date(until).getTime() > Date.now();
       const start = renewing && !CFG.testPayments ? new Date(until) : new Date();
       const end = plan.lifetime ? null : new Date(start.getTime() + plan.days * 864e5);
-      const title = plan.lifetime ? 'Beli Akses Penuh'
+      const title = plan.lifetime ? 'Beli paket Lifetime'
         : renewing && Auth.plan() === plan.id ? 'Tambah 30 hari akses' : `Beli akses ${plan.name}`;
       const methods = [
         { id: 'qris', name: 'QRIS', desc: 'Scan dari aplikasi bank atau e-wallet apa pun', icon: ICON.qris },
@@ -763,7 +859,7 @@
                 <div class="form-alert" role="alert" hidden></div>
                 <section class="co-step">
                   <h2 class="co-h"><span class="co-n">1</span>Akun</h2>
-                  <p class="co-account"><span class="avatar">${esc(initial(user.name, user.email))}</span><span><strong>${esc(user.name || 'Tanpa nama')}</strong><small>${esc(user.email)}</small></span></p>
+                  <p class="co-account"><span class="avatar">${avatarHTML(user)}</span><span><strong>${esc(user.name || 'Tanpa nama')}</strong><small>${esc(user.email)}</small></span></p>
                 </section>
                 <section class="co-step">
                   <h2 class="co-h"><span class="co-n">2</span>Metode pembayaran</h2>
@@ -1064,7 +1160,7 @@
         <section class="account">
           <div class="container">
             <header class="acct-head">
-              <span class="avatar avatar-lg" aria-hidden="true">${esc(initial(user.name, user.email))}</span>
+              <span class="avatar avatar-lg" aria-hidden="true">${avatarHTML(user)}</span>
               <div class="acct-id">
                 <h1 class="acct-name" tabindex="-1">${esc(user.name || 'Tanpa nama')}</h1>
                 <p class="acct-email">${esc(user.email)}</p>
@@ -1075,7 +1171,7 @@
             ${Auth.isLocalMode() ? localModeNote() : ''}
             <div class="acct-layout">
               <div class="acct-main">
-                ${gm ? gm.levelCard(`<a class="gm-lv-link" href="#/peringkat">Peringkat, tangga level, dan ${gm.achievementCount()} pencapaian →</a>`) : ''}
+                ${gm ? gm.levelCard(`<a class="gm-lv-link" href="#/komunitas">Peringkat, tangga level, dan ${gm.achievementCount()} pencapaian →</a>`) : ''}
                 <section class="acct-card acct-prog" aria-labelledby="ac-prog">
                   <div class="acct-card-head">
                     <h2 id="ac-prog" class="acct-h">Progres</h2>
@@ -1087,6 +1183,18 @@
                 </section>
                 <section class="acct-card acct-settings" aria-labelledby="ac-set">
                   <h2 id="ac-set" class="acct-h">Pengaturan akun</h2>
+                  <div class="set-row">
+                    <div class="set-meta"><h3>Foto profil</h3><p>JPG, PNG, atau WebP. Foto dipotong persegi dan hanya kamu yang melihatnya; papan peringkat tetap tanpa foto.</p></div>
+                    <div class="set-body av-edit">
+                      <span class="avatar avatar-lg" aria-hidden="true">${avatarHTML(user)}</span>
+                      <div>
+                        <label class="btn btn-ghost btn-sm" for="a-photo">${user.avatar ? 'Ganti foto' : 'Pilih foto'}</label>
+                        <input class="av-input" id="a-photo" type="file" accept="image/jpeg,image/png,image/webp">
+                        ${user.avatar ? '<button class="btn btn-ghost btn-sm" type="button" data-act="photo-del">Hapus</button>' : ''}
+                        <p class="form-alert" role="status" data-photo-alert hidden></p>
+                      </div>
+                    </div>
+                  </div>
                   <div class="set-row">
                     <div class="set-meta"><h3>Profil</h3><p>Di papan peringkat hanya nama depan dan inisial nama belakang yang tampil.</p></div>
                     <form class="acct-form" data-form="name" novalidate>
@@ -1147,12 +1255,12 @@
                 <section class="acct-card acct-plan" aria-labelledby="ac-plan">
                   <h2 id="ac-plan" class="acct-h">Paket</h2>
                   ${planId === 'free'
-                    ? `<p class="acct-big">Gratis</p><p class="acct-muted">Level Pemula terbuka. Menengah dan Mahir butuh paket 30 Hari atau Akses Penuh.</p><a class="btn btn-primary btn-sm" href="#/harga">Lihat paket</a>`
+                    ? `<p class="acct-big">Gratis</p><p class="acct-muted">Level Pemula terbuka. Menengah dan Mahir butuh paket 30 Hari atau Lifetime.</p><a class="btn btn-primary btn-sm" href="#/harga">Lihat paket</a>`
                     : Auth.isLifetime()
                       ? `<p class="acct-big">${esc(plan.name)}</p><p class="acct-muted">Aktif <strong>selamanya</strong>. Semua level terbuka, termasuk pelajaran baru nanti.</p>
                          ${CFG.testPayments ? '<div class="acct-actions"><button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button></div>' : ''}`
                       : `<p class="acct-big">${esc(plan.name)}</p><p class="acct-muted">Aktif sampai <strong>${fmtDate(until)}</strong>. Semua level terbuka.</p>
-                       <div class="acct-actions"><a class="btn btn-primary btn-sm" href="#/langganan/selamanya">Pindah ke Akses Penuh</a>
+                       <div class="acct-actions"><a class="btn btn-primary btn-sm" href="#/langganan/selamanya">Pindah ke Lifetime</a>
                        ${CFG.testPayments ? '<button class="btn btn-quiet btn-sm" type="button" data-act="downgrade">Kembali ke Gratis (uji)</button>' : '<a class="btn btn-ghost btn-sm" href="#/langganan/bulanan">Tambah 30 hari</a>'}</div>`}
                   ${CFG.testPayments || Auth.isLocalMode() ? '' : '<div class="acct-orders" data-orders hidden></div>'}
                 </section>
@@ -1170,6 +1278,27 @@
         if (yes && head && head.isConnected) head.insertAdjacentHTML('beforeend', '<a class="btn btn-primary btn-sm" href="#/admin">Dashboard admin</a>');
       }).catch(() => {});
       if (root.querySelector('#a-new')) bindStrength(root, 'a-new');
+
+      const photoIn = root.querySelector('#a-photo');
+      const savePhoto = async (make, notice) => {
+        const box = root.querySelector('[data-photo-alert]');
+        box.className = 'form-alert is-info'; box.hidden = false; box.textContent = 'Menyimpan foto…';
+        try {
+          const data = await make();
+          sessionStorage.setItem(NOTICE_KEY, notice);
+          await Auth.updateAvatar(data);
+        } catch (err) {
+          sessionStorage.removeItem(NOTICE_KEY);
+          box.className = 'form-alert'; box.textContent = err.message;
+          photoIn.value = '';
+        }
+      };
+      photoIn.addEventListener('change', () => {
+        const f = photoIn.files[0];
+        if (f) savePhoto(() => squarePhoto(f), 'Foto profil tersimpan.');
+      });
+      const photoDel = root.querySelector('[data-act="photo-del"]');
+      if (photoDel) photoDel.addEventListener('click', () => savePhoto(async () => '', 'Foto profil dihapus.'));
 
       const nameForm = root.querySelector('[data-form="name"]');
       nameForm.addEventListener('submit', async (e) => {
@@ -1288,13 +1417,14 @@
               <div>
                 <p class="acct-h">Admin</p>
                 <h1 class="acct-name" tabindex="-1">Konfirmasi pesanan</h1>
-                <p class="acct-muted">Cocokkan nominal dengan mutasi QRIS, lalu terima. Paket langsung aktif: 30 Hari menambah 30 hari, Akses Penuh tanpa batas.</p>
+                <p class="acct-muted">Cocokkan nominal dengan mutasi QRIS, lalu terima. Paket langsung aktif: 30 Hari menambah 30 hari, Lifetime tanpa batas.</p>
               </div>
               <button class="btn btn-ghost btn-sm" type="button" data-act="reload">Muat ulang</button>
             </header>
             <div class="admin-tabs" role="tablist" aria-label="Jenis pesanan">
               <button type="button" role="tab" data-scope="open" aria-selected="true">Perlu dicek</button>
               <button type="button" role="tab" data-scope="done" aria-selected="false">Riwayat</button>
+              <button type="button" role="tab" data-scope="masukan" aria-selected="false">Masukan</button>
             </div>
             <div class="admin-body" data-admin-body aria-live="polite"><p class="acct-muted">Memuat…</p></div>
           </div>
@@ -1325,8 +1455,15 @@
       async function load() {
         body.innerHTML = '<p class="acct-muted">Memuat…</p>';
         try {
-          const list = await Auth.rpc('admin_list_orders', { p_scope: scope });
-          if (!body.isConnected) return;
+          const now = scope;
+          const list = await (now === 'masukan' ? Auth.rpc('admin_list_feedback').catch((e) => { throw e.code === 'disabled' ? new Error('Masukan belum aktif. Jalankan patch-komunitas.sql di Supabase.') : e; }) : Auth.rpc('admin_list_orders', { p_scope: now }));
+          if (!body.isConnected || now !== scope) return;
+          if (now === 'masukan') {
+            body.innerHTML = list.length
+              ? `<ul class="admin-list">${list.map((f) => `<li class="admin-order"><div class="ao-main"><p class="ao-who"><strong>${esc(f.full_name || 'Tanpa nama')}</strong> · ${esc(f.topic)} · ${esc(ago(f.created_at))}</p><p class="ao-msg">${esc(f.message)}</p></div></li>`).join('')}</ul>`
+              : '<p class="acct-muted">Belum ada masukan.</p>';
+            return;
+          }
           body.innerHTML = list.length
             ? `<ul class="admin-list">${list.map(row).join('')}</ul>`
             : `<p class="acct-muted">${scope === 'open' ? 'Belum ada pesanan yang perlu dicek.' : 'Belum ada riwayat.'}</p>`;
@@ -1407,9 +1544,9 @@
       const planId = Auth.plan();
       const ico = (d) => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`;
       slot.innerHTML = `<div class="nav-menu">
-        <button type="button" class="nav-user" aria-expanded="false" aria-controls="nav-dd" aria-label="Menu akun ${esc(user.name || user.email)}"><span class="avatar avatar-sm" aria-hidden="true">${esc(initial(user.name, user.email))}</span><span class="nav-user-name">${esc((user.name || user.email).split(' ')[0])}</span>${planId !== 'free' ? '<span class="plan-chip is-pro is-tiny">Pro</span>' : ''}<svg class="nav-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>
+        <button type="button" class="nav-user" aria-expanded="false" aria-controls="nav-dd" aria-label="Menu akun ${esc(user.name || user.email)}"><span class="avatar avatar-sm" aria-hidden="true">${avatarHTML(user)}</span><span class="nav-user-name">${esc((user.name || user.email).split(' ')[0])}</span>${planId !== 'free' ? '<span class="plan-chip is-pro is-tiny">Pro</span>' : ''}<svg class="nav-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>
         <div class="nav-dd" id="nav-dd" hidden>
-          <div class="nav-dd-head"><span class="avatar" aria-hidden="true">${esc(initial(user.name, user.email))}</span><div><strong>${esc(user.name || 'Pengguna Selaras')}</strong><span>${esc(user.email)}</span></div></div>
+          <div class="nav-dd-head"><span class="avatar" aria-hidden="true">${avatarHTML(user)}</span><div><strong>${esc(user.name || 'Pengguna Selaras')}</strong><span>${esc(user.email)}</span></div></div>
           <a href="#/dashboard" data-nav="dashboard">${ico('M3 3h6v8H3zM11 3h6v5h-6zM11 10h6v7h-6zM3 13h6v4H3z')}Dashboard</a>
           <a href="#/profil" data-nav="profil">${ico('M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 17c.8-3 3.4-4.5 6.5-4.5s5.7 1.5 6.5 4.5')}Profil saya</a>
           <a href="#/sertifikat" data-nav="sertifikat">${ico('M5 3h10v9H5zM7.5 12l-1 5 3.5-2 3.5 2-1-5M8 6.5h4M8 9h4')}Sertifikat</a>
@@ -1445,12 +1582,13 @@
         return;
       }
       if (e.target.closest('#nav-dd a')) { closeNavMenu(false); return; }
-      if (!e.target.closest('#nav-dd')) closeNavMenu(false);
     });
+    // pointerdown: di iOS, ketukan pada area kosong tidak selalu menghasilkan click di document.
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#nav-account')) closeNavMenu(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('#nav-dd:not([hidden])')) closeNavMenu(true); });
     global.addEventListener('hashchange', () => closeNavMenu(false));
 
-    return { signIn, signUp, forgot, newPassword, pricing, checkout, payment, account, admin, lockedLesson, renderNav };
+    return { signIn, signUp, forgot, newPassword, pricing, portalPricing, checkout, payment, account, admin, lockedLesson, renderNav };
   }
 
   global.SelarasAccount = { create };

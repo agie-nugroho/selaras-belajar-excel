@@ -3,22 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://gvvotdudovfgcuxkqusp.supabase.co wss://gvvotdudovfgcuxkqusp.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://gvvotdudovfgcuxkqusp.supabase.co wss://gvvotdudovfgcuxkqusp.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>Selaras — Belajar Excel, sel demi sel</title>
-  <meta name="description" content="Selaras: platform belajar Excel berbahasa Indonesia. 34 pelajaran dari pemula sampai mahir, masing-masing dengan materi singkat, contoh rumus bergerak, latihan rumus interaktif, dan kuis.">
+  <title>Selaras: Belajar Excel, SQL, dan Supply Chain</title>
+  <meta name="description" content="Belajar Excel, SQL, dan Supply Chain dalam bahasa Indonesia. Materi singkat dengan latihan rumus, query SQL, hitungan stok, dan kuis yang langsung diperiksa di browser.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#0B3D2A">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Selaras — Belajar Excel, sel demi sel">
-  <meta property="og:description" content="34 pelajaran Excel berbahasa Indonesia dengan contoh rumus bergerak, latihan rumus interaktif, kuis, XP, dan pencapaian.">
+  <meta property="og:title" content="Selaras: Belajar Excel, SQL, dan Supply Chain">
+  <meta property="og:description" content="Belajar Excel, SQL, dan Supply Chain dalam bahasa Indonesia, dengan latihan yang langsung diperiksa di browser.">
   <meta property="og:locale" content="id_ID">
   <meta property="og:site_name" content="Selaras">
   <meta property="og:url" content="https://selaras.my.id/">
   <meta property="og:image" content="https://selaras.my.id/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Selaras: Belajar Excel, sel demi sel.">
+  <meta property="og:image:alt" content="Selaras">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://selaras.my.id/og-image.png">
   <link rel="canonical" href="https://selaras.my.id/">
@@ -28,7 +28,7 @@
   <script src="js/boot.js"></script>
   <style>
     /* Layar muat: gayanya ditulis di sini karena CSS utama baru tiba bersama JavaScript. */
-    .boot-splash{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#F7F5F0;color:#3B4741;font:500 14px/1.5 'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif;transition:opacity .35s ease,visibility .35s}
+    .boot-splash{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#EEECE5;color:#3B4741;font:500 14px/1.5 'Figtree','Segoe UI',system-ui,sans-serif;transition:opacity .35s ease,visibility .35s}
     html[data-theme="dark"] .boot-splash{background:#0F1512;color:#BFCBC4}
     .boot-splash.is-done{opacity:0;visibility:hidden;pointer-events:none}
     .bs-inner{display:grid;justify-items:center;gap:18px;text-align:center;padding:24px}
@@ -72,6 +72,18 @@
         <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect class="bm-bg" width="32" height="32" rx="8"/><rect class="bm-cell" x="17" y="7" width="8" height="8" rx="1.5"/><path class="bm-grid" d="M7 16h18M16 7v18"/></svg>
         <span class="brand-word">Selaras</span>
       </a>
+      <div class="prod" id="prod">
+        <button type="button" class="prod-btn" id="prod-btn" aria-expanded="false" aria-controls="prod-menu" aria-haspopup="true">
+          <span class="visually-hidden">Produk aktif: </span><span class="prod-name" id="prod-name">Excel</span>
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
+        </button>
+        <div class="prod-menu" id="prod-menu" hidden>
+          <p class="prod-h">Pilih produk Selaras</p>
+          <a href="#/excel" data-prod="excel"><span class="prod-ico is-excel" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/></svg></span><span><b>Selaras Excel</b><small>Rumus · PivotTable · Dashboard</small></span></a>
+          <a href="#/sql" data-prod="sql"><span class="prod-ico is-sql" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span><span><b>Selaras SQL</b><small>Query · JOIN · Window function</small></span></a>
+          <a href="#/scm" data-prod="scm"><span class="prod-ico is-scm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span><span><b>Selaras Supply Chain</b><small>Persediaan · Pemasok · KPI</small></span></a>
+        </div>
+      </div>
       <button class="theme-toggle" type="button" id="theme-toggle" aria-pressed="false" title="Ganti tema terang/gelap">
         <span class="visually-hidden">Mode gelap</span>
         <svg class="ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -83,13 +95,13 @@
       </button>
       <nav id="site-nav" class="site-nav" aria-label="Navigasi utama">
         <div class="nav-links">
-          <a href="#/" data-nav="home">Beranda</a>
+          <a href="#/excel" data-nav="home">Beranda</a>
           <a href="#/belajar" data-nav="belajar">Belajar</a>
           <a href="#/latihan" data-nav="latihan">Latihan</a>
           <a href="#/tantangan" data-nav="tantangan">Tantangan</a>
           <a href="#/referensi" data-nav="referensi">Referensi</a>
           <a href="#/dataset" data-nav="dataset">Dataset</a>
-          <a href="#/harga" data-nav="harga">Harga</a>
+          <a href="#/excel/harga" data-nav="harga">Harga</a>
         </div>
         <div class="nav-tools">
           <span class="nav-progress" id="nav-progress" aria-live="polite"></span>
@@ -109,7 +121,7 @@
           <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect class="bm-bg" width="32" height="32" rx="8"/><rect class="bm-cell" x="17" y="7" width="8" height="8" rx="1.5"/><path class="bm-grid" d="M7 16h18M16 7v18"/></svg>
           <span class="brand-word">Selaras</span>
         </a>
-        <p>Belajar Excel, sel demi sel. Materi berbahasa Indonesia dari pemula sampai mahir.</p>
+        <p>Belajar Excel, SQL, dan Supply Chain dengan materi berbahasa Indonesia.</p>
       </div>
       <nav class="footer-nav" aria-label="Navigasi footer">
         <p class="footer-h">Belajar</p>
@@ -124,7 +136,7 @@
         <a href="#/referensi">Referensi</a>
         <a href="#/dataset">Dataset</a>
         <a href="#/harga">Harga</a>
-        <a href="#/peringkat">Peringkat</a>
+        <a href="#/komunitas">Komunitas</a>
       </nav>
       <nav class="footer-nav" aria-label="Informasi">
         <p class="footer-h">Info</p>
@@ -140,7 +152,7 @@
   </footer>
 
   <nav class="tabbar" aria-label="Menu cepat">
-    <a href="#/" data-nav="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg><span>Beranda</span></a>
+    <a href="#/excel" data-nav="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg><span>Beranda</span></a>
     <a href="#/belajar" data-nav="belajar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13"/></svg><span>Belajar</span></a>
     <a href="#/latihan" data-nav="latihan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.5h16M9.5 4v16M13 15l1.5 1.5 3-3"/></svg><span>Latihan</span></a>
     <a href="#/tantangan" data-nav="tantangan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 14v4M8.5 20h7"/></svg><span>Tantangan</span></a>

@@ -127,7 +127,7 @@ set search_path = ''
 as $$
 declare
   v_paket text := case new.plan when 'bulanan' then '30 Hari'
-                                when 'selamanya' then 'Akses Penuh'
+                                when 'selamanya' then 'Lifetime'
                                 else new.plan end;
   v_rp    text := 'Rp' || replace(to_char(new.amount, 'FM999,999,999'), ',', '.');
   v_jam   text := to_char(coalesce(new.claimed_at, now()) at time zone 'Asia/Jakarta', 'DD-MM-YYYY HH24:MI') || ' WIB';
