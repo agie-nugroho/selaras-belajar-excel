@@ -1712,7 +1712,7 @@ body:is([data-page="home"], [data-page="portal"]) .theme-toggle:hover { color: #
 .ach-prog i { display: block; height: 100%; background: var(--fill, var(--accent)); border-radius: inherit; }
 .ach-num { font-size: var(--fs-2xs); color: var(--ink-3); font-variant-numeric: tabular-nums; margin-top: 3px; }
 
-.lv-chip { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; font-size: var(--fs-2xs); font-weight: 700; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: var(--paper-2); color: var(--ink-2); font-variant-numeric: tabular-nums; vertical-align: middle; }
+.lv-chip { display: inline-grid; place-items: center; min-width: 26px; padding: 0 4px; height: 26px; flex: none; font-size: var(--fs-2xs); font-weight: 700; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: var(--paper-2); color: var(--ink-2); font-variant-numeric: tabular-nums; vertical-align: middle; }
 .lv-chip.lv-2, .lv-chip.lv-3 { background: var(--mint); color: var(--deep); }
 .lv-chip.lv-4, .lv-chip.lv-5 { background: #A9DCC0; color: var(--deeper); }
 .lv-chip.lv-6, .lv-chip.lv-7 { background: var(--fill, var(--accent)); color: #fff; }

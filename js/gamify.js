@@ -5,24 +5,24 @@
  * progres belajar dan XP, jadi ikut tersinkron ke akun bersama progres.
  *
  * Level dihitung dari total XP yang pernah didapat (bukan saldo), sehingga membuka
- * petunjuk tidak membuat level turun. XP maksimal kurikulum saat ini 1.600
- * (44 latihan × 20 + 69 soal kuis × 10 + bonus sambutan 30).
+ * petunjuk tidak membuat level turun. Ada 100 level; ambang XP-nya ada di LEVELS di bawah.
  */
 (function (global) {
   'use strict';
 
-  const LEVELS = [
-    { n: 1, name: 'Sel Kosong', min: 0 },
-    { n: 2, name: 'Pengetik Data', min: 60 },
-    { n: 3, name: 'Perumus Muda', min: 150 },
-    { n: 4, name: 'Penjinak Referensi', min: 280 },
-    { n: 5, name: 'Analis Fungsi', min: 440 },
-    { n: 6, name: 'Ahli Logika', min: 620 },
-    { n: 7, name: 'Pemburu Lookup', min: 820 },
-    { n: 8, name: 'Arsitek Array', min: 1040 },
-    { n: 9, name: 'Master Spreadsheet', min: 1280 },
-    { n: 10, name: 'Selaras Pro', min: 1500 },
-  ];
+  // 100 level dalam 10 tingkat; tiap tingkat 10 level (mis. "Ahli Logika III").
+  // Ambang XP: (n-1)² + 25(n-1), dibulatkan ke 5. Level 100 = 12.275 XP, kira-kira 90% XP semua materi
+  // (Excel, tantangan, latihan per fungsi, SQL, Supply Chain ±13.500 XP).
+  const TIER_NAMES = ['Sel Kosong', 'Pengetik Data', 'Perumus Muda', 'Penjinak Referensi', 'Analis Fungsi',
+    'Ahli Logika', 'Pemburu Lookup', 'Arsitek Array', 'Master Spreadsheet', 'Selaras Pro'];
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  const xpMin = (n) => Math.round(((n - 1) ** 2 + 25 * (n - 1)) / 5) * 5;
+  const LEVELS = Array.from({ length: 100 }, (_, i) => {
+    const n = i + 1, tier = Math.floor(i / 10) + 1;
+    return { n, tier, name: `${TIER_NAMES[tier - 1]} ${ROMAN[i % 10]}`, min: xpMin(n) };
+  });
+  /** Satu baris per tingkat, untuk tangga level di profil dan komunitas. */
+  const TIERS = TIER_NAMES.map((name, i) => ({ tier: i + 1, name, from: i * 10 + 1, to: i * 10 + 10, min: xpMin(i * 10 + 1) }));
   const MAX_LEVEL = LEVELS[LEVELS.length - 1].n;
 
   /** Level untuk total XP tertentu, lengkap dengan kemajuan ke level berikutnya. */
@@ -34,7 +34,7 @@
     const span = next ? next.min - cur.min : 1;
     const into = next ? total - cur.min : span;
     return {
-      n: cur.n, name: cur.name, min: cur.min, xp: total,
+      n: cur.n, tier: cur.tier, name: cur.name, min: cur.min, xp: total,
       next, isMax: !next,
       toNext: next ? next.min - total : 0,
       pct: next ? Math.max(0, Math.min(100, Math.round((into / span) * 100))) : 100,
@@ -99,7 +99,7 @@
     { id: 'streak-7', icon: 'flame', title: 'Seminggu penuh', desc: 'Belajar 7 hari berturut-turut.', goal: 7, metric: 'streak' },
     { id: 'streak-30', icon: 'flame', title: 'Sebulan konsisten', desc: 'Belajar 30 hari berturut-turut.', goal: 30, metric: 'streak' },
     { id: 'hari-20', icon: 'book', title: '20 hari belajar', desc: 'Kumpulkan 20 hari belajar, tidak harus berturut-turut.', goal: 20, metric: 'days' },
-    { id: 'level-5', icon: 'star', title: 'Level 5', desc: 'Capai level 5: Analis Fungsi.', goal: 5, metric: 'level' },
+    { id: 'level-5', icon: 'star', title: 'Level 5', desc: `Capai level 5: ${LEVELS[4].name}.`, goal: 5, metric: 'level' },
     { id: 'level-max', icon: 'trophy', title: 'Level maksimal', desc: `Capai level ${MAX_LEVEL}: ${LEVELS[LEVELS.length - 1].name}.`, goal: MAX_LEVEL, metric: 'level' },
     { id: 'sql-mulai', prod: 'sql', icon: 'spark', title: 'Query pertama', desc: 'Selesaikan pelajaran SQL pertamamu.', goal: 1, metric: 'track:lessons' },
     { id: 'sql-dasar', prod: 'sql', icon: 'shield', title: 'Dasar SQL beres', desc: 'Selesaikan semua pelajaran Dasar SQL.', metric: 'course:sql-101' },
@@ -170,5 +170,5 @@
     });
   }
 
-  global.Gamify = { LEVELS, MAX_LEVEL, levelFor, dayKey, addDays, cleanDays, streakInfo, ACHIEVEMENTS, evaluate };
+  global.Gamify = { LEVELS, TIERS, MAX_LEVEL, levelFor, dayKey, addDays, cleanDays, streakInfo, ACHIEVEMENTS, evaluate };
 })(typeof window !== 'undefined' ? window : globalThis);

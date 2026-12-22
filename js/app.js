@@ -3358,7 +3358,7 @@
     const display = user ? (user.name || user.email.split('@')[0]) : 'Tamu';
     const ini = (display.trim()[0] || '?').toUpperCase();
     const since = user && user.created ? new Date(user.created) : null;
-    const ladder = Gamify.LEVELS.map((L) => `<li class="${L.n < lv.n ? 'is-past' : L.n === lv.n ? 'is-me' : ''}"><span class="pl-dot">${L.n}</span><span class="pl-name">${esc(L.name)}</span><span class="pl-xp">${L.min.toLocaleString('id-ID')} XP</span></li>`).join('');
+    const ladder = Gamify.TIERS.map((T) => `<li class="${T.tier < lv.tier ? 'is-past' : T.tier === lv.tier ? 'is-me' : ''}"><span class="pl-dot">${T.tier}</span><span class="pl-name">${esc(T.name)}</span><span class="pl-xp">Lv ${T.from}–${T.to} · ${T.min.toLocaleString('id-ID')} XP</span></li>`).join('');
 
     main.innerHTML = `
       <div class="container prof">
@@ -4085,7 +4085,7 @@
     const R = Points.RULES;
     const user = Auth.user();
     const guest = !user || Auth.isLocalMode();
-    const lvRows = Gamify.LEVELS.map((L) => `<li class="${myLevel().n === L.n ? 'is-me' : ''}"><span class="lv-chip lv-${L.n}">${L.n}</span><span>${esc(L.name)}</span><b>${L.min.toLocaleString('id-ID')} XP</b></li>`).join('');
+    const lvRows = Gamify.TIERS.map((T) => `<li class="${myLevel().tier === T.tier ? 'is-me' : ''}"><span class="lv-chip lv-${T.tier}">${T.from}</span><span>${esc(T.name)}<br><small class="muted">Lv ${T.from}–${T.to} · ${T.min.toLocaleString('id-ID')} XP</small></span></li>`).join('');
     main.innerHTML = `
       <div class="container">
         <header class="page-head">
@@ -4260,7 +4260,7 @@
         <tbody>${rest.map((r) => {
           const xp = xpOf(r);
           const L = Gamify.levelFor(xp);
-          return `<tr class="${r.is_me ? 'is-me' : ''}"><td><span class="lb-rank">${Number(r.rank)}</span></td><td>${esc(r.name)}${r.is_me ? ' <span class="muted">(kamu)</span>' : ''}</td><td><span class="lv-chip lv-${L.n}" title="${esc(L.name)}">${L.n}</span><span class="lb-lvname">${esc(L.name)}</span></td><td class="num">${xp.toLocaleString('id-ID')}</td></tr>`;
+          return `<tr class="${r.is_me ? 'is-me' : ''}"><td><span class="lb-rank">${Number(r.rank)}</span></td><td>${esc(r.name)}${r.is_me ? ' <span class="muted">(kamu)</span>' : ''}</td><td><span class="lv-chip lv-${L.tier}" title="${esc(L.name)}">${L.n}</span><span class="lb-lvname">${esc(L.name)}</span></td><td class="num">${xp.toLocaleString('id-ID')}</td></tr>`;
         }).join('')}</tbody>
       </table>`}`;
     }).catch((e) => {
