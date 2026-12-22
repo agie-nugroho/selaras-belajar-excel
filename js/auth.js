@@ -296,6 +296,8 @@
     if (/failed to fetch|network/i.test(msg)) return new AuthError('Tidak bisa terhubung ke server. Periksa koneksi internet.', 'network');
     if (/feedback limit/i.test(msg)) return new AuthError('Kamu sudah mengirim 5 masukan hari ini. Coba lagi besok, ya.', 'rate_limit');
     if (/feedback length/i.test(msg)) return new AuthError('Tulis masukan antara 10 dan 1.000 karakter.', 'length');
+    if (/testimonial length/i.test(msg)) return new AuthError('Tulis testimoni antara 20 dan 300 karakter, pekerjaan maksimal 60 karakter.', 'length');
+    if (/testimonial needs certificate/i.test(msg)) return new AuthError('Testimoni dibuka setelah kamu lulus ujian sertifikat pertama.', 'no_cert');
     if (/not admin/i.test(msg)) return new AuthError('Akun ini bukan admin.', 'not_admin');
     if (/berstatus/i.test(msg)) return new AuthError(msg.replace(/^order /i, 'Pesanan '), 'order_state');
     if (/unknown order/i.test(msg)) return new AuthError('Pesanan tidak ditemukan.', 'order_state');
@@ -1064,6 +1066,14 @@
       return data || null;
     },
     certCode: CERT_CODE,
+
+    /** Testimoni yang sudah disetujui admin, untuk beranda. [] bila belum ada atau patch belum dijalankan. */
+    async publicTestimonials() {
+      await ready;
+      if (adapter.name !== 'supabase') return [];
+      const { data, error } = await adapter.client.rpc('public_testimonials');
+      return error ? [] : data || [];
+    },
 
     /** Memanggil fungsi database (RPC). Hanya untuk mode Supabase dan pengguna yang masuk. */
     async rpc(fn, args) {

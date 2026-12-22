@@ -742,6 +742,11 @@
             <li class="bs-pk"><div class="bs-v" aria-hidden="true">${prods.map((p) => `<span data-p="${p.id}">${esc(p.name.replace('Selaras ', ''))}: ${p.id === 'excel' ? 'Level Pemula' : 'materi pertama'} gratis</span>`).join('')}</div><a href="#/harga">Paket</a><p>Sebagian materi terbuka gratis. Halaman ini menjelaskan apa saja yang terbuka di tiap paket.</p></li>
         </section>
 
+        <section class="tm" aria-labelledby="tm-h" hidden>
+          <div class="section-head po-sh"><h2 class="h2" id="tm-h">Kata mereka <em>yang sudah lulus.</em></h2><p>Ditulis pengguna yang lulus ujian sertifikat Selaras.</p></div>
+          <div class="tm-l"></div>
+        </section>
+
         <section class="faq po-faq" aria-labelledby="pf-h">
           <h2 id="pf-h" class="h2">Pertanyaan <em>yang sering muncul.</em></h2>
           <div>
@@ -752,6 +757,13 @@
           </div>
         </section>
       </div>`;
+
+    Auth.publicTestimonials().then((rows) => {
+      const sec = main.querySelector('.tm');
+      if (!sec || !sec.isConnected || !rows.length) return;
+      sec.querySelector('.tm-l').innerHTML = rows.map((r) => `<figure class="tm-c"><blockquote>${esc(r.message)}</blockquote><figcaption><strong>${esc(r.name)}</strong>${r.role ? `<span>${esc(r.role)}</span>` : ''}</figcaption></figure>`).join('');
+      sec.hidden = false;
+    });
 
     const pasangTab = (sel, buka) => {
       const tabs = [...main.querySelectorAll(`${sel} [role="tab"]`)];
@@ -4100,6 +4112,10 @@
                 <p class="muted fb-note" id="fb-hint">Hanya dibaca tim Selaras, tidak tampil ke pengguna lain.</p>
               </form>`}
             </section>
+            ${guest ? '' : `<section class="lb-card" id="tm-card" aria-labelledby="tm-card-h" hidden>
+              <h2 id="tm-card-h">Testimoni kamu</h2>
+              <div id="tm-card-body"></div>
+            </section>`}
             <section class="lb-card">
               <h2>XP kamu</h2>
               <p class="lb-balance"><span id="lb-bal">${Points.balance()}</span><small>XP</small></p>
@@ -4157,6 +4173,54 @@
       box.hidden = false;
       btn.disabled = false;
     });
+
+    const tmCard = document.getElementById('tm-card');
+    if (tmCard) Promise.all([Auth.certificates(), Auth.rpc('my_testimonial')]).then(([certs, mine]) => {
+      if (!tmCard.isConnected) return;
+      const box = document.getElementById('tm-card-body');
+      tmCard.hidden = false;
+      if (!certs.length) {
+        box.innerHTML = '<p class="muted fb-note">Setelah lulus ujian sertifikat pertama, kamu bisa menulis pengalaman belajar di sini. Testimoni yang disetujui tampil di beranda.</p><p class="fb-in"><a class="btn btn-ghost btn-sm" href="#/sertifikat">Lihat ujian sertifikat</a></p>';
+        return;
+      }
+      const t = (mine && mine[0]) || {};
+      box.innerHTML = `<form id="tm-form" class="fb" novalidate>
+          <div class="fld"><label for="tm-msg">Ceritakan pengalamanmu</label>
+            <textarea id="tm-msg" rows="4" maxlength="300" aria-describedby="tm-err tm-hint">${esc(t.message || '')}</textarea>
+            <p class="fld-msg" id="tm-err" role="alert"></p></div>
+          <div class="fld"><label for="tm-role">Pekerjaan atau jurusan (boleh kosong)</label>
+            <input id="tm-role" type="text" maxlength="60" value="${esc(t.role || '')}" placeholder="Misalnya: Staf admin gudang"></div>
+          <p class="form-alert" role="status" hidden></p>
+          <button class="btn btn-primary" type="submit">${t.message ? 'Perbarui testimoni' : 'Kirim testimoni'}</button>
+          <p class="muted fb-note" id="tm-hint">${t.message ? (t.approved ? 'Sedang tampil di beranda. Mengubahnya akan ditinjau ulang.' : 'Menunggu ditinjau tim Selaras.') : 'Tampil di beranda dengan nama singkat (misalnya "Rina S.") setelah ditinjau.'}</p>
+        </form>`;
+      const form = document.getElementById('tm-form');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msg = form.querySelector('#tm-msg');
+        const err = form.querySelector('#tm-err');
+        const alert = form.querySelector('.form-alert');
+        const btn = form.querySelector('button');
+        const text = msg.value.trim();
+        err.textContent = text.length < 20 ? 'Tulis minimal 20 karakter.' : '';
+        msg.setAttribute('aria-invalid', String(!!err.textContent));
+        alert.hidden = true;
+        if (err.textContent) { msg.focus(); return; }
+        btn.disabled = true;
+        try {
+          await Auth.rpc('send_testimonial', { p_message: text, p_role: form.querySelector('#tm-role').value.trim() });
+          alert.className = 'form-alert is-success';
+          alert.textContent = 'Terkirim. Terima kasih! Testimoni tampil setelah ditinjau.';
+          form.querySelector('#tm-hint').textContent = 'Menunggu ditinjau tim Selaras.';
+          btn.textContent = 'Perbarui testimoni';
+        } catch (x) {
+          alert.className = 'form-alert';
+          alert.textContent = x.message;
+        }
+        alert.hidden = false;
+        btn.disabled = false;
+      });
+    }).catch(() => {}); // patch-testimoni.sql belum dijalankan: kartu tetap tersembunyi.
 
     const body = document.getElementById('lb-body');
     const note = document.getElementById('lb-note');

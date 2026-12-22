@@ -1432,6 +1432,7 @@
               <button type="button" role="tab" data-scope="open" aria-selected="true">Perlu dicek</button>
               <button type="button" role="tab" data-scope="done" aria-selected="false">Riwayat</button>
               <button type="button" role="tab" data-scope="masukan" aria-selected="false">Masukan</button>
+              <button type="button" role="tab" data-scope="testimoni" aria-selected="false">Testimoni</button>
             </div>
             <div class="admin-body" data-admin-body aria-live="polite"><p class="acct-muted">Memuat…</p></div>
           </div>
@@ -1463,6 +1464,14 @@
         body.innerHTML = '<p class="acct-muted">Memuat…</p>';
         try {
           const now = scope;
+          if (now === 'testimoni') {
+            const rows = await Auth.rpc('admin_list_testimonials').catch((e) => { throw e.code === 'disabled' ? new Error('Testimoni belum aktif. Jalankan patch-testimoni.sql di Supabase.') : e; });
+            if (!body.isConnected || now !== scope) return;
+            body.innerHTML = rows.length
+              ? `<ul class="admin-list">${rows.map((t) => `<li class="admin-order"><div class="ao-main"><p class="ao-who"><strong>${esc(t.full_name || 'Tanpa nama')}</strong>${t.role ? ` · ${esc(t.role)}` : ''} · ${esc(ago(t.updated_at))} <span class="order-chip is-${t.approved ? 'paid' : 'awaiting'}">${t.approved ? 'Tampil' : 'Menunggu'}</span></p><p class="ao-msg">${esc(t.message)}</p></div><div class="ao-act"><button class="btn btn-${t.approved ? 'ghost' : 'primary'} btn-sm" type="button" data-tm="${t.id}" data-on="${t.approved ? '0' : '1'}">${t.approved ? 'Sembunyikan' : 'Tampilkan'}</button></div></li>`).join('')}</ul>`
+              : '<p class="acct-muted">Belum ada testimoni.</p>';
+            return;
+          }
           const list = await (now === 'masukan' ? Auth.rpc('admin_list_feedback').catch((e) => { throw e.code === 'disabled' ? new Error('Masukan belum aktif. Jalankan patch-komunitas.sql di Supabase.') : e; }) : Auth.rpc('admin_list_orders', { p_scope: now }));
           if (!body.isConnected || now !== scope) return;
           if (now === 'masukan') {
@@ -1485,6 +1494,12 @@
           scope = tab.dataset.scope;
           root.querySelectorAll('[data-scope]').forEach((b) => b.setAttribute('aria-selected', String(b === tab)));
           load();
+          return;
+        }
+        const tm = e.target.closest('[data-tm]');
+        if (tm) {
+          try { await busy(tm, () => Auth.rpc('admin_set_testimonial', { p_id: Number(tm.dataset.tm), p_approved: tm.dataset.on === '1' })); load(); }
+          catch (err) { global.Dialog.alert({ title: 'Gagal', message: err.message || 'Coba lagi.' }); }
           return;
         }
         const btn = e.target.closest('[data-act]');

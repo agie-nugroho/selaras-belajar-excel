@@ -4507,6 +4507,14 @@ html:not([data-theme="dark"]) body[data-prod="scm"] :is(.sc-r input, .vz-range i
 .isi-alat a { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding: var(--s4); color: var(--ink); text-decoration: none; transition: transform .2s ease, box-shadow .2s ease; }
 .isi-alat a:hover { transform: translateY(-2px); } .isi-alat a:hover strong { color: var(--c); }
 .isi-alat b { color: var(--c); font-size: var(--fs-lg); font-weight: 800; } .isi-alat strong { margin-top: 2px; font-size: var(--fs-sm); font-weight: 600; } .isi-alat span { margin-top: 4px; color: var(--ink-2); font-size: var(--fs-xs); line-height: 1.5; }
+/* Testimoni pengguna (beranda) */
+.tm { margin: var(--s8) 0; }
+.tm-l { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s4); }
+.tm-c { margin: 0; display: flex; flex-direction: column; justify-content: space-between; gap: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s5); }
+.tm-c blockquote { margin: 0; color: var(--ink-2); line-height: 1.65; overflow-wrap: anywhere; }
+.tm-c blockquote::before { content: "\201C"; display: block; font-size: 2rem; line-height: 1; color: var(--accent); }
+.tm-c figcaption { display: grid; gap: 2px; font-size: var(--fs-sm); }
+.tm-c figcaption span { color: var(--ink-3); }
 /* Satu akun: empat kartu, dua lebar dan dua sempit, masing-masing dengan gambaran kecil */
 .bs-l { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); margin: 0; padding: 0; }
 .bs-l li { padding: var(--s5); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--neu-out); }
