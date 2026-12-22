@@ -1097,6 +1097,7 @@
             <p class="eyebrow">Pembayaran</p>
             <h1 class="checkout-title" tabindex="-1">${esc(title)}</h1>
             <p class="co-done-msg">${esc(msg)}</p>
+            ${wait && QR.confirmEta ? `<p class="co-done-msg"><strong>${esc(QR.confirmEta)}</strong></p>` : ''}
             ${extra.length ? `<p class="co-done-meta">${extra.join(' ')}</p>` : ''}
             ${(wait || status === 'rejected' || status === 'expired') && help ? `<p class="co-done-meta">${help}</p>` : ''}
             <div class="co-done-actions">${acts.join('')}</div>

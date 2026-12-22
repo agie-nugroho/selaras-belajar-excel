@@ -48,6 +48,8 @@
     qris: {
       // Gambar QRIS statis, taruh di public/qris.png (atau ubah path ini).
       image: 'qris.png',
+      // Ditampilkan ke pembeli setelah menekan "Saya sudah bayar". Kosongkan bila tidak mau menjanjikan waktu.
+      confirmEta: 'Biasanya dikonfirmasi kurang dari 1 jam (07.00–22.00 WIB). Di luar jam itu, paling lambat besok pagi.',
       // Teks QRIS statis (diawali 000201). Bila diisi, halaman bayar membuat QR
       // yang nominalnya sudah terisi sesuai tagihan, jadi pembayar tidak perlu
       // mengetik. Ambil dari gambar: node scripts/qris-read.cjs public/qris.png --write

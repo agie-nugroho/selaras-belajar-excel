@@ -140,10 +140,10 @@ begin
       'Paket  : ' || v_paket || chr(10) ||
       'Nominal: ' || v_rp || ' (kode unik ' || new.unique_code || ')' || chr(10) ||
       'Waktu  : ' || v_jam || chr(10) || chr(10) ||
-      'Cocokkan nominal di mutasi QRIS, lalu di SQL Editor:' || chr(10) ||
-      'select public.confirm_order(''' || new.id || ''');' || chr(10) ||
-      'Kalau tidak masuk:' || chr(10) ||
-      'select public.reject_order(''' || new.id || ''', ''nominal tidak ditemukan'');'
+      'Cocokkan nominal di mutasi QRIS, lalu Terima atau Tolak di:' || chr(10) ||
+      'https://selaras.my.id/#/admin' || chr(10) || chr(10) ||
+      'Cadangan lewat SQL Editor:' || chr(10) ||
+      'select public.confirm_order(''' || new.id || ''');'
     );
   exception when others then
     -- Notifikasi tidak boleh menggagalkan klaim pembeli.
