@@ -56,6 +56,7 @@
     const Auth = global.Auth;
     const CFG = Auth.config;
     const paidPlans = CFG.plans.filter((p) => p.price > 0);
+    const track = (name, props) => global.Track && global.Track(name, props);
     const firstOfLevel = (lv) => lessons.find((l) => l.level === lv);
 
     // Pesan galat di bawah kolom hilang begitu kolomnya diperbaiki.
@@ -460,6 +461,7 @@
           const addr = email.trim().toLowerCase();
           rememberEmail(addr);
           const r = await busy(form.querySelector('.auth-submit'), () => Auth.signUp({ name, email, password }));
+          track('signed_up');
           if (r.needsConfirm) {
             coolStart('signup:' + addr, RESEND_WAIT);
             checkEmailPage({
@@ -820,6 +822,7 @@
       }
       // Pemilik Lifetime sudah punya semua; tidak ada yang perlu dibeli.
       if (Auth.isLifetime()) { checkoutDone(Auth.planInfo(), false); return 'Pembayaran'; }
+      track('checkout_viewed', { plan: plan.id, amount: plan.price });
       // Mode uji tidak punya perpanjangan; pembayaran QRIS menambah masa aktif yang masih berjalan.
       if (CFG.testPayments && Auth.plan() === plan.id) { checkoutDone(plan, false); return 'Pembayaran'; }
       const user = Auth.user();
@@ -901,6 +904,7 @@
             await Auth.flushProgress();
             order = await Auth.createOrder(plan.id);
           });
+          track('order_created', { plan: plan.id, amount: order.amount });
           location.hash = '#/pembayaran/' + encodeURIComponent(order.id);
         } catch (err) {
           alertBox(form, err.message, 'error');
@@ -948,6 +952,7 @@
         try { order = await Auth.order(orderId); } catch (e) { failed = true; }
         if (location.hash !== route) return;
         if (order && order.status === 'paid') {
+          track('plan_activated', { plan: order.plan, amount: order.amount });
           await Auth.refreshProfile().catch(() => {});
           checkoutDone(paidPlans.find((p) => p.id === order.plan) || paidPlans[0], true);
           return;
@@ -1047,6 +1052,7 @@
           try {
             let status;
             await busy(claimBtn, async () => { status = await Auth.claimOrder(order.id); });
+            track('payment_claimed', { plan: order.plan, amount: order.amount });
             render(Object.assign({}, order, { status }));
           } catch (err) {
             alertBox(wrap, err.message, 'error');
@@ -1507,6 +1513,7 @@
     /* ---------- Pelajaran terkunci ---------- */
 
     function lockedLesson(lesson, level) {
+      track('paywall_viewed', { product: 'excel', kind: 'lesson', item: lesson.id, level: lesson.level });
       const loggedIn = !!Auth.user();
       if (!loggedIn) rememberReturn('#/pelajaran/' + lesson.id);
       main.innerHTML = `

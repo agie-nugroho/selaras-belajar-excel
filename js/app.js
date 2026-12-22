@@ -2527,6 +2527,7 @@
     };
     const title = `Soal ${i + 1} · ${fn.name}`;
     if (!drillOpen(fn, i)) {
+      if (global.Track) global.Track('paywall_viewed', { product: 'excel', kind: 'drill', item: fn.id });
       main.innerHTML = workspaceLocked(o, `Soal ${i + 1} ${fn.name} bagian dari level ${esc(levelOf(fn.level).name)}. Soal pertama tetap bisa kamu coba gratis.`);
       return title;
     }
@@ -2673,6 +2674,7 @@
       freeLink: `<a class="btn btn-ghost" href="#/tantangan">Lihat yang gratis</a>`,
     };
     if (!chOpen(ch)) {
+      if (global.Track) global.Track('paywall_viewed', { product: 'excel', kind: 'challenge', item: ch.slug });
       main.innerHTML = workspaceLocked(o, 'Tantangan ini terbuka dengan paket 30 Hari atau Lifetime. Tantangan bertanda Gratis bisa langsung kamu coba.');
       return ch.title;
     }

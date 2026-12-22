@@ -7,12 +7,17 @@
  * Yang dikirim: kunjungan halaman (#/rute), klik tombol/tautan (tanpa teksnya), dan ID akun
  * Supabase setelah masuk. Tidak dikirim: email, nama, isi kolom isian,
  * rekaman layar, atau token dari tautan email (dibersihkan di sanitize()).
+ * Event funnel pembelian dikirim lewat window.Track(nama, properti): paywall_viewed,
+ * signed_up, checkout_viewed, order_created, payment_claimed, plan_activated.
+ * Properti hanya id paket/produk/materi dan nominal, tidak pernah data pribadi.
  * Skrip tambahan PostHog tidak dimuat dari CDN, sehingga CSP script-src tetap 'self'.
  * Pustakanya dimuat terpisah (import dinamis) dan hanya bila key diisi.
  */
 (function (global) {
   'use strict';
 
+  // Selalu ada, supaya pemanggil tidak perlu mengecek. Tanpa key: tidak melakukan apa-apa.
+  global.Track = function () {};
   const CFG = (global.SELARAS_CONFIG && global.SELARAS_CONFIG.posthog) || {};
   if (!CFG.key) return;
 
@@ -37,6 +42,9 @@
 
   // Uji coba lokal tidak dicatat agar angka pengunjung tetap bersih.
   if (/^(localhost|127\.0\.0\.1)$/.test(global.location?.hostname || '')) return;
+  // Event sebelum pustaka selesai dimuat ditampung dulu, lalu dikirim saat start().
+  const pending = [];
+  global.Track = (name, props) => { if (pending.length < 50) pending.push([name, props]); };
   import('posthog-js').then(({ default: posthog }) => start(posthog))
     .catch((e) => console.warn('Selaras: analitik tidak dimuat.', e.message));
 
@@ -63,6 +71,8 @@
     }
     pageview();
     global.addEventListener('hashchange', pageview);
+    global.Track = (name, props) => posthog.capture(name, props);
+    pending.splice(0).forEach(([n, p]) => posthog.capture(n, p));
 
     // Hubungkan kunjungan dengan akun (hanya ID, tanpa email/nama).
     let lastId = null;

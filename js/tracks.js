@@ -842,6 +842,7 @@
           <div class="tk-prompt">${c.prompt}</div>
         </article>`;
       if (!chOpen(c)) {
+        if (global.Track) global.Track('paywall_viewed', { product: tr.id, kind: 'challenge', item: c.id });
         main.innerHTML = `<div class="qw">${top}<div class="qw-grid"><aside class="qw-side">${brief}</aside>
           <section class="qw-main qw-locked"><p><strong>Tantangan ini bagian dari paket Pro.</strong> Tantangan tingkat Mudah bisa dikerjakan gratis.</p>
           <p class="btns"><a class="btn btn-primary" href="#/${tr.id}/harga">Lihat paket</a> <a class="btn btn-ghost" href="#/${tr.id}/tantangan">Kembali ke daftar</a></p></section></div></div>`;
@@ -1004,6 +1005,7 @@
       const crumbs = `<nav class="crumbs" aria-label="Lokasi"><a href="${hubHref(tr)}">${esc(tr.title)}</a><span aria-hidden="true">/</span>${isProject ? '<span>Proyek</span>' : `<a href="${courseHref(tr, c)}">${esc(c.title)}</a>`}</nav>`;
 
       if (isProject ? !canOpen(owner) : !lessonOpen(c, u)) {
+        if (global.Track) global.Track('paywall_viewed', { product: tr.id, kind: isProject ? 'project' : 'lesson', item: isProject ? u.id : `${c.id}/${u.id}` });
         main.innerHTML = `
           <div class="container tr-page">
             ${crumbs}
