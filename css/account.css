@@ -34,6 +34,8 @@ body[data-page="home"] .avatar { background: var(--lime); color: var(--deeper); 
   font: inherit; font-size: var(--fs-base); color: var(--ink);
   transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
+/* Di bawah 16px, Safari iOS memperbesar halaman saat kolom diketuk. */
+@media (pointer: coarse) { .fld input, .fld textarea, .fld select { font-size: 16px; } }
 .fld input:hover { border-color: var(--ink-3); }
 .fld input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--focus-ring); }
 .fld input[aria-invalid="true"] { border-color: var(--red); box-shadow: 0 0 0 4px rgba(163, 57, 43, 0.1); }
