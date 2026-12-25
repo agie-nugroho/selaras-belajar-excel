@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/formula.test.js && node tests/qris.test.js && node tests/drills.test.js && node tests/cert.test.js && node tests/analytics.test.js && node tests/tracks.test.js && node tests/sqllint.test.js && node tests/leaderboard.test.js && node scripts/gen-point-items.cjs --check"
+    "test": "node tests/formula.test.js && node tests/qris.test.js && node tests/drills.test.js && node tests/cert.test.js && node tests/analytics.test.js && node tests/tracks.test.js && node tests/sqllint.test.js && node tests/leaderboard.test.js && node tests/alat.test.js && node scripts/gen-point-items.cjs --check"
   },
   "devDependencies": {
     "jsqr": "^1.4.0",

@@ -190,12 +190,29 @@
         <text x="40" y="44" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="700" fill="#2F6F9A">.csv</text>
       </g>`,
   };
-  const SCENE_POSE = { latihan: 'point', tantangan: 'cheer', referensi: 'think', dataset: 'wave' };
+  PROPS.query = `<g transform="translate(4 34)">
+        <rect width="98" height="82" rx="10" fill="#fff" stroke="#BBD3EE" stroke-width="1.5"/>
+        <g font-family="Geist Mono, monospace" font-size="9" font-weight="700">
+          <circle cx="15" cy="18" r="8" fill="#1D5FC4"/><text x="15" y="21.2" text-anchor="middle" fill="#fff">1</text><text x="30" y="21.2" fill="#1D5FC4">FROM</text>
+          <circle cx="15" cy="41" r="8" fill="#1D5FC4"/><text x="15" y="44.2" text-anchor="middle" fill="#fff">2</text><text x="30" y="44.2" fill="#1D5FC4">WHERE</text>
+          <circle cx="15" cy="64" r="8" fill="#1D5FC4"/><text x="15" y="67.2" text-anchor="middle" fill="#fff">3</text><text x="30" y="67.2" fill="#1D5FC4">SELECT</text>
+        </g>
+        <path d="M15 27 V32 M15 50 V55" stroke="#1D5FC4" stroke-width="2" stroke-linecap="round"/>
+      </g>`;
+  PROPS.stok = `<g transform="translate(4 30)">
+        <path d="M4 0 V88 M98 0 V88" stroke="#4A4E5A" stroke-width="4" stroke-linecap="round"/>
+        <path d="M4 40 H98 M4 84 H98" stroke="#4A4E5A" stroke-width="4"/>
+        <g fill="#FFD666" stroke="#A87800" stroke-width="1.5"><rect x="12" y="14" width="24" height="24" rx="3"/><rect x="39" y="14" width="24" height="24" rx="3"/><rect x="66" y="14" width="24" height="24" rx="3"/><rect x="12" y="58" width="24" height="24" rx="3"/></g>
+        <g fill="none" stroke="#A87800" stroke-width="1.5" stroke-dasharray="3 3"><rect x="39" y="58" width="24" height="24" rx="3"/><rect x="66" y="58" width="24" height="24" rx="3"/></g>
+        <path d="M21 14 v7 h6 v-7 M48 14 v7 h6 v-7 M75 14 v7 h6 v-7 M21 58 v7 h6 v-7" fill="none" stroke="#A87800" stroke-width="1.5"/>
+      </g>`;
+  const SCENE_POSE = { latihan: 'point', tantangan: 'cheer', referensi: 'think', dataset: 'wave', query: 'point', stok: 'point' };
+  const SCENE_WHO = { query: 'seqi', stok: 'kardi' };
 
   /** Maskot kecil + properti halaman, untuk sisi kanan kepala halaman. */
   function scene(kind) {
     const prop = PROPS[kind] || '';
-    return `<svg class="ph-scene" viewBox="0 0 220 150" aria-hidden="true" focusable="false">${prop}<g transform="translate(108 14) scale(0.95)">${figure(SCENE_POSE[kind] || 'wave')}</g></svg>`;
+    return `<svg class="ph-scene" viewBox="0 0 220 150" aria-hidden="true" focusable="false">${prop}<g transform="translate(108 14) scale(0.95)">${figure(SCENE_POSE[kind] || 'wave', SCENE_WHO[kind])}</g></svg>`;
   }
 
   /* ---------- Badge pencapaian: medali dengan Sela (120 x 120) ---------- */

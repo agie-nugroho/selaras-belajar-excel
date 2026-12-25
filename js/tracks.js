@@ -105,7 +105,7 @@
     box.addEventListener('focusout', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) setOpen(false); });
   }
 
-  function create({ main, esc, Auth, Points }) {
+  function create({ main, esc, Auth, Points, pageHero }) {
     const T = global.SELARAS_TRACKS;
     const prog = (() => {
       let data = { done: {} };
@@ -213,8 +213,10 @@
       const hosts = root.querySelectorAll('[data-viz]');
       if (!hosts.length) return;
       const { schema } = tr;
-      if (tr.kind !== 'sql') { hosts.forEach((el) => global.ScmViz.mount(el, list[Number(el.dataset.viz)])); return; }
-      engine().then((SQL) => hosts.forEach((el) => { if (el.isConnected) global.SqlViz.mount(el, list[Number(el.dataset.viz)], { SQL, schema }); }),
+      const pasang = tr.kind === 'sql'
+        ? Promise.all([engine(), import('./sqlviz.js')]).then(([SQL]) => (el, v) => global.SqlViz.mount(el, v, { SQL, schema }))
+        : import('./scmviz.js').then(() => (el, v) => global.ScmViz.mount(el, v));
+      pasang.then((mount) => hosts.forEach((el) => { if (el.isConnected) mount(el, list[Number(el.dataset.viz)]); }),
         () => hosts.forEach((el) => { el.innerHTML = '<p class="sql-msg">Visual gagal dimuat. Periksa koneksi lalu muat ulang halaman.</p>'; }));
     }
     const vizHosts = (list, from = 0) => list.map((_, i) => `<div class="vz" data-viz="${i + from}"><p class="sql-msg">Memuat visual…</p></div>`).join('');
@@ -244,7 +246,7 @@
         <div class="sqe-ta"><pre class="sqe-hl" aria-hidden="true"></pre><textarea id="${id}" class="sql-ed" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" aria-autocomplete="list" aria-controls="${id}-sug" aria-describedby="${id}-lint">${esc(start)}</textarea><ul class="sqe-sug" id="${id}-sug" role="listbox" aria-label="Saran sintaks" hidden></ul></div>
         <div class="sqe-lint" id="${id}-lint" aria-live="polite"></div>
         <div class="sqe-act">
-          ${check ? `<span class="sqe-help"><button type="button" class="btn btn-quiet btn-sm" data-act="hint">Petunjuk</button><button type="button" class="btn btn-quiet btn-sm" data-act="sol">Lihat jawaban</button></span>` : '<span></span>'}
+          ${check ? `<span class="sqe-help"><button type="button" class="btn btn-quiet btn-sm" data-act="hint">Petunjuk</button><button type="button" class="btn btn-quiet btn-sm" data-act="sol">Lihat jawaban</button></span>` : '<span class="sqe-help"><a class="btn btn-quiet btn-sm" href="#/sql/bedah" data-bedah>Jelaskan query ini</a></span>'}
           <span class="sqe-go">
             <button type="button" class="btn ${check ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="run">Jalankan</button>
             ${check ? '<button type="button" class="btn btn-primary btn-sm" data-act="check">Cek jawaban</button>' : ''}
@@ -373,7 +375,7 @@
         if (!host || host.hidden || vizQ === lastQ) return;
         vizQ = lastQ;
         const use = usedTables(lastQ);
-        engine().then((SQL) => {
+        Promise.all([engine(), import('./sqlviz.js')]).then(([SQL]) => {
           const el = document.createElement('div');
           host.replaceChildren(el);
           global.SqlViz.mount(el, { type: 'er', use, title: use.length ? `Tabel yang dipakai: ${use.join(', ')}` : 'Struktur database', desc: 'Tabel yang tidak dipakai query diredupkan. Klik nama tabel untuk melihat isinya, atau klik relasi untuk melihat kolom penghubungnya.' }, { SQL, schema });
@@ -545,7 +547,7 @@
           ['sertifikat', 'Ambil sertifikat', 'Lulus ujian 10 soal tiap materi, lalu pasang sertifikatnya di CV dan LinkedIn. Perekrut bisa mengecek kodenya.', 'Bukan sertifikasi resmi', 'Cara mendapatkannya'],
         ]],
         path: ['Sembilan materi, dari nol sampai laporan kantor', 'Kerjakan berurutan kalau masih baru. Kalau sudah pernah pakai SQL, langsung lompat ke yang kamu butuhkan.'],
-        more: [['Ruang query', 'Tulis query apa saja tanpa takut merusak data.'], 'Soal kasus toko kopi, tiap soal memberi 20 sampai 50 XP.'],
+        more: [['Ruang query', 'Tulis query apa saja tanpa takut merusak data.'], 'Soal kasus toko kopi, tiap soal memberi 20 sampai 50 XP.', ['bedah', 'Bedah Query', 'Tempel query apa saja, lihat urutan database mengerjakannya.']],
       },
       scm: {
         title: 'Belajar Supply Chain interaktif', h1: 'Atur stok dan pengiriman <em>tanpa menebak.</em>',
@@ -561,7 +563,7 @@
           ['sertifikat', 'Ambil sertifikat', 'Lulus ujian 10 soal tiap materi, lalu pasang sertifikatnya di CV dan LinkedIn. Perekrut bisa mengecek kodenya.', 'Bukan sertifikasi resmi', 'Cara mendapatkannya'],
         ]],
         path: ['Tujuh materi, dari istilah dasar sampai distribusi', 'Kerjakan berurutan kalau masih baru. Kalau sudah kerja di gudang atau pembelian, langsung buka yang kamu butuhkan.'],
-        more: [['Kalkulator', 'Enam hitungan yang sering dipakai, lengkap dengan langkahnya. Isi dengan angkamu sendiri.'], 'Kasus hitungan singkat dari toko, gudang, dan dapur produksi, 20 sampai 50 XP per soal.'],
+        more: [['Kalkulator', 'Enam hitungan yang sering dipakai, lengkap dengan langkahnya. Isi dengan angkamu sendiri.'], 'Kasus hitungan singkat dari toko, gudang, dan dapur produksi, 20 sampai 50 XP per soal.', ['cek-stok', 'Cek Stok', 'Tempel daftar barang dari Excel, langsung tahu mana yang harus dipesan hari ini.']],
       },
     };
     function home(tr) {
@@ -605,6 +607,7 @@
             <section class="sqh-sec sqh-more">
               <a href="#/${tr.id}/latihan"><strong>${H.more[0][0]}</strong><span>${H.more[0][1]}</span></a>
               <a href="#/${tr.id}/tantangan"><strong>${tr.challenges.length} tantangan</strong><span>${H.more[1]}</span></a>
+              <a href="#/${tr.id}/${H.more[2][0]}"><strong>${H.more[2][1]}</strong><span>${H.more[2][2]}</span></a>
             </section>
           </div>
         </div>`;
@@ -646,6 +649,12 @@
       fb.addEventListener('click', (e) => { if (e.target.closest('.nq-show')) fb.innerHTML = `<strong>Pembahasan.</strong> ${esc(t.explain)} Tulis jawabannya di atas supaya tercatat.`; });
     }
 
+    /* ---------- Cek Stok ---------- */
+    function stockCheck() {
+      const { c, l } = nextLesson(T.scm).all.find((x) => x.l.id === 'rop');
+      return global.SelarasStok.view(main, { esc, pageHero, lesson: { href: lessonHref(T.scm, c, l), title: l.title } });
+    }
+
     /* ---------- Kalkulator SCM ---------- */
     function calculators(id) {
       const tr = T.scm; const { CALC, parse, num, tiles } = global.ScmViz;
@@ -674,6 +683,7 @@
                 </form>
                 <div class="cl-out"></div>
               </div>
+              ${cur.id === 'rop' ? '<p class="vg-more">Barangnya banyak? Isi sekaligus di <a href="#/scm/cek-stok">Cek Stok</a>.</p>' : ''}
               ${found ? `<p class="vg-more">Rumusnya dibahas di pelajaran <a href="${lessonHref(tr, found.c, found.l)}">${esc(found.l.title)}</a>, materi ${esc(found.c.title)}.</p>` : ''}
             </section>
           </div>
@@ -702,9 +712,45 @@
       return id ? cur.name : 'Kalkulator supply chain';
     }
 
+    /* ---------- Bedah Query ---------- */
+    // Query yang dibawa antar halaman. Sengaja lewat memori, bukan alamat halaman.
+    let draft = ''; let toExplain = '';
+    let peekDb = null;
+    /** Isi tabel contoh setelah tiap langkah. Satu database yang hanya bisa dibaca, dipakai berulang. */
+    async function stepRows(list) {
+      const SQL = await engine();
+      if (!peekDb) { peekDb = new SQL.Database(); peekDb.run(T.sql.schema); peekDb.run('PRAGMA query_only = ON'); }
+      return list.map((sql) => {
+        let st = null;
+        try {
+          st = peekDb.prepare(sql);
+          const values = [];
+          // shortcut: berhenti di 20.000 baris, naikkan kalau tabel contohnya membesar.
+          while (values.length < 20000 && st.step()) values.push(st.get());
+          return { columns: st.getColumnNames(), values };
+        } catch (e) { return { error: e.message || String(e) }; } finally { if (st) st.free(); }
+      });
+    }
+    function bedahQuery() {
+      const tr = T.sql;
+      const page = global.SelarasBedahQuery;
+      if (toExplain) { page.state.src = toExplain; toExplain = ''; }
+      const byName = Object.fromEntries(tr.examples);
+      const { all } = nextLesson(tr);
+      return page.view(main, {
+        esc, pageHero, tables: lintTables, tableNames: 'Kopi Selaras', tableHTML, rows: stepRows,
+        contoh: [['Omzet per produk', 'Omzet per produk'], ['Saring kelompok', 'Saring kelompok (HAVING)'], ['Belum pernah pesan', 'LEFT JOIN + IS NULL'], ['Subquery', 'Subquery pembanding'], ['CTE', 'CTE (WITH)'], ['Peringkat per kategori', 'Peringkat per kategori']]
+          .map(([label, key]) => [label, byName[key]]),
+        lessonLink: (id) => { const x = all.find(({ l }) => l.id === id); return `<a href="${lessonHref(tr, x.c, x.l)}">Pelajaran: ${esc(x.l.title)}</a>`; },
+        send: (q) => { draft = q; },
+      });
+    }
+
     /* ---------- Latihan: ruang query bebas ---------- */
     function playground() {
       const tr = T.sql;
+      const start = draft || tr.examples[0][1];
+      draft = '';
       main.innerHTML = `
         <div class="qw">
           <header class="qw-intro">
@@ -715,16 +761,17 @@
             <aside class="qw-side">
               <section class="qw-card">
                 <h2 class="qw-h">Contoh query</h2>
-                <ul class="qw-ex">${tr.examples.map(([label], i) => `<li><button type="button" data-ex="${i}" aria-pressed="${i === 0}"><span>${i + 1}</span>${esc(label)}</button></li>`).join('')}</ul>
+                <ul class="qw-ex">${tr.examples.map(([label], i) => `<li><button type="button" data-ex="${i}" aria-pressed="${tr.examples[i][1] === start}"><span>${i + 1}</span>${esc(label)}</button></li>`).join('')}</ul>
               </section>
               ${schemaBox(true)}
             </aside>
-            <section class="qw-main" aria-label="Editor query">${editorHTML('sqp-ed', tr.examples[0][1], { viz: true })}</section>
+            <section class="qw-main" aria-label="Editor query">${editorHTML('sqp-ed', start, { viz: true })}</section>
           </div>
         </div>`;
       const sec = main.querySelector('.qw-main');
       const { exec, put: write } = wireSql(sec, tr.schema, null);
       const put = (q) => { write(q); exec(false); };
+      sec.querySelector('[data-bedah]').addEventListener('click', () => { toExplain = sec.querySelector('.sql-ed').value; });
       fillSchema(main.querySelector('.qw-tbls'), tr);
       main.querySelector('.qw-side').addEventListener('click', (e) => {
         const b = e.target.closest('[data-ex]');
@@ -1134,6 +1181,8 @@
       if (extra !== undefined) return null;
       if (!a) return { title: home(tr), nav: 'home' };
       if (a === 'latihan' && !c && (tr.id === 'scm' || !b)) return { title: tr.id === 'scm' ? calculators(b) : playground(), nav: 'latihan', focus: !!b };
+      if (a === 'bedah' && tr.id === 'sql' && !b) return { title: bedahQuery(), nav: 'latihan' };
+      if (a === 'cek-stok' && tr.id === 'scm' && !b) return { title: stockCheck(), nav: 'latihan' };
       if (a === 'tantangan' && !c) return { title: b ? challenge(tr, b) : challenges(tr), nav: 'tantangan', focus: !!b };
       if (a === 'belajar') return { title: c ? unit(tr.id, b, c) : b ? course(tr.id, b) : hub(tr.id), nav: 'belajar', focus: !!c };
       if (a === 'proyek' && b && !c) return { title: unit(tr.id, 'proyek', b), nav: 'belajar', focus: true };
@@ -1185,7 +1234,17 @@
       root.innerHTML = `${vizHosts([cfg])}<p class="vg-more">Dari pelajaran <a href="${lessonHref(tr, c, l)}">${esc(l.title)}</a>, materi ${esc(c.title)}.</p>`;
       mountViz(root, [cfg], tr);
     }
-    return { route, summary, stats, doneKeys, settle, demo, ids: PRODUCT_IDS };
+    /** Pelajaran dan proyek SQL serta Supply Chain untuk Cari cepat. */
+    const searchItems = () => PRODUCT_IDS.flatMap((id) => {
+      const tr = T[id];
+      return [
+        ...tr.courses.flatMap((c) => c.chapters.flatMap((ch) => ch.lessons.map((l) => (
+          { k: 'Pelajaran', t: l.title, d: ch.title, x: `${tr.title} ${c.title} ${l.contoh || ''}`, h: lessonHref(tr, c, l), m: `${tr.title}, ${c.title}`, lock: !lessonOpen(c, l) })))),
+        ...tr.projects.map((p) => ({ k: 'Pelajaran', t: p.title, d: p.desc, x: `${tr.title} proyek`, h: `#/${id}/proyek/${p.id}`, m: `${tr.title}, proyek`, lock: !canOpen(p) })),
+      ];
+    });
+
+    return { route, summary, stats, doneKeys, settle, demo, searchItems, explainQuery: (q) => { toExplain = q; }, ids: PRODUCT_IDS };
   }
 
   global.SelarasTracks = { create, applyProduct, productOf };

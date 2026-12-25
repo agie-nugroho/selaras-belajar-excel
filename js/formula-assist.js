@@ -473,4 +473,9 @@
   XL.FormulaAssist = FormulaAssist;
   XL.lintFormula = lint;
   XL.suggestFunctions = suggest;
+  XL.functionCatalog = getCatalog;
+  XL.splitSyntax = splitSyntax;
+  XL.activeArg = activeArg;
+  XL.closestFunction = closest;
+  XL.editDistance = editDistance;
 })(window);

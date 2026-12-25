@@ -14,6 +14,13 @@
     datasets: { ready: () => !!global.DATASETS, load: () => import('./data/datasets.js') },
     drills: { ready: () => !!global.DRILLS, load: () => import('./data/drills.js') },
     challenges: { ready: () => !!global.CHALLENGES, load: () => import('./data/challenges.js') },
+    bedah: { ready: () => !!global.SelarasBedah, load: () => import('./bedah.js') },
+    figures: { ready: () => !!XL.mountFigures, load: () => import('./figures.js') },
+    sqlviz: { ready: () => !!global.SqlViz, load: () => import('./sqlviz.js') },
+    scmviz: { ready: () => !!global.ScmViz, load: () => import('./scmviz.js') },
+    // cek-stok.js memakai ScmMath dari scmviz.js.
+    stok: { ready: () => !!global.SelarasStok, load: () => import('./scmviz.js').then(() => import('./cek-stok.js')) },
+    bedahQuery: { ready: () => !!global.SelarasBedahQuery, load: () => import('./bedah-query.js') },
   };
   /** Memuat data yang belum ada. null bila semuanya sudah siap. */
   function lazyData(keys) {
@@ -639,7 +646,7 @@
     const prods = [
       { id: 'excel', home: '#/excel', name: 'Selaras Excel', desc: 'Dari sel pertama sampai laporan otomatis.', s: ex,
         materi: levels.map((lv) => [`#/belajar/${lv.id}`, lv.name, `${byLevel(lv.id).length} pelajaran`, ringkas[lv.id]]),
-        alat: [['#/latihan', 'Latihan per fungsi', '91 soal', 'Soal pendek untuk melatih satu rumus.'], ['#/latihan-harian', 'Latihan harian', '1 soal', 'Satu soal baru setiap hari.'], ['#/tantangan', 'Tantangan', '100 soal', 'Kasus kantor yang menggabungkan beberapa rumus.'], ['#/dataset', 'Dataset CSV', '10 bidang', 'Data untuk diunduh dan diolah sendiri.'], ['#/referensi', 'Kamus fungsi', '116 fungsi', 'Arti, cara tulis, dan contoh tiap fungsi.'], ['#/sertifikat', 'Ujian dan sertifikat', '3 level', 'Ujian akhir untuk tiap level yang tamat.']] },
+        alat: [['#/latihan', 'Latihan per fungsi', '91 soal', 'Soal pendek untuk melatih satu rumus.'], ['#/latihan-harian', 'Latihan harian', '1 soal', 'Satu soal baru setiap hari.'], ['#/tantangan', 'Tantangan', '100 soal', 'Kasus kantor yang menggabungkan beberapa rumus.'], ['#/dataset', 'Dataset CSV', '10 bidang', 'Data untuk diunduh dan diolah sendiri.'], ['#/bedah-rumus', 'Bedah Rumus', 'Tanpa akun', 'Tempel rumus apa saja, dijelaskan per langkah.'], ['#/referensi', 'Kamus fungsi', '116 fungsi', 'Arti, cara tulis, dan contoh tiap fungsi.'], ['#/sertifikat', 'Ujian dan sertifikat', '3 level', 'Ujian akhir untuk tiap level yang tamat.']] },
       { id: 'sql', home: '#/sql', name: 'Selaras SQL', desc: 'Mengambil dan meringkas data dari database.', s: tracks.summary('sql'),
         materi: materi('sql'),
         alat: [['#/sql/latihan', 'Ruang query', `${T.sql.examples.length} contoh`, 'Menulis query bebas di database contoh.'], ['#/sql/tantangan', 'Tantangan', `${T.sql.challenges.length} soal`, 'Pertanyaan bisnis yang dijawab dengan query.'], ['#/sql/belajar', 'Proyek', `${T.sql.projects.length} kasus`, 'Kasus utuh dari data mentah sampai laporan.']] },
@@ -670,20 +677,7 @@
             <p class="po-cta"><a class="btn btn-lime btn-lg" href="${last.s.href}">${last.s.started ? `Lanjutkan ${esc(last.name.replace('Selaras ', ''))}` : 'Mulai dari nol, gratis'} ${ARROW}</a><button type="button" class="btn btn-outline-light btn-lg" data-go="#isi-h">Lihat semua isinya</button></p>
             <p class="po-count">${totalLessons} pelajaran singkat, bisa dibuka di laptop maupun HP.</p>
           </div>
-          <div class="ps" aria-hidden="true">
-            <div class="ps-m ps-m--sela">${pic('excel')}</div><div class="ps-m ps-m--seqi">${pic('sql')}</div>${scm ? `<div class="ps-m ps-m--kardi">${pic('scm')}</div>` : ''}
-            <div class="ps-win ps-excel"><div class="ps-bar"><i></i><i></i><i></i><span>penjualan.xlsx</span></div>
-              <div class="ps-fx"><b>fx</b><code class="ps-type">=SUM(B2:B3)</code></div>
-              <div class="ps-sheet"><span>Produk</span><span>Harga</span><span>Kopi susu</span><span>18.000</span><span>Teh tarik</span><span>15.000</span><span>Total</span><span class="ps-hit">33.000</span></div></div>
-            <div class="ps-win ps-sql"><div class="ps-bar"><i></i><i></i><i></i><span>query.sql</span></div>
-              <pre class="ps-code"><span class="k">SELECT</span> kota, <span class="k">COUNT</span>(*)
-<span class="k">FROM</span> pelanggan
-<span class="k">GROUP BY</span> kota;</pre>
-              <div class="ps-rows"><span>Jakarta</span><b>3</b><span>Bandung</span><b>2</b></div></div>
-            ${scm ? `<div class="ps-win ps-scm"><div class="ps-bar"><i></i><i></i><i></i><span>stok-gudang</span></div>
-              <p class="ps-kpi"><small>Reorder point</small><strong>ROP = d × LT + SS</strong></p>
-              <div class="ps-stock"><span style="--h:82%"></span><span style="--h:64%"></span><span style="--h:41%"></span><span class="is-low" style="--h:22%"></span><span style="--h:90%"></span></div></div>` : ''}
-          </div>
+          ${global.SelarasHero.html({ pic, scm })}
         </div>
       </section>
 
@@ -790,6 +784,7 @@
       panel.innerHTML = `<div class="pt-x"><div><h3>Ganti angka di kolom Qty</h3><p>Total tiap baris dan total akhir ikut berubah, persis seperti di Excel. Klik sel Total untuk melihat rumusnya.</p><p><a href="#/latihan-harian">Kerjakan satu soal hari ini</a></p></div><div class="pq-sheet"><div id="home-sheet"></div></div></div>`;
       mountHomeSheet();
     });
+    global.SelarasHero.mount(main.querySelector('.ps'));
     main.querySelector('[data-go]').addEventListener('click', (e) => {
       const el = main.querySelector(e.currentTarget.dataset.go);
       el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -1010,7 +1005,7 @@
     };
     const pend = lazyData(['drills', 'challenges', 'datasets']);
     if (pend) pend.then(fillMap).catch(() => {}); else fillMap();
-    XL.mountFigures(main);
+    (lazyData(['figures']) || Promise.resolve()).then(() => XL.mountFigures(main)).catch(() => {});
 
     mountHomeSheet();
     observeReveal(main);
@@ -2408,10 +2403,10 @@
   const toneOf = (i) => `t${(i % 6) + 1}`;
 
   /** Kepala halaman berwarna dengan maskot kecil di kanan (Latihan, Tantangan, Referensi, Dataset). */
-  function pageHero({ kind, eyebrow, title, lede, facts = [], link = '' }) {
+  function pageHero({ kind, eyebrow = '', title, lede, facts = [], link = '' }) {
     return `<header class="ph ph--${kind}">
         <div class="ph-text">
-          <p class="ph-k">${eyebrow}</p>
+          ${eyebrow ? `<p class="ph-k">${eyebrow}</p>` : ''}
           <h1 class="ph-title" tabindex="-1">${title}</h1>
           <p class="ph-lede">${lede}</p>
           ${facts.length ? `<ul class="ph-facts">${facts.map(([n, t]) => `<li><strong>${n}</strong><span>${t}</span></li>`).join('')}</ul>` : ''}
@@ -2937,7 +2932,32 @@
   const refState = { tab: 'fungsi', q: '', cat: { fungsi: 'Matematika', pintasan: 'Semua', istilah: 'Semua' } };
   const REF_TABS = { fungsi: 'Cari fungsi, mis. lookup atau tanggal', pintasan: 'Cari pintasan, mis. filter', istilah: 'Cari istilah, mis. range atau #N/A' };
 
+  /** Tautan langsung ke satu entri: #/referensi?fungsi=SUMIF, ?istilah=Range, atau ?pintasan=… */
+  const refHref = (tab, name) => `#/referensi?${tab}=${encodeURIComponent(name)}`;
+  function openRefEntry() {
+    const [tab, name] = [...new URLSearchParams(location.hash.split('?')[1] || '')][0] || [];
+    if (!Object.hasOwn(REF_TABS, tab)) return null;
+    const cat = tab === 'fungsi' ? (REF.functions.find((f) => f.name === name) || {}).cat
+      : ((tab === 'istilah' ? REF.glossary : REF.shortcuts).find((g) => g.items.some((x) => (x.term || x.action) === name)) || {}).group;
+    if (!cat) return null;
+    refState.tab = tab;
+    refState.q = '';
+    refState.cat[tab] = cat;
+    return name;
+  }
+
+  /** Rumus yang dikirim dari kotak pencarian. Sengaja lewat memori, bukan alamat halaman. */
+  let bedahSrc = '';
+  function viewBedah() {
+    if (bedahSrc) { global.SelarasBedah.state.src = bedahSrc; bedahSrc = ''; }
+    return global.SelarasBedah.view(main, {
+      esc, pageHero, refHref,
+      lessonTitle: (id) => lessons.find((l) => l.id === id).title,
+    });
+  }
+
   function viewReference() {
+    const entry = openRefEntry();
     main.innerHTML = `
       <div class="container">
         ${pageHero({ kind: 'referensi', eyebrow: 'Referensi', title: 'Kamus fungsi, pintasan, dan istilah', lede: 'Sintaks dan contoh tiap fungsi, pintasan keyboard, dan istilah yang sering muncul di materi dan di kantor. Untuk mencoba fungsi, buka <a href="#/latihan">Latihan</a>.',
@@ -3001,10 +3021,10 @@
           const items = shown.filter((f) => f.cat === cat);
           if (!items.length) return '';
           return `<section class="ref-group" data-tone="${toneOf(REF.categories.indexOf(cat))}" aria-label="${esc(cat)}"><h2>${esc(cat)} <span>${items.length}</span></h2>${items.map((f) => `
-            <div class="ref-item">
+            <div class="ref-item" data-entry="${esc(f.name)}">
               <div class="ref-name">${f.name}<p class="syn">${esc(f.syntax)}</p></div>
               <p class="ref-desc">${esc(f.desc)}</p>
-              <div class="ref-ex"><code>${esc(f.example)}</code><p>${esc(f.result)}</p></div>
+              <div class="ref-ex"><code>${esc(f.example)}</code><p>${esc(f.result)}</p><a href="#/bedah-rumus?fungsi=${encodeURIComponent(f.name)}" aria-label="Bedah contoh ${esc(f.name)}">Bedah contoh ini</a></div>
             </div>`).join('')}</section>`;
         }).join('');
       } else if (refState.tab === 'istilah') {
@@ -3017,7 +3037,7 @@
         const n = shown.reduce((a, g) => a + g.items.length, 0);
         count.textContent = `${n} istilah`;
         panel.innerHTML = n ? shown.map((g) => `<section class="ref-group" data-tone="${toneOf(REF.glossary.indexOf(REF.glossary.find((x) => x.group === g.group)))}" aria-label="${esc(g.group)}"><h2>${esc(g.group)} <span>${g.items.length}</span></h2><dl class="gl-list">${g.items.map((t) => `
-            <div class="gl-row"><dt>${esc(t.term)}${t.alias ? `<span class="gl-alias">${esc(t.alias)}</span>` : ''}</dt>
+            <div class="gl-row" data-entry="${esc(t.term)}"><dt>${esc(t.term)}${t.alias ? `<span class="gl-alias">${esc(t.alias)}</span>` : ''}</dt>
             <dd><p>${esc(t.desc)}</p>${t.ex ? `<p class="gl-ex"><span>Contoh</span><code>${esc(t.ex)}</code></p>` : ''}</dd></div>`).join('')}</dl></section>`).join('')
           : `<p class="ref-empty">Tidak ada istilah yang cocok dengan “${esc(refState.q)}”.</p>`;
       } else {
@@ -3030,7 +3050,7 @@
         const n = shown.reduce((a, g) => a + g.items.length, 0);
         count.textContent = `${n} pintasan`;
         const html = shown.map((g) => `<section class="ref-group" data-tone="${toneOf(REF.shortcuts.findIndex((x) => x.group === g.group))}" aria-label="${esc(g.group)}"><h2>${esc(g.group)} <span>${g.items.length}</span></h2><div class="kbd-list">${g.items.map((k) => `
-            <div class="kbd-row"><div class="kbd-keys">${k.keys.map((combo) => combo.map((key) => `<kbd>${esc(key)}</kbd>`).join('+')).join('<span>atau</span>')}</div>
+            <div class="kbd-row" data-entry="${esc(k.action)}"><div class="kbd-keys">${k.keys.map((combo) => combo.map((key) => `<kbd>${esc(key)}</kbd>`).join('+')).join('<span>atau</span>')}</div>
             <div>${esc(k.action)}${k.note ? `<br><span class="muted">${esc(k.note)}</span>` : ''}</div></div>`).join('')}</div></section>`).join('');
         panel.innerHTML = n ? html + '<p class="muted" style="margin-top:var(--s5);font-size:var(--fs-sm)">Pintasan di atas untuk Excel di Windows. Di Mac, umumnya Ctrl diganti Cmd.</p>' : `<p class="ref-empty">Tidak ada pintasan yang cocok dengan “${esc(refState.q)}”.</p>`;
       }
@@ -3064,7 +3084,14 @@
       e.preventDefault();
     });
     render();
-    return 'Referensi';
+    const hit = entry && panel.querySelector(`[data-entry="${CSS.escape(entry)}"]`);
+    if (hit) {
+      hit.classList.add('is-hit');
+      hit.tabIndex = -1;
+      // Setelah route() selesai menggulir ke atas dan memindahkan fokus ke judul.
+      setTimeout(() => { hit.scrollIntoView({ block: 'center' }); hit.focus({ preventScroll: true }); });
+    }
+    return entry || 'Referensi';
   }
 
   /* ------------------------------------------------------------------ */
@@ -4440,7 +4467,7 @@
     main.removeAttribute('aria-busy'); // sisa halaman sebelumnya yang belum selesai memuat
 
     // Halaman pelajaran dan dataset butuh data yang dimuat terpisah: tunggu dulu.
-    const need = parts[0] === 'pelajaran' ? ['demos'] : parts[0] === 'dataset' ? ['datasets'] : parts[0] === 'latihan' ? ['drills'] : parts[0] === 'tantangan' ? ['challenges'] : (parts[0] === 'dashboard' || parts[0] === 'profil') ? ['drills', 'challenges'] : [];
+    const need = parts[0] === 'pelajaran' ? ['demos', 'figures'] : parts[0] === 'dataset' ? ['datasets'] : parts[0] === 'latihan' ? ['drills'] : parts[0] === 'bedah-rumus' ? ['bedah', 'drills'] : parts[0] === 'sql' && parts[1] === 'bedah' ? ['bedahQuery'] : parts[0] === 'scm' && parts[1] === 'cek-stok' ? ['stok'] : parts[0] === 'scm' ? ['scmviz'] : parts[0] === 'tantangan' ? ['challenges'] : (parts[0] === 'dashboard' || parts[0] === 'profil') ? ['drills', 'challenges'] : [];
     const wait = lazyData(need);
     if (wait) {
       main.setAttribute('aria-busy', 'true');
@@ -4499,6 +4526,7 @@
     else if (parts[0] === 'tantangan' && parts.length === 1) { title = viewChallenges(); navKey = 'tantangan'; }
     else if (parts[0] === 'tantangan' && parts.length === 2) { title = viewChallenge(decodeURIComponent(parts[1])); navKey = 'tantangan'; markStudyDay(); }
     else if (parts[0] === 'referensi' && parts.length === 1) { title = viewReference(); navKey = 'referensi'; }
+    else if (parts[0] === 'bedah-rumus' && parts.length === 1) { title = viewBedah(); navKey = 'referensi'; }
     else if (parts[0] === 'dataset' && parts.length === 1) { title = viewDatasets(); navKey = 'dataset'; }
     else if (parts[0] === 'dataset' && parts.length === 2) { title = viewDataset(decodeURIComponent(parts[1])); navKey = 'dataset'; }
     else if (parts[0] === 'dashboard' && parts.length <= 2) { title = viewDashboard(parts[1]); navKey = 'dashboard'; }
@@ -4616,6 +4644,45 @@
     }
   }));
 
+  /* Cari cepat. Jumlah dataset dan soal ditulis di beranda; di sini cukup nama halamannya. */
+  const search = global.SelarasSearch.create({
+    esc,
+    onPaste: (teks) => { if (teks[0] === '=') bedahSrc = teks; else tracks.explainQuery(teks); },
+    items: () => {
+      const nx = nextLesson();
+      const hal = (t, d, h, x, top) => ({ k: 'Halaman', t, d, h, x, top });
+      return [
+        ...(nx ? [{ k: 'Halaman', t: store.doneCount() || store.data.last ? 'Lanjutkan belajar Excel' : 'Mulai belajar Excel', d: nx.lesson.title, h: `#/pelajaran/${nx.lesson.id}`, top: true }] : []),
+        hal('Latihan per fungsi', 'Soal pendek untuk melatih satu rumus', '#/latihan', 'soal excel drill', true),
+        hal('Bedah Rumus', 'Tempel rumus, dijelaskan per langkah', '#/bedah-rumus', 'jelaskan arti rumus formula error salah perbaiki betulkan cek', true),
+        hal('Bedah Query', 'Tempel query SQL, lihat urutan kerjanya', '#/sql/bedah', 'jelaskan arti query sql select join error salah perbaiki betulkan cek urutan', true),
+        ...(global.SELARAS_CONFIG.scm ? [hal('Cek Stok', 'Banyak barang sekaligus, mana yang harus dipesan', '#/scm/cek-stok', 'persediaan gudang reorder point titik pesan ulang restock belanja toko umkm habis', true)] : []),
+        hal('Kamus fungsi dan istilah', 'Sintaks, contoh, dan arti istilah', '#/referensi', 'referensi rumus pintasan keyboard', true),
+        hal('Ruang query SQL', 'Menulis query bebas di database contoh', '#/sql/latihan', 'latihan sql playground', true),
+        ...(CFG.scm ? [hal('Kalkulator stok dan pengiriman', 'EOQ, titik pesan ulang, dan ramalan', '#/scm/latihan', 'supply chain rop scm gudang hitung', true)] : []),
+        hal('Latihan harian', 'Satu soal baru setiap hari', '#/latihan-harian', 'streak beruntun'),
+        hal('Tantangan', 'Kasus kantor yang menggabungkan beberapa rumus', '#/tantangan', 'soal kasus excel'),
+        hal('Tantangan SQL', 'Pertanyaan bisnis yang dijawab dengan query', '#/sql/tantangan', 'soal'),
+        ...(CFG.scm ? [hal('Tantangan Supply Chain', 'Soal hitungan dan keputusan', '#/scm/tantangan', 'soal scm')] : []),
+        hal('Dataset CSV', 'Data latihan untuk diunduh', '#/dataset', 'unduh download file data'),
+        hal('Selaras Excel', 'Beranda dan peta belajar Excel', '#/excel', 'beranda materi'),
+        hal('Selaras SQL', 'Beranda dan peta belajar SQL', '#/sql', 'beranda materi database'),
+        ...(CFG.scm ? [hal('Selaras Supply Chain', 'Beranda dan peta belajar Supply Chain', '#/scm', 'beranda materi scm')] : []),
+        hal('Sertifikat', 'Ujian akhir dan sertifikat', '#/sertifikat', 'ujian lulus'),
+        hal('Dashboard', 'Progres, XP, dan pencapaian', '#/dashboard', 'level badge progres'),
+        hal('Komunitas dan peringkat', 'Papan peringkat XP', '#/komunitas', 'leaderboard'),
+        hal('Harga', 'Pilihan paket dan promo', '#/harga', 'bayar langganan lifetime paket'),
+        hal('Akun', 'Profil, sandi, dan paket', '#/akun', 'masuk daftar login'),
+        ...lessons.map((l) => ({ k: 'Pelajaran', t: l.title, d: l.summary, x: `excel ${l.goals.join(' ')}`, h: `#/pelajaran/${l.id}`, m: `Excel, ${levels.find((v) => v.id === l.level).name}`, lock: !lessonOpen(l) })),
+        ...tracks.searchItems(),
+        ...REF.functions.map((f) => ({ k: 'Fungsi', t: f.name, d: f.desc, x: f.cat, h: refHref('fungsi', f.name), m: f.cat })),
+        ...REF.glossary.flatMap((g) => g.items.map((t) => ({ k: 'Istilah', t: t.term, d: t.desc, x: t.alias, h: refHref('istilah', t.term), m: g.group }))),
+        ...REF.shortcuts.flatMap((g) => g.items.map((s) => ({ k: 'Pintasan', t: s.action, d: s.keys.map((c) => c.join('+')).join(' atau '), x: s.note, h: refHref('pintasan', s.action), m: g.group }))),
+      ];
+    },
+  });
+  document.getElementById('search-toggle').addEventListener('click', search.open);
+
   /* Tema terang/gelap. Pilihan disimpan; tanpa pilihan, ikut pengaturan perangkat. */
   const themeBtn = document.getElementById('theme-toggle');
   const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -4658,7 +4725,7 @@
     if (mq.addEventListener) mq.addEventListener('change', onScheme);
   }
 
-  const tracks = global.SelarasTracks.create({ main, esc, Auth, Points });
+  const tracks = global.SelarasTracks.create({ main, esc, Auth, Points, pageHero });
   const acct = global.SelarasAccount.create({
     main, esc, store, lessons, levels,
     gm: {
@@ -4701,7 +4768,7 @@
     // Muat data contoh rumus dan dataset di latar belakang saat peramban senggang, supaya
     // halaman pelajaran terbuka seketika dan tetap tersedia saat offline.
     const idle = global.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
-    const prefetch = () => idle(() => { const w = lazyData(['demos', 'datasets']); if (w) w.catch(() => {}); });
+    const prefetch = () => idle(() => { const w = lazyData(['demos', 'datasets', 'figures', 'sqlviz', 'scmviz']); if (w) w.catch(() => {}); });
     if (document.readyState === 'complete') prefetch();
     else global.addEventListener('load', prefetch, { once: true });
     let lastSig = JSON.stringify([u && u.id, Auth.plan(), u && u.name, u && u.avatar]);

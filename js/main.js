@@ -3,7 +3,7 @@
  * berkas memasang dirinya ke window (XL, CURRICULUM, dll.) dan dipakai berkas
  * sesudahnya. Vite menggabungkan, memperkecil, dan memberi nama ber-hash.
  *
- * Data contoh rumus dan dataset tidak diimpor di sini: keduanya besar dan hanya dipakai
+ * Data contoh rumus, dataset, dan gambar interaktif tidak diimpor di sini: besar dan hanya dipakai
  * di halaman pelajaran dan dataset, jadi dimuat terpisah oleh app.js (lazyData).
  */
 import '@fontsource/geist-sans/latin-400.css';
@@ -33,10 +33,10 @@ import './ribbon.js';
 import './data/lessons.js';
 import './data/reference.js';
 import './widgets.js';
-import './figures.js';
 import './demos.js';
 import './mascot.js';
 import './covers.js';
+import './hero.js';
 import './dialog.js';
 import './data/sql-lessons.js';
 import './data/track-sql.js';
@@ -44,8 +44,7 @@ import './data/scm-lessons.js';
 import './data/track-scm.js';
 import './data/exam-bank.js';
 import './sqllint.js';
-import './sqlviz.js';
-import './scmviz.js';
 import './tracks.js';
 import './account.js';
+import './search.js';
 import './app.js';

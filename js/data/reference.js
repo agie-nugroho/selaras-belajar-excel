@@ -247,5 +247,30 @@
     ] },
   ];
 
-  global.REFERENCE = { functions, shortcuts, glossary, categories: ['Matematika', 'Statistik', 'Logika', 'Teks', 'Tanggal', 'Pencarian', 'Array Dinamis', 'Keuangan', 'Informasi'] };
+  /** Pelajaran yang membahas fungsi itu. Fungsi yang belum dibahas di materi tidak ditulis. */
+  const lessonOf = {};
+  Object.entries({
+    'fungsi-dasar': 'SUM AVERAGE MIN MAX COUNT COUNTA',
+    'persen-pembulatan': 'ROUND ROUNDUP ROUNDDOWN INT',
+    'urut-filter': 'SUBTOTAL',
+    'logika-if': 'IF IFS AND OR',
+    'fungsi-kondisional': 'SUMIF SUMIFS COUNTIF COUNTIFS AVERAGEIF AVERAGEIFS',
+    'fungsi-teks': 'LEFT RIGHT MID LEN FIND TRIM PROPER TEXT TEXTJOIN TEXTBEFORE',
+    'membersihkan-data': 'SUBSTITUTE VALUE DATE',
+    'tanggal-waktu': 'TODAY DATEDIF MONTH EDATE EOMONTH NETWORKDAYS',
+    'jadwal-tenggat': 'WORKDAY',
+    vlookup: 'VLOOKUP HLOOKUP',
+    xlookup: 'XLOOKUP',
+    'error-handling': 'IFERROR IFNA',
+    'rekap-bulanan': 'DAY',
+    'index-match': 'INDEX MATCH',
+    'dynamic-array': 'FILTER SORT UNIQUE',
+    sumproduct: 'SUMPRODUCT',
+    'ringkasan-statistik': 'MEDIAN MAXIFS MINIFS',
+    'peringkat-topn': 'RANK.EQ SORTBY SEQUENCE TAKE',
+    'analisis-pareto': 'LARGE',
+    'fungsi-keuangan': 'PMT FV NPV IRR',
+  }).forEach(([id, names]) => names.split(' ').forEach((n) => { lessonOf[n] = id; }));
+
+  global.REFERENCE = { functions, shortcuts, glossary, lessonOf, categories: ['Matematika', 'Statistik', 'Logika', 'Teks', 'Tanggal', 'Pencarian', 'Array Dinamis', 'Keuangan', 'Informasi'] };
 })(window);
