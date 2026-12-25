@@ -114,6 +114,20 @@
 
   const FIGS = {};
 
+  FIGS['data-tabel'] = () => {
+    const g = sheet({
+      x: 8, y: 34, cols: [62, 66, 64], rows: 4, rh: 32, heads: true, size: 13,
+      data: [['Barang', 'Harga', 'Jumlah'], ['Kopi', 15000, 2], ['Teh', 8000, 3], ['Roti', 12000, 1]],
+      bold: (i) => i === 0, hlCol: [1], hlRow: [2],
+      fill: (i, j) => (i === 2 && j === 1 ? C.lime : i === 2 ? C.soft : j === 1 ? C.blueSoft : null),
+    });
+    let s = g.s + box(g.cell(2, 1), C.acc);
+    s += pill(g.cell(0, 1).cx, 4, 'Kolom B', { anchor: 'middle', size: 13, fill: C.blueSoft, color: C.blue });
+    s += pill(g.W + 14, g.cell(2, 0).cy - 12.5, 'Baris 3', { size: 13, fill: C.mint });
+    s += t(g.W + 16, g.cell(0, 0).cy + 5, 'Judul', { size: 13, w: 700, fill: C.ink2 });
+    return { svg: svg(g.W + 88, 34 + g.H + 8, s, '', 'Tabel catatan warung: kolom B berisi harga, baris 3 berisi catatan teh, dan pertemuannya adalah sel B3'), cap: 'Baris 3 adalah catatan tentang teh. Kolom B berisi semua harga. Keduanya bertemu di sel B3.' };
+  };
+
   FIGS['excel-window'] = () => {
     const W = 640;
     let s = r(1, 1, W - 2, 358, { rx: 12, fill: C.surf, stroke: C.line });

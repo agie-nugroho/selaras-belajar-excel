@@ -23,7 +23,6 @@ for (const teks of [
   `'Latihan per fungsi', '${DRILLS.fns.reduce((a, f) => a + f.soal.length, 0)} soal'`,
   `'Tantangan', '${CHALLENGES.list.length} soal'`,
   `'Dataset CSV', '${new Set(global.DATASETS.list.map((d) => d.field)).size} bidang'`,
-  `<strong>${global.DATASETS.list.length}</strong><span>dataset CSV`,
   `'Kamus fungsi', '${global.REFERENCE.functions.length} fungsi'`,
   `'Kalkulator', '${global.ScmViz.CALC.length} alat'`,
 ]) assert(app.includes(teks), `beranda tidak memuat ${teks}`);

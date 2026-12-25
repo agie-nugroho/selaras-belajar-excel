@@ -571,6 +571,7 @@
       scroll.addEventListener('mousedown', (e) => this.onMouseDown(e));
       scroll.addEventListener('mouseover', (e) => this.onMouseOver(e));
       scroll.addEventListener('dblclick', (e) => this.onDblClick(e));
+      scroll.addEventListener('click', (e) => this.onTap(e));
       scroll.addEventListener('keydown', (e) => this.onGridKey(e));
       scroll.addEventListener('paste', (e) => this.onPaste(e));
       scroll.addEventListener('copy', (e) => { if (!this.editing) e.preventDefault(); });
@@ -1105,6 +1106,14 @@
       if (!this.dragging) return;
       const pos = this.cellFromEvent(e);
       if (pos && (pos.r !== this.sel.r2 || pos.c !== this.sel.c2)) this.select(pos.r, pos.c, true);
+    }
+
+    /** Di layar sentuh, satu ketukan pada sel jawaban yang kosong langsung membuka keyboard. */
+    onTap(e) {
+      if (e.pointerType !== 'touch' || this.editing || this.clip) return;
+      const td = e.target.closest('td.is-target');
+      const pos = td && this.cellFromEvent(e);
+      if (pos && pos.r === this.sel.r && pos.c === this.sel.c && !td.textContent) this.startEdit('edit');
     }
 
     onDblClick(e) {

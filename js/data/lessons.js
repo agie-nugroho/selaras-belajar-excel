@@ -65,7 +65,7 @@
   /* ---------------- Level ---------------- */
 
   const levels = [
-    { id: 'pemula', num: 'I', name: 'Pemula', desc: 'Bekal kerja harian: mengisi dan merapikan data, rumus dasar, persen, format angka, filter, dan Excel Table.' },
+    { id: 'pemula', num: 'I', name: 'Pemula', desc: 'Mulai dari apa itu Excel, lalu bekal kerja harian: mengisi dan merapikan data, rumus dasar, persen, format angka, filter, dan Excel Table.' },
     { id: 'menengah', num: 'II', name: 'Menengah', desc: 'Pekerjaan rekap kantor: IF, SUMIF/COUNTIF, teks, tanggal dan tenggat, VLOOKUP/XLOOKUP, PivotTable, dan grafik.', why: 'Isinya yang paling sering ditanya di tes kerja admin, staf keuangan, dan analis: VLOOKUP/XLOOKUP, SUMIFS, dan PivotTable. Rekap yang biasanya makan berjam-jam selesai dalam hitungan menit.' },
     { id: 'mahir', num: 'III', name: 'Mahir', desc: 'Analisis dan laporan otomatis: INDEX-MATCH, FILTER/SORT, SUMPRODUCT, Top N, Pareto, tren, keuangan, dan Power Query.', why: 'Bekal analis dan staf laporan: Top N, Pareto, cicilan dan NPV, sampai laporan yang memperbarui diri sendiri tanpa copy-paste.' },
   ];
@@ -74,6 +74,107 @@
 
   const lessons = [
     /* ========================== PEMULA ========================== */
+    {
+      id: 'kenalan-excel',
+      level: 'pemula',
+      // Pengantar: tidak menjadi syarat sertifikat, jadi tidak ada di cert_lessons (SQL).
+      intro: true,
+      title: 'Apa itu Excel dan data?',
+      summary: 'Untuk kamu yang benar-benar baru: arti Excel, data, tabel, dan rumus, dengan contoh warung sehari-hari.',
+      minutes: 8,
+      goals: ['Bisa menjelaskan apa itu data dan apa itu Excel', 'Tahu bedanya baris, kolom, dan sel', 'Menulis rumus pertamamu'],
+      body: `
+<p>Bayangkan kamu punya warung. Setiap ada yang membeli, kamu catat di buku: tanggalnya, barangnya, harganya.</p>
+<p>Akhir bulan kamu ingin tahu totalnya. Dengan buku, kamu harus membuka halaman satu per satu dan menghitung pakai kalkulator. Dengan Excel, catatan yang sama bisa dijumlahkan dalam beberapa detik.</p>
+<p>Di pelajaran ini belum ada yang perlu dihafal. Kita kenali dulu arti kata-kata yang akan sering muncul.</p>
+
+<h2>Apa itu data?</h2>
+<p><strong>Data</strong> adalah catatan tentang sesuatu. Bentuknya bisa tulisan, angka, atau tanggal.</p>
+<ul>
+<li>Nama pembeli: <em>Rina</em></li>
+<li>Barang yang dibeli: <em>Kopi</em></li>
+<li>Harga: <em>15000</em></li>
+<li>Tanggal beli: <em>17/08/2024</em></li>
+</ul>
+<p>Satu catatan saja belum banyak gunanya. Kalau sudah terkumpul, data bisa menjawab pertanyaan: barang apa yang paling laku? Berapa pemasukan minggu ini?</p>
+<aside class="note"><p class="note-label">Data ada di sekitarmu</p><p>Daftar kontak di HP, mutasi rekening, absen kelas, dan struk belanja semuanya data.</p></aside>
+
+<h2>Apa itu Excel?</h2>
+<p><strong>Excel</strong> adalah aplikasi buatan Microsoft untuk mencatat data di dalam kotak-kotak, lalu menghitungnya. Aplikasi jenis ini disebut <strong>spreadsheet</strong>, artinya lembar kerja berbentuk tabel. Google Sheets juga termasuk spreadsheet, dan cara pakainya mirip.</p>
+<p>Di tempat kerja, Excel biasanya dipakai untuk:</p>
+<ul>
+<li>mencatat penjualan, stok barang, atau absensi;</li>
+<li>menghitung total, rata-rata, gaji, atau diskon;</li>
+<li>mencari satu data di antara ribuan baris;</li>
+<li>membuat laporan dan grafik.</li>
+</ul>
+<p>Bingung bedanya dengan Word? Word untuk menulis, seperti surat. Excel untuk data yang perlu dihitung, diurutkan, atau dicari.</p>
+<aside class="note"><p class="note-label">Belum punya Excel?</p><p>Tidak apa-apa. Lembar latihan di Selaras berjalan di browser dan cara kerjanya mirip Excel.</p></aside>
+
+<h2>Tabel, baris, kolom, dan sel</h2>
+<p>Supaya mudah dihitung, data disusun dalam <strong>tabel</strong>. Ini contoh catatan warung tadi:</p>
+<figure class="fig" data-fig="data-tabel"></figure>
+<ul>
+<li><strong>Baris</strong> berjajar dari kiri ke kanan. Satu baris berisi satu catatan, misalnya satu pembelian.</li>
+<li><strong>Kolom</strong> berjajar dari atas ke bawah. Satu kolom berisi satu jenis keterangan, misalnya semua harga.</li>
+<li><strong>Sel</strong> adalah satu kotak, tempat baris dan kolom bertemu.</li>
+<li><strong>Judul kolom</strong> ada di baris paling atas. Isinya memberi tahu arti angka atau tulisan di bawahnya.</li>
+</ul>
+<p>Setiap sel punya nama: huruf kolomnya, lalu nomor barisnya. Harga teh ada di kolom B baris 3, jadi namanya <code>B3</code>.</p>
+
+<h2>Apa itu rumus?</h2>
+<p><strong>Rumus</strong> adalah perintah supaya Excel menghitung. Rumus selalu diawali tanda sama dengan <code>=</code>. Tanpa tanda itu, Excel menganggap kamu sedang menulis catatan biasa.</p>
+<p>Di dalam rumus, tulis nama selnya, bukan angkanya. Lihat contohnya:</p>
+<div data-demo="0"></div>
+<p>Rumus tadi dibaca: "ambil isi B2, kalikan dengan isi C2". Kalau harganya berubah, totalnya ikut berubah sendiri.</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th>Tanda</th><th>Artinya</th><th>Contoh</th></tr></thead>
+<tbody>
+<tr><td><code>+</code></td><td>Tambah</td><td><code>=B2+B3</code></td></tr>
+<tr><td><code>-</code></td><td>Kurang</td><td><code>=B2-B3</code></td></tr>
+<tr><td><code>*</code></td><td>Kali</td><td><code>=B2*C2</code></td></tr>
+<tr><td><code>/</code></td><td>Bagi</td><td><code>=B2/C2</code></td></tr>
+</tbody></table></div>
+<p>Nanti kamu juga bertemu kata <strong>fungsi</strong>. Fungsi adalah rumus siap pakai yang sudah punya nama. Contohnya <code>SUM</code> untuk menjumlahkan banyak sel sekaligus.</p>
+<div class="recap"><p class="recap-title">Yang perlu kamu ingat</p><ul>
+<li>Data = catatan. Excel = aplikasi untuk mencatat dan menghitung data.</li>
+<li>Baris ke samping, kolom ke bawah, sel = satu kotak.</li>
+<li>Rumus selalu diawali <code>=</code>.</li>
+</ul></div>
+`,
+      exercises: [
+        {
+          title: 'Rumus pertamamu',
+          prompt: 'Ini pemasukan warung selama dua hari. Klik sel <code>B4</code>, lalu ketik rumus yang menambahkan pemasukan Senin (<code>B2</code>) dan Selasa (<code>B3</code>). Tekan Enter, lalu tekan Periksa. Di lembar ini 150,000 dibaca seratus lima puluh ribu.',
+          data: [...table(['Hari', 'Pemasukan'], [['Senin', 150000], ['Selasa', 200000]], [null, RP]), [H('Total')]],
+          size: [6, 4],
+          widths: [90, 110],
+          answer: 'B4',
+          answerFormat: RP,
+          solution: '=B2+B3',
+          hint: 'Awali dengan tanda sama dengan. Tulis nama sel pertama, tanda tambah, lalu nama sel kedua.',
+          explain: 'Kamu baru saja menulis rumus. Excel mengambil isi B2 dan B3, lalu menjumlahkannya.',
+        },
+        {
+          title: 'Harga dikali jumlah',
+          prompt: 'Ada yang membeli 3 bungkus kopi. Di sel <code>D2</code>, hitung totalnya: harga (<code>B2</code>) dikali jumlah (<code>C2</code>). Tanda kali di Excel adalah bintang <code>*</code>.',
+          data: table(['Barang', 'Harga', 'Jumlah', 'Total'], [['Kopi', 15000, 3]], [null, RP]),
+          size: [5, 5],
+          widths: [80, 80, 70, 90],
+          answer: 'D2',
+          answerFormat: RP,
+          solution: '=B2*C2',
+          hint: 'Sama seperti soal tadi, hanya tandanya diganti bintang.',
+          explain: 'Coba pikirkan: kalau jumlahnya jadi 5, kamu tidak perlu menulis rumus baru. Totalnya berubah sendiri.',
+        },
+      ],
+      quiz: [
+        { q: 'Mana yang termasuk data?', options: ['Hanya angka', 'Hanya tulisan di komputer', 'Catatan seperti nama, harga, dan tanggal', 'Hanya tabel di Excel'], answer: 2, explain: 'Data adalah catatan tentang sesuatu. Bentuknya bisa tulisan, angka, atau tanggal.' },
+        { q: 'Pekerjaan mana yang paling cocok dikerjakan dengan Excel?', options: ['Menulis surat lamaran', 'Menghitung total penjualan sebulan', 'Mengedit foto', 'Mengirim pesan'], answer: 1, explain: 'Excel dibuat untuk data yang perlu dihitung, diurutkan, atau dicari.' },
+        { q: 'Dalam tabel penjualan, satu baris biasanya berisi…', options: ['Satu catatan lengkap, misalnya satu pembelian', 'Semua harga', 'Semua nama barang', 'Judul file'], answer: 0, explain: 'Satu baris = satu catatan. Kumpulan semua harga ada di satu kolom.' },
+        { q: 'Tanda apa yang selalu ada di awal rumus?', options: ['+', '#', '=', '*'], answer: 2, explain: 'Tanpa tanda sama dengan, Excel menganggap isinya catatan biasa dan tidak menghitungnya.' },
+      ],
+    },
     {
       id: 'antarmuka',
       level: 'pemula',

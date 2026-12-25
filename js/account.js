@@ -722,7 +722,7 @@
         ? `<p class="test-banner">${ICON.lock}<span><strong>Pembayaran masih mode uji.</strong> Checkout bisa dicoba dari awal sampai akhir, tetapi tidak ada uang yang ditarik.</span></p>`
         : '';
       const rows = [
-        ['Level Pemula', '11 pelajaran: antarmuka, input data, rumus, referensi sel, fungsi dasar, persen & pembulatan, format, urut & filter, data besar, Excel Table, memeriksa hasil', true, true],
+        ['Level Pemula', '12 pelajaran: apa itu Excel dan data, antarmuka, input data, rumus, referensi sel, fungsi dasar, persen & pembulatan, format, urut & filter, data besar, Excel Table, memeriksa hasil', true, true],
         ['Level Menengah', '13 pelajaran: IF, SUMIF/COUNTIF, teks, membersihkan data, tanggal, tenggat & piutang, VLOOKUP, XLOOKUP, IFERROR, format bersyarat & validasi, rekap bulanan, PivotTable, grafik', false, true],
         ['Level Mahir', '10 pelajaran: INDEX-MATCH, dynamic array, SUMPRODUCT, statistik ringkas, peringkat & Top N, Pareto, analisis tren, fungsi keuangan, Power Query, studi kasus', false, true],
         ['Latihan & Tantangan', 'Soal pertama tiap fungsi dan 10 tantangan gratis; semuanya terbuka di paket berbayar', true, true],

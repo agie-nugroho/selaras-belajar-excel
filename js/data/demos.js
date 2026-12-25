@@ -19,6 +19,10 @@
 
   /* ============================== PEMULA ============================== */
 
+  D['kenalan-excel'] = [
+    { title: 'Excel menghitung untukmu', data: [[H('Barang'), H('Harga'), H('Jumlah'), H('Total')], ['Kopi', rp(15000), 2], ['Teh', rp(8000), 3]], cell: 'D2', formula: '=B2*C2', fmt: '#,##0', caption: 'Harga kopi ada di `B2`, jumlahnya di `C2`. Tanda `*` berarti kali. Di lembar ini 30,000 dibaca tiga puluh ribu.' },
+  ];
+
   D['antarmuka'] = [
     { title: 'Alamat sel: huruf kolom, lalu nomor baris', data: [[H('Nama'), H('Kota'), H('Skor KPI')], ['Rina', 'Bandung', 88], ['Dimas', 'Jakarta', 74], ['Sari', 'Medan', 91]], cell: 'E2', formula: '=C3', caption: 'Skor Dimas ada di kolom C baris 3, jadi alamatnya `C3`. Rumus `=C3` menampilkan isi sel itu.' },
     { title: 'Range dipakai di dalam fungsi', data: [[H('Nama'), H('Kota'), H('Skor KPI')], ['Rina', 'Bandung', 88], ['Dimas', 'Jakarta', 74], ['Sari', 'Medan', 91]], cell: 'E2', formula: '=SUM(C2:C4)', caption: 'Satu range `C2:C4` mewakili tiga sel sekaligus. Inilah alasan range penting dipahami sejak awal.' },

@@ -732,6 +732,7 @@ kbd {
 .prose .fig { margin: var(--s5) 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s4); }
 .fig-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .fig svg { display: block; width: 100%; min-width: 480px; height: auto; font-family: var(--font-sans); }
+.fig[data-fig="data-tabel"] svg { min-width: 0; max-width: 520px; margin-inline: auto; } /* gambar pertama untuk pemula: utuh di layar HP */
 .fig svg .m, .skill-art svg .m { font-family: var(--font-mono); font-variant-ligatures: none; }
 .fig figcaption { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 1.6; color: var(--ink-2); }
 .skill-art svg { font-family: var(--font-sans); }
@@ -3120,6 +3121,8 @@ html[data-theme="dark"] .sf-steps li::before { background: var(--lime); color: v
 .nd-k { font-size: var(--fs-xs); font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
 .nd-v { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-2xs); font-weight: 600; color: var(--ink-3); }
 .nd-v .xp-gem { width: 7px; height: 7px; }
+/* Tamu yang belum belajar belum paham arti level dan XP. */
+.nav-xp.is-baru .nd-v { display: none; }
 .site-nav .nd-v .nav-lv { min-width: 0; height: auto; padding: 0; background: none; color: var(--accent-ink, var(--accent)); font-size: inherit; font-weight: 700; letter-spacing: 0; }
 .nd-v .nav-lv::after { content: "·"; margin-left: 5px; color: var(--ink-3); font-weight: 600; }
 .site-nav a.nav-xp[aria-current="page"] .nd-k { color: var(--accent-ink, var(--accent)); }
@@ -4119,7 +4122,7 @@ html[data-theme="dark"] .sqe-hl .kw { color: #8CB8FF; } html[data-theme="dark"] 
 .ps-bar span { margin-left: 6px; }
 .ps-fx { display: flex; gap: 8px; align-items: center; padding: 8px 12px; font: 500 12px var(--font-mono); color: #C9F27B; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .ps-fx b { color: rgba(255, 255, 255, 0.45); font-style: italic; }
-.ps-type { display: inline-block; overflow: hidden; white-space: nowrap; border-right: 2px solid #C9F27B; width: 25ch; animation: psType 6s steps(25) infinite, psCaret .8s step-end infinite; }
+.ps-type { display: inline-block; overflow: hidden; white-space: nowrap; border-right: 2px solid #C9F27B; width: 11ch; animation: psType 6s steps(11) infinite, psCaret .8s step-end infinite; }
 .ps-sheet { display: grid; grid-template-columns: 1fr 1fr; font: 500 12px var(--font-sans); color: rgba(255, 255, 255, 0.8); }
 .ps-sheet span { padding: 6px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .ps-sheet span:nth-child(-n+2) { color: rgba(255, 255, 255, 0.5); font-weight: 600; }
@@ -4137,7 +4140,7 @@ html[data-theme="dark"] .sqe-hl .kw { color: #8CB8FF; } html[data-theme="dark"] 
 .ps-stock span { flex: 1; height: var(--h); border-radius: 3px 3px 0 0; background: rgba(255, 200, 61, 0.55); transform-origin: bottom; animation: psBar 6s ease infinite; }
 .ps-stock .is-low { background: #F97362; }
 @keyframes psFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-@keyframes psType { 0% { width: 0; } 45%, 100% { width: 25ch; } }
+@keyframes psType { 0% { width: 0; } 45%, 100% { width: 11ch; } }
 @keyframes psCaret { 50% { border-color: transparent; } }
 @keyframes psHit { 0%, 45% { background: transparent; } 55%, 85% { background: rgba(201, 242, 123, 0.16); } 100% { background: transparent; } }
 @keyframes psRow { 0%, 10% { opacity: 0; transform: translateX(-6px); } 25%, 100% { opacity: 1; transform: none; } }
@@ -4429,10 +4432,19 @@ body[data-prod="scm"][data-page="home"] .site-header { background: var(--hdr-dar
 /* ---------- Beranda utama: fakta, masalah, coba, langkah, harga ---------- */
 .sch-card { margin-bottom: var(--s5); }
 #pt-h { scroll-margin-top: calc(var(--header-h) + var(--s5)); } #pt-h:focus { outline: none; }
-.po-facts { list-style: none; padding: var(--s5); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s5); }
-.po-facts li { display: grid; gap: 2px; align-self: start; }
-.po-facts strong { font-size: var(--fs-2xl); letter-spacing: -.03em; line-height: 1.1; }
-.po-facts span { color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.45; max-width: 24ch; }
+/* Panduan pengunjung baru: satu pilihan sesuai keadaan, langsung ke pelajaran yang pas. */
+.mu { margin: var(--s7) 0 var(--s8); }
+.mu ul { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); margin: var(--s5) 0 0; padding: 0; }
+.mu li a { display: grid; grid-template-columns: 56px minmax(0, 1fr) 20px; align-items: center; gap: var(--s4); height: 100%; padding: var(--s4) var(--s5); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--neu-out); color: var(--ink); text-decoration: none; transition: transform .2s var(--ease-out); }
+.mu li:first-child a { background: var(--accent-soft); }
+.mu li a:hover { transform: translateY(-2px); }
+.mu li a:active { transform: none; }
+.mu-m svg { display: block; width: 56px; height: auto; }
+.mu-t { display: grid; gap: 4px; }
+.mu-t strong { font-size: var(--fs-md, 1rem); line-height: 1.3; }
+.mu-t span { color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.5; }
+.mu-t small { color: var(--accent-ink); font-size: var(--fs-xs); font-weight: 600; }
+.mu li a > svg { width: 20px; height: 20px; }
 .pk, .pt, .ph3, .pr { margin: var(--s8) 0; }
 .container.pt { margin: 0 auto; } /* halaman Latihan dan Tantangan memakai nama kelas yang sama */
 .faq.po-faq { max-width: none; }
@@ -4453,16 +4465,16 @@ body[data-prod="scm"][data-page="home"] .site-header { background: var(--hdr-dar
 .ph3-v--cek > span { padding: 4px 12px; border-radius: 99px; background: #FBEEDC; color: #8A4204; font-weight: 700; font-size: var(--fs-sm); }
 .po-faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: var(--s5) var(--s7); }
 @media (max-width: 900px) {
-  .po-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .po-faq, .pt-x { grid-template-columns: minmax(0, 1fr); } .pt-x { gap: var(--s5); padding: var(--s5); }
   .ph3-l { grid-template-columns: minmax(0, 1fr); } .ph3-v { height: 140px; max-width: 420px; }
 }
 @media (max-width: 640px) {
-  .po-facts { gap: var(--s4); } .po-facts strong { font-size: var(--fs-xl); } .pk, .pt, .ph3, .pr { margin: var(--s7) 0; }
+  .mu ul { grid-template-columns: minmax(0, 1fr); gap: var(--s3); } .mu li a { gap: var(--s3); padding: var(--s4); }
+  .pk, .pt, .ph3, .pr { margin: var(--s7) 0; }
   .pt-tabs { width: 100%; } .pt-tabs button { flex: 1; padding: 0 6px; font-size: var(--fs-xs); }
   .pt-x { padding: var(--s4); }
 }
-@media (prefers-reduced-motion: reduce) { .ph3-v i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ph3-v i { animation: none; } .mu li a { transition: none; } }
 
 /* Sasaran sentuh minimal 44px di layar sentuh. */
 .prod-btn { touch-action: manipulation; }

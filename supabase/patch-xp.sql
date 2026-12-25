@@ -2,8 +2,20 @@
 -- Jalankan di Supabase > SQL Editor. Aman dijalankan berulang.
 
 -- >>> point_items (dibuat otomatis oleh scripts/gen-point-items.cjs; jangan diubah manual)
--- 34 pelajaran, 91 soal latihan fungsi, 100 tantangan, 305 soal SQL/SCM, 881 item.
+-- 35 pelajaran, 91 soal latihan fungsi, 100 tantangan, 305 soal SQL/SCM, 893 item.
 insert into public.point_items (key, amount) values
+  ('ex:kenalan-excel:0', 20),
+  ('ex:kenalan-excel:1', 20),
+  ('q:kenalan-excel:0', 10),
+  ('q:kenalan-excel:1', 10),
+  ('q:kenalan-excel:2', 10),
+  ('q:kenalan-excel:3', 10),
+  ('sub:kenalan-excel:0', 5),
+  ('sub:kenalan-excel:1', 5),
+  ('sub:kenalan-excel:2', 5),
+  ('sub:kenalan-excel:3', 5),
+  ('sub:kenalan-excel:4', 5),
+  ('done:kenalan-excel', 25),
   ('ex:antarmuka:0', 20),
   ('q:antarmuka:0', 10),
   ('q:antarmuka:1', 10),

@@ -184,6 +184,7 @@
     const to = Points.balance();
     const from = Number(n.textContent) || 0;
     const lv = myLevel();
+    el.classList.toggle('is-baru', !Auth.user() && lv.xp <= 30); // 30 = bonus sambutan
     const lvEl = document.getElementById('nav-lv');
     if (lvEl) {
       if (lvEl.textContent !== `Lv ${lv.n}` && lvEl.textContent !== '' && bump) {
@@ -324,7 +325,8 @@
   function markStudyDay() {
     if (!store.checkIn()) return;
     const st = Gamify.streakInfo(store.data.days);
-    notify(`<span class="toast-badge">${badgeIcon('flame')}</span><div><strong>Check-in hari ini tercatat</strong><span>${st.current > 1 ? `Beruntun ${st.current} hari. Pertahankan!` : 'Hari pertama beruntun. Sampai besok!'}</span></div>`, 'streak');
+    // Hari pertama tidak diberi tahu: pesannya menutupi judul saat pengguna baru sedang mengenali halaman.
+    if (Object.keys(store.data.days).length > 1) notify(`<span class="toast-badge">${badgeIcon('flame')}</span><div><strong>Check-in hari ini tercatat</strong><span>${st.current > 1 ? `Beruntun ${st.current} hari. Pertahankan!` : 'Hari pertama beruntun. Sampai besok!'}</span></div>`, 'streak');
   }
 
   const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
@@ -468,8 +470,10 @@
   const lessonOpen = (l) => !Auth || !!l.free || Auth.canAccessLevel(l.level);
   const pad = (n) => String(n).padStart(2, '0');
 
-  function levelProgress(lv) {
-    const list = byLevel(lv);
+  /** Pelajaran yang menjadi syarat sertifikat; harus sama dengan cert_lessons di SQL. */
+  const certLessons = (lv) => byLevel(lv).filter((l) => !l.intro);
+
+  function levelProgress(lv, list = byLevel(lv)) {
     const done = list.filter((l) => store.isDone(l.id)).length;
     return { done, total: list.length, pct: list.length ? Math.round((done / list.length) * 100) : 0 };
   }
@@ -477,9 +481,12 @@
   function nextLesson() {
     if (store.data.last) {
       const last = lessons.find((l) => l.id === store.data.last);
-      if (last && !store.isDone(last.id)) return { lesson: last, resume: true };
+      // Pengguna baru yang sekadar mengintip pelajaran lanjutan tetap diarahkan ke pelajaran pertama.
+      const intip = last && !store.doneCount() && last.level !== levels[0].id && !stepsOf(last).some((s) => stepDone(last, s));
+      if (last && !intip && !store.isDone(last.id)) return { lesson: last, resume: true };
     }
-    const first = lessons.find((l) => !store.isDone(l.id));
+    // Yang sudah menamatkan pelajaran lain tidak perlu disuruh kembali ke pengantar.
+    const first = lessons.find((l) => !store.isDone(l.id) && !(l.intro && store.doneCount()));
     return first ? { lesson: first, resume: false } : null;
   }
 
@@ -599,7 +606,6 @@
   function viewPortal() {
     const { scm, produk } = global.SELARAS_CONFIG;
     const n = scm ? 'tiga' : 'dua';
-    const N = scm ? 'Tiga' : 'Dua';
     const L = myLevel();
     const st = Gamify.streakInfo(store.data.days);
     const ex = { done: store.doneCount(), total: lessons.length };
@@ -608,7 +614,7 @@
     ex.started = ex.done > 0;
     const T = global.SELARAS_TRACKS;
     const ringkas = {
-      pemula: 'Mengisi data, rumus dasar, format angka, sampai filter dan tabel.',
+      pemula: 'Apa itu Excel, mengisi data, rumus dasar, format angka, sampai filter dan tabel.',
       menengah: 'IF, SUMIF, XLOOKUP, tanggal, PivotTable, dan grafik untuk rekap kantor.',
       mahir: 'INDEX-MATCH, FILTER, Pareto, tren, dan Power Query untuk laporan otomatis.',
       'sql-101': 'Memilih kolom, mengurutkan, dan menyaring baris.',
@@ -648,23 +654,27 @@
     const who = { excel: 'sela', sql: 'seqi', scm: 'kardi' };
     const pic = (id) => (global.Mascot ? global.Mascot.svg(id === 'scm' ? 'point' : 'wave', { who: who[id] }) : '');
     const baru = !doneAll && L.xp <= 30; // 30 = bonus sambutan
-    const tantangan = prods.reduce((a, p) => a + (p.s.tantangan || 0), 100);
-    const proyek = prods.reduce((a, p) => a + (p.id === 'excel' ? 0 : T[p.id].projects.length), 0);
+    const mulai = [
+      ['excel', `#/pelajaran/${lessons[0].id}`, 'Belum pernah pakai Excel', 'Mulai dari apa itu Excel, apa itu data, dan rumus pertamamu.', 'Level Pemula gratis'],
+      ['excel', '#/pelajaran/rumus-dasar', 'Bisa mengetik di Excel, belum bisa rumus', 'Langsung ke cara menulis rumus dan fungsi yang sering dipakai.', 'Level Pemula gratis'],
+      ['sql', prods.find((p) => p.id === 'sql').s.href, 'Mau mengambil data dari database', 'SQL adalah bahasa untuk meminta data. Dimulai dari perintah paling pendek.', 'Materi pertama gratis'],
+      ...(scm ? [['scm', prods.find((p) => p.id === 'scm').s.href, 'Mengurus stok, gudang, atau pembelian', 'Supply Chain membahas cara barang dibeli, disimpan, dan dikirim.', 'Materi pertama gratis']] : []),
+    ];
     main.innerHTML = `
       <section class="brand-hero po-hero">
         <div class="bh-grid" aria-hidden="true"></div>
         <div class="container po-hero-in">
           <div>
-            <h1 class="bh-title po-title" tabindex="-1">${scm ? 'Dari spreadsheet, ke database, <em>sampai gudang.</em>' : 'Dari spreadsheet, <em>sampai ke database.</em>'}</h1>
-            <p class="bh-lede">Skill yang ditanya saat tes kerja dan dipakai tiap hari di kantor: rekap Excel yang biasanya makan berjam-jam selesai dalam hitungan menit, laporan dari database tanpa menunggu tim IT${scm ? ', dan stok gudang yang terhitung rapi' : ''}. ${N} jalur dalam satu akun (${produk}), langsung dipraktikkan di browser.</p>
-            <p class="po-cta"><a class="btn btn-lime btn-lg" href="${last.s.href}">${last.s.started ? `Lanjutkan ${esc(last.name.replace('Selaras ', ''))}` : 'Mulai belajar'} ${ARROW}</a><button type="button" class="btn btn-outline-light btn-lg" data-go="#isi-h">Lihat semua isinya</button></p>
-            <p class="po-count">Berbahasa Indonesia, berjalan di browser laptop maupun HP.</p>
+            <h1 class="bh-title po-title" tabindex="-1">Belajar ${produk} <em>dari nol.</em></h1>
+            <p class="bh-lede">Penjelasannya memakai bahasa sehari-hari. Baca sebentar, langsung coba di browser, dan jawabanmu diperiksa saat itu juga. Isinya skill yang ditanya saat tes kerja dan dipakai tiap hari di kantor.</p>
+            <p class="po-cta"><a class="btn btn-lime btn-lg" href="${last.s.href}">${last.s.started ? `Lanjutkan ${esc(last.name.replace('Selaras ', ''))}` : 'Mulai dari nol, gratis'} ${ARROW}</a><button type="button" class="btn btn-outline-light btn-lg" data-go="#isi-h">Lihat semua isinya</button></p>
+            <p class="po-count">${totalLessons} pelajaran singkat, bisa dibuka di laptop maupun HP.</p>
           </div>
           <div class="ps" aria-hidden="true">
             <div class="ps-m ps-m--sela">${pic('excel')}</div><div class="ps-m ps-m--seqi">${pic('sql')}</div>${scm ? `<div class="ps-m ps-m--kardi">${pic('scm')}</div>` : ''}
             <div class="ps-win ps-excel"><div class="ps-bar"><i></i><i></i><i></i><span>penjualan.xlsx</span></div>
-              <div class="ps-fx"><b>fx</b><code class="ps-type">=XLOOKUP(A2;Produk;Harga)</code></div>
-              <div class="ps-sheet"><span>Produk</span><span>Harga</span><span>Kopi susu</span><span class="ps-hit">18.000</span><span>Teh tarik</span><span>15.000</span></div></div>
+              <div class="ps-fx"><b>fx</b><code class="ps-type">=SUM(B2:B3)</code></div>
+              <div class="ps-sheet"><span>Produk</span><span>Harga</span><span>Kopi susu</span><span>18.000</span><span>Teh tarik</span><span>15.000</span><span>Total</span><span class="ps-hit">33.000</span></div></div>
             <div class="ps-win ps-sql"><div class="ps-bar"><i></i><i></i><i></i><span>query.sql</span></div>
               <pre class="ps-code"><span class="k">SELECT</span> kota, <span class="k">COUNT</span>(*)
 <span class="k">FROM</span> pelanggan
@@ -678,12 +688,10 @@
       </section>
 
       <div class="container po">
-        ${baru ? `<ul class="po-me po-facts" aria-label="Isi Selaras" data-reveal>
-          <li><strong>${totalLessons}</strong><span>pelajaran singkat berbahasa Indonesia</span></li>
-          <li><strong>${tantangan}</strong><span>tantangan yang langsung diperiksa</span></li>
-          <li><strong>10</strong><span>dataset CSV untuk latihan mandiri</span></li>
-          <li><strong>${proyek}</strong><span>proyek dengan kasus kerja utuh</span></li>
-        </ul>` : `<section class="po-me" aria-label="Progres akun" data-reveal>
+        ${baru ? `<section class="mu" aria-labelledby="mu-h">
+          <h2 class="h2" id="mu-h">Baru pertama ke sini? <em>Pilih yang cocok.</em></h2>
+          <ul>${mulai.map(([who, href, t, d, k]) => `<li><a href="${href}"><span class="mu-m" aria-hidden="true">${pic(who)}</span><span class="mu-t"><strong>${t}</strong><span>${d}</span><small>${k}</small></span>${ARROW}</a></li>`).join('')}</ul>
+        </section>` : `<section class="po-me" aria-label="Progres akun" data-reveal>
           <div class="po-lv"><span class="po-badge">${L.n}</span><p><small>Level ${L.n}</small><strong>${esc(L.name)}</strong></p></div>
           <p><small>Total XP</small><strong>${L.xp.toLocaleString('id-ID')}</strong></p>
           <p><small>Beruntun</small><strong>${st.current} hari</strong></p>
@@ -750,7 +758,7 @@
         <section class="faq po-faq" aria-labelledby="pf-h">
           <h2 id="pf-h" class="h2">Pertanyaan <em>yang sering muncul.</em></h2>
           <div>
-            <details><summary>Saya benar-benar baru. Mulai dari mana?</summary><p>Mulai dari Selaras Excel, pelajaran pertama. Materinya dimulai dari mengenal sel. Kalau pekerjaanmu banyak mengambil data dari database, lanjut ke SQL. Kalau mengurus stok, gudang, atau pembelian, ambil Supply Chain.</p></details>
+            <details><summary>Saya benar-benar baru. Mulai dari mana?</summary><p>Mulai dari Selaras Excel, pelajaran pertama. Materinya dimulai dari apa itu Excel dan apa itu data. Kalau pekerjaanmu banyak mengambil data dari database, lanjut ke SQL. Kalau mengurus stok, gudang, atau pembelian, ambil Supply Chain.</p></details>
             <details><summary>Harus punya Microsoft Excel atau memasang database?</summary><p>Tidak. Lembar kerja dan database latihannya berjalan di browser. Rumus yang kamu pelajari sama dengan yang dipakai di Excel.</p></details>
             <details><summary>Bisa belajar lewat HP?</summary><p>Bisa. Semua halaman menyesuaikan layar HP. Untuk soal dengan tabel lebar, layar laptop lebih nyaman.</p></details>
             <details><summary>Harus membuat akun dulu?</summary><p>Tidak wajib. Tanpa akun, progres tersimpan di browser yang kamu pakai. Dengan akun, progres ikut saat kamu ganti perangkat.</p></details>
@@ -816,7 +824,7 @@
     const resume = next && started
       ? `<p class="bh-resume"><span>${next.resume ? 'Terakhir dibuka' : 'Berikutnya'}</span> <a href="#/pelajaran/${next.lesson.id}">${pad(next.lesson.no)} · ${esc(next.lesson.title)}</a></p>`
       : (!next ? '<p class="bh-resume">Semua pelajaran sudah selesai. Tantangan dan Latihan tetap bisa dipakai untuk berlatih.</p>' : '');
-    const daily = '<p class="bh-resume"><span>Latihan harian</span> <a href="#/latihan-harian">Satu soal acak untuk hari ini</a></p>';
+    const daily = !started ? '' : '<p class="bh-resume"><span>Latihan harian</span> <a href="#/latihan-harian">Satu soal acak untuk hari ini</a></p>';
 
     const total = lessons.length;
     const lvHtml = levels.map((lv, k) => {
@@ -845,7 +853,7 @@
         <div class="container bh-inner">
           <div class="bh-copy">
             <h1 class="bh-title" id="bh-title" tabindex="-1">Belajar Excel,<br><em>sel demi sel.</em></h1>
-            <p class="bh-lede">Mulai dari mengisi sel sampai XLOOKUP dan PivotTable. Baca materinya, tulis rumusnya di lembar kerja, lalu cek lewat kuis singkat.</p>
+            <p class="bh-lede">Belum pernah pakai Excel pun bisa. Pelajaran pertama menjelaskan apa itu Excel dan data, lalu naik pelan-pelan sampai XLOOKUP dan PivotTable.</p>
             <div class="bh-actions">
               ${primary}
               <a class="btn btn-outline-light btn-lg" href="#/belajar">Lihat materi belajar</a>
@@ -1439,7 +1447,7 @@
 
     const materiPanel = `
       <section class="panel" data-panel="materi" aria-labelledby="ph-materi" hidden>
-        ${panelHead('materi', `${subs.length} bagian pendek. Baca berurutan, lihat contoh rumusnya bergerak, dan coba langsung yang interaktif.`,
+        ${panelHead('materi', `${subs.length} bagian pendek. Baca satu bagian, lalu tekan Berikutnya.`,
           '<button class="btn btn-ghost btn-sm" type="button" data-print><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7L8 10.2 11.2 7M3 12.5h10"/></svg>Simpan PDF</button>')}
         <div class="reader">
           <nav class="reader-toc" aria-label="Sub-materi">
@@ -3455,9 +3463,9 @@
     const ref = (l) => ({ title: `${pad(l.no)} · ${l.title}`, href: `#/pelajaran/${l.id}` });
     return {
       name: L.name, kicker: `Level ${L.num} · ${L.name}`, scope: `kuis level ${L.name}`, learn: `#/belajar/${c.level}`, plan: '#/excel/harga', host: 'sela',
-      p: levelProgress(c.level), open: Auth.canAccessLevel(c.level),
-      left: byLevel(c.level).filter((l) => !store.isDone(l.id)).map(ref),
-      pool: byLevel(c.level).flatMap((l) => { const r = { ...ref(l), href: `#/pelajaran/${l.id}/materi` }; return l.quiz.map((q) => ({ lesson: r, q })); }),
+      p: levelProgress(c.level, certLessons(c.level)), open: Auth.canAccessLevel(c.level),
+      left: certLessons(c.level).filter((l) => !store.isDone(l.id)).map(ref),
+      pool: certLessons(c.level).flatMap((l) => { const r = { ...ref(l), href: `#/pelajaran/${l.id}/materi` }; return l.quiz.map((q) => ({ lesson: r, q })); }),
     };
   }
   /** Teks soal; `kode` di antara backtick ditampilkan sebagai kode. */
@@ -3579,7 +3587,7 @@
     const P = CERT_PROD[info.prod];
     const [dark, accent, mute, ink] = P.col;
     const st = info.prod === 'excel' ? null : tracks.stats(info.prod);
-    const n = info.course ? st.courses[info.course][1] : st ? st.total : L ? byLevel(L.id).length : lessons.length;
+    const n = info.course ? st.courses[info.course][1] : st ? st.total : L ? certLessons(L.id).length : lessons.filter((l) => !l.intro).length;
     const SANS = `font-family="'Figtree', 'Segoe UI', Arial, sans-serif"`;
     const SERIF = `font-family="'Instrument Serif', Georgia, 'Times New Roman', serif"`;
     const MONO = `font-family="'Geist Mono', Consolas, monospace"`;
@@ -3765,7 +3773,7 @@
     const s = certStatus(c);
     const t = s.state === 'owned' ? 'Sertifikat level ini sudah kamu punya.'
       : s.state === 'exam' ? 'Semua pelajaran selesai. Ambil ujian akhir untuk mendapatkan sertifikat.'
-        : `Tamatkan ${levelProgress(lv.id).total} pelajaran, lalu lulus ujian akhir ${examN(c)} soal (minimal ${Math.round(EXAM_PASS * 100)}%).`;
+        : `Tamatkan ${certLessons(lv.id).length} pelajaran, lalu lulus ujian akhir ${examN(c)} soal (minimal ${Math.round(EXAM_PASS * 100)}%).`;
     const href = s.state === 'owned' ? `#/sertifikat/${s.cert.code}` : s.state === 'exam' ? `#/ujian/${c.id}` : '#/sertifikat';
     const cta = s.state === 'owned' ? 'Lihat sertifikat' : s.state === 'exam' ? 'Mulai ujian akhir' : 'Tentang sertifikat';
     return `<a class="course-card course-cert" href="${href}">

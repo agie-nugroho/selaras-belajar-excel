@@ -1,6 +1,6 @@
 # Selaras — Belajar Excel, sel demi sel
 
-Platform belajar Microsoft Excel berbahasa Indonesia: 34 pelajaran dari Pemula sampai Mahir. Setiap pelajaran punya tiga langkah: materi dengan contoh rumus bergerak, latihan rumus yang diperiksa langsung, dan kuis.
+Platform belajar Microsoft Excel berbahasa Indonesia: 35 pelajaran dari Pemula sampai Mahir. Setiap pelajaran punya tiga langkah: materi dengan contoh rumus bergerak, latihan rumus yang diperiksa langsung, dan kuis.
 
 ## Fitur
 

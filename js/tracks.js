@@ -30,9 +30,9 @@
     },
   };
   PRODUCTS.all = {
-    name: 'Produk', home: '#/',
+    name: 'Kelas', home: '#/',
     nav: [['excel', '#/excel', 'Excel'], ['sql', '#/sql', 'SQL'], ['scm', '#/scm', 'Supply Chain'], ['komunitas', '#/komunitas', 'Komunitas'], ['harga', '#/harga', 'Harga']],
-    tab: [['portal', '#/', 'Beranda'], ['excel', '#/excel', 'Excel'], ['sql', '#/sql', 'SQL'], ['scm', '#/scm', 'SCM'], ['komunitas', '#/komunitas', 'Komunitas']],
+    tab: [['portal', '#/', 'Beranda'], ['excel', '#/excel', 'Excel'], ['sql', '#/sql', 'SQL'], ['scm', '#/scm', 'Supply Chain'], ['komunitas', '#/komunitas', 'Komunitas']],
   };
   if (!global.SELARAS_CONFIG.scm) {
     delete PRODUCTS.scm;
