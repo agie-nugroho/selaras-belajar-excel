@@ -4081,6 +4081,23 @@
   /* Halaman: Komunitas                                                  */
   /* ------------------------------------------------------------------ */
 
+  const FACE_COLORS = [['#0F5B3C', '#C6E86B'], ['#173A7A', '#9CC3FF'], ['#7A3E12', '#FFD08A'], ['#4A2A6B', '#E0C2FF'], ['#7A1F3D', '#FFB8C9'], ['#0E5560', '#9BE8E4'], ['#3B3F1A', '#E9E27A'], ['#2B2F3A', '#FFB59A']];
+  /** Wajah di papan peringkat: foto bila ditampilkan pemiliknya, kalau tidak mosaik sel 5x5 yang khas per orang. */
+  function rankFace(r) {
+    if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(r.avatar || '')) return `<img src="${r.avatar}" alt="" decoding="async">`;
+    let h = 2166136261;
+    for (const ch of String(r.seed || r.name)) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+    const [bg, fg] = FACE_COLORS[h % FACE_COLORS.length];
+    let cells = '';
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) {
+      if (!((h >>> (y * 3 + x + 8)) & 1) && !(x === 2 && y === 2)) continue;
+      cells += `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>`;
+      if (x < 2) cells += `<rect x="${4 - x}" y="${y}" width="1.02" height="1.02"/>`;
+    }
+    return `<svg viewBox="-1.5 -1.5 8 8" style="background:${bg};fill:${fg}">${cells}</svg>`;
+  }
+
   function viewCommunity() {
     const R = Points.RULES;
     const user = Auth.user();
@@ -4232,7 +4249,7 @@
       body.innerHTML = `<div class="lb-empty"><p style="margin:0 0 var(--s4)">Papan peringkat hanya untuk pengguna yang sudah masuk.</p>${Auth.isLocalMode() ? '' : '<a class="btn btn-primary" href="#/masuk">Masuk</a> <a class="btn btn-ghost" href="#/daftar">Daftar gratis</a>'}</div>`;
       return 'Komunitas';
     }
-    note.textContent = 'Nama di peringkat ditampilkan singkat, misalnya "Rina S.".';
+    note.textContent = 'Nama di peringkat ditampilkan singkat, misalnya "Rina S.". Foto hanya tampil kalau kamu mengizinkannya.';
 
     let alive = true;
     onLeave(() => { alive = false; });
@@ -4240,29 +4257,54 @@
       if (!alive) return;
       if (!rows || !rows.length) { body.innerHTML = '<p class="lb-empty">Belum ada yang mengumpulkan XP. Jadilah yang pertama.</p>'; return; }
       const xpOf = (r) => Number(r.earned != null ? r.earned : r.points) || 0;
+      const nf = (n) => n.toLocaleString('id-ID');
       const top = [0, 1, 2].map((i) => {
         const r = rows[i];
-        if (!r) return `<li class="pd pd-p${i + 1} is-empty"><div class="pd-who"><span class="pd-av" aria-hidden="true">?</span><p class="pd-name">Masih kosong</p><p class="pd-lv">Bisa jadi kamu</p></div><div class="pd-base" aria-hidden="true"><span class="pd-rank">${i + 1}</span></div></li>`;
-        const n = Math.min(3, Number(r.rank) || i + 1);
-        return `<li class="pd pd-p${i + 1} pd-r${n}${r.is_me ? ' is-me' : ''}">
+        const n = i + 1;
+        if (!r) return `<li class="pd pd-p${n} is-empty"><div class="pd-who"><span class="pd-av" aria-hidden="true">?</span><p class="pd-name">Masih kosong</p><p class="pd-lv">Bisa jadi kamu</p></div><div class="pd-base" aria-hidden="true"><span class="pd-rank">${n}</span></div></li>`;
+        return `<li class="pd pd-p${n} pd-r${n}${r.is_me ? ' is-me' : ''}">
           <div class="pd-who">
             ${n === 1 ? '<svg class="pd-crown" viewBox="0 0 48 34" aria-hidden="true"><path d="M5 29 2 8l12 9L24 3l10 14 12-9-3 21z"/><path class="pd-crown-b" d="M5 29h38v3H5z"/><circle cx="24" cy="21" r="2.6"/></svg>' : ''}
-            <span class="pd-av" aria-hidden="true">${esc((String(r.name).trim()[0] || '?').toUpperCase())}</span>
+            <span class="pd-av" aria-hidden="true">${rankFace(r)}</span>
             <p class="pd-name">${esc(r.name)}</p>
             <p class="pd-lv">${r.is_me ? '<b>Kamu</b> · ' : ''}Level ${Gamify.levelFor(xpOf(r)).n}</p>
           </div>
-          <div class="pd-base"><span class="pd-rank"><span class="visually-hidden">Peringkat </span>${Number(r.rank)}</span><span class="pd-xp"><strong>${xpOf(r).toLocaleString('id-ID')}</strong> XP</span></div>
+          <div class="pd-base"><span class="pd-rank"><span class="visually-hidden">Peringkat </span>${n}</span><span class="pd-xp"><strong>${nf(xpOf(r))}</strong> XP</span></div>
         </li>`;
       }).join('');
-      const rest = rows.slice(3);
-      body.innerHTML = `<ol class="podium" aria-label="Tiga peringkat teratas">${top}</ol>${!rest.length ? '' : `<table class="lb-table">
-        <thead><tr><th scope="col" style="width:64px">#</th><th scope="col">Nama</th><th scope="col">Level</th><th scope="col" class="num">Total XP</th></tr></thead>
-        <tbody>${rest.map((r) => {
-          const xp = xpOf(r);
-          const L = Gamify.levelFor(xp);
-          return `<tr class="${r.is_me ? 'is-me' : ''}"><td><span class="lb-rank">${Number(r.rank)}</span></td><td>${esc(r.name)}${r.is_me ? ' <span class="muted">(kamu)</span>' : ''}</td><td><span class="lv-chip lv-${L.tier}" title="${esc(L.name)}">${L.n}</span><span class="lb-lvname">${esc(L.name)}</span></td><td class="num">${xp.toLocaleString('id-ID')}</td></tr>`;
-        }).join('')}</tbody>
-      </table>`}`;
+
+      // Target pribadi: berapa XP lagi untuk naik satu peringkat.
+      const at = rows.findIndex((r) => r.is_me);
+      const me = rows[at];
+      const above = rows[at - 1];
+      let chase = '';
+      if (me) {
+        const need = above ? xpOf(above) - xpOf(me) + 1 : 0;
+        const next = !above ? 'Kamu di puncak. Pertahankan!'
+          : above.rank === me.rank - 1 ? `Kumpulkan <b>${nf(need)} XP</b> lagi untuk menyalip ${esc(above.name.replace(/\.$/, ''))}.`
+            : `Kumpulkan <b>${nf(need)} XP</b> lagi untuk masuk ${above.rank} besar.`;
+        chase = `<div class="lb-me">
+          <p class="lb-me-n"><span class="visually-hidden">Peringkatmu </span>#${me.rank}</p>
+          <div><p class="lb-me-t">Posisimu sekarang</p><p>${next}</p>
+          ${above ? `<span class="lb-bar" aria-hidden="true"><i style="width:${Math.max(4, Math.min(100, (xpOf(me) / (xpOf(above) + 1)) * 100)).toFixed(1)}%"></i></span>` : ''}</div>
+          <a class="btn btn-primary btn-sm" href="#/latihan-harian">Cari XP</a>
+        </div>`;
+      }
+
+      const lead = xpOf(rows[0]) || 1;
+      const rest = rows.slice(3).map((r, i) => {
+        const L = Gamify.levelFor(xpOf(r));
+        const skip = r.rank > rows[i + 2].rank + 1 ? '<li class="lb-skip" aria-hidden="true"><i></i><i></i><i></i></li>' : '';
+        return `${skip}<li class="lb-row${r.is_me ? ' is-me' : ''}">
+          <span class="lb-no"><span class="visually-hidden">Peringkat </span>${r.rank}</span>
+          <span class="lb-face" aria-hidden="true">${rankFace(r)}</span>
+          <span class="lb-who"><b>${esc(r.name)}${r.is_me ? ' <small class="lb-you">Kamu</small>' : ''}</b><small>Level ${L.n} · ${esc(L.name)}</small></span>
+          <span class="lb-xp"><b>${nf(xpOf(r))}</b> XP</span>
+          <span class="lb-bar" aria-hidden="true"><i style="width:${Math.max(2, (xpOf(r) / lead) * 100).toFixed(1)}%"></i></span>
+        </li>`;
+      }).join('');
+      body.innerHTML = `<ol class="podium" aria-label="Tiga peringkat teratas">${top}</ol>${chase}${rest ? `<ol class="lb-list" aria-label="Peringkat berikutnya">${rest}</ol>` : ''}
+        <p class="lb-foot">XP sama? Yang lebih dulu mencapainya ada di atas. <a href="#/akun">Pasang foto profil</a></p>`;
     }).catch((e) => {
       if (!alive) return;
       body.innerHTML = `<p class="lb-empty">Peringkat belum bisa dimuat. ${esc(e.message || '')}</p>`;
@@ -4275,13 +4317,13 @@
   /* ------------------------------------------------------------------ */
 
   function viewLegal(kind) {
-    const updated = '18 Desember 2026';
+    const updated = '25 Desember 2026';
     const privacy = `
       <h2>Data yang kami simpan</h2>
       <ul>
         <li><strong>Akun:</strong> nama dan alamat email yang kamu isi saat mendaftar. Kata sandi dikelola layanan autentikasi Supabase dalam bentuk hash, tidak pernah kami simpan atau lihat dalam bentuk asli.</li>
         <li><strong>Progres belajar:</strong> pelajaran yang selesai, jawaban latihan yang benar, jawaban kuis, dan tanggal hari belajar (untuk check-in harian).</li>
-        <li><strong>Foto profil (opsional):</strong> dipotong dan dikecilkan di perangkatmu sebelum disimpan. Hanya kamu yang melihatnya, dan bisa dihapus kapan saja.</li>
+        <li><strong>Foto profil (opsional):</strong> dipotong dan dikecilkan di perangkatmu sebelum disimpan. Foto yang kamu pasang tampil ke pengguna lain di papan peringkat selama pilihan "Tampilkan di papan peringkat" di halaman Akun menyala. Foto yang dipasang sebelum pembaruan ini tetap tersembunyi sampai kamu menyalakannya. Foto bisa dihapus kapan saja.</li>
         <li><strong>Masukan:</strong> pesan yang kamu kirim dari halaman Komunitas, dibaca tim Selaras bersama namamu.</li>
         <li><strong>XP:</strong> catatan XP yang didapat, petunjuk dan kunci jawaban yang dibuka.</li>
         <li><strong>Paket:</strong> paket aktif dan riwayat pesanan (nomor pesanan, paket, nominal tagihan, dan status). Pembayaran QRIS terjadi di aplikasi bank atau e-wallet kamu; kami tidak pernah menerima data kartu, rekening, atau PIN.</li>
@@ -4295,7 +4337,7 @@
         <li>Koneksi ke server memakai HTTPS.</li>
         <li>Database memakai Row Level Security: setiap akun hanya bisa membaca dan mengubah datanya sendiri.</li>
         <li>Paket dan XP hanya bisa diubah lewat fungsi server yang memeriksa aturannya, bukan langsung dari peramban.</li>
-        <li>Papan peringkat hanya menampilkan nama depan dan inisial nama belakang.</li>
+        <li>Papan peringkat menampilkan nama depan, inisial nama belakang, total XP, dan foto profil bila kamu mengizinkannya.</li>
       </ul>
       <h2>Hak kamu</h2>
       <p>Dari halaman <a href="#/akun">Akun</a> kamu bisa mengubah nama dan foto, mengunduh seluruh datamu dalam format JSON, dan menghapus akun beserta semua datanya secara permanen.</p>

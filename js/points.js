@@ -75,6 +75,10 @@
     return 0;
   }
 
+  /** Nomor peringkat tidak pernah kembar. Fungsi server lama memberi nomor sama untuk XP
+      yang sama; baris "kamu" di luar daftar tetap memakai nomor aslinya. */
+  const uniqueRanks = (rows) => rows.map((r, i) => Object.assign({}, r, { rank: Math.max(i + 1, Number(r.rank) || 0) }));
+
   const Points = {
     RULES,
     /** Daftarkan XP khusus per kunci item, mis. { 'ex:ch-kelas-abc:0': 50 }. */
@@ -185,8 +189,12 @@
     /** Peringkat dari server. null bila belum masuk atau mode lokal. */
     async leaderboard(limit) {
       if (!remote) return null;
-      return global.Auth.rpc('leaderboard', { p_limit: limit || 20 });
+      const args = { p_limit: limit || 20 };
+      // patch-peringkat.sql belum dijalankan: pakai fungsi lama (tanpa foto).
+      const rows = await global.Auth.rpc('leaderboard_v2', args).catch(() => global.Auth.rpc('leaderboard', args));
+      return uniqueRanks(rows || []);
     },
+    uniqueRanks,
   };
 
   global.Points = Points;

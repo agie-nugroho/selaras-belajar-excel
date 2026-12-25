@@ -455,8 +455,9 @@
       }
       if (profile.full_name) user.name = profile.full_name;
       user.avatar = profile.avatar || '';
+      user.avatarPublic = profile.avatar_public; // undefined bila server belum mendukung
       const plan = { plan: profile.plan || 'free', plan_until: profile.plan_until || null };
-      rememberProfile(u.id, { full_name: profile.full_name || '', avatar: user.avatar, plan: plan.plan, plan_until: plan.plan_until });
+      rememberProfile(u.id, { full_name: profile.full_name || '', avatar: user.avatar, avatar_public: user.avatarPublic, plan: plan.plan, plan_until: plan.plan_until });
       return { user, profile: plan };
     },
 
@@ -474,7 +475,9 @@
     /** Baris profil, atau null bila sudah dihapus. */
     async fetchProfile(uid) {
       const read = (cols) => this.client.from('profiles').select(cols).eq('id', uid).maybeSingle();
-      let { data, error } = await read('full_name, plan, plan_until, avatar');
+      let { data, error } = await read('full_name, plan, plan_until, avatar, avatar_public');
+      // Kolom avatar_public belum ada (patch-peringkat.sql belum dijalankan).
+      if (error && error.code === '42703') ({ data, error } = await read('full_name, plan, plan_until, avatar'));
       // Kolom avatar belum ada (patch-komunitas.sql belum dijalankan): tetap bisa masuk.
       if (error && error.code === '42703') ({ data, error } = await read('full_name, plan, plan_until'));
       if (error) throw mapSupabaseError(error);
@@ -565,11 +568,26 @@
     },
 
     async updateAvatar(user, avatar) {
-      const { error } = await this.client.from('profiles').update({ avatar: avatar || null }).eq('id', user.id);
-      if (error && ['42501', '42703', 'PGRST204'].includes(error.code)) throw new AuthError('Foto profil belum aktif di server. Coba lagi nanti.', 'setup');
+      const save = (row) => this.client.from('profiles').update(row).eq('id', user.id);
+      const MISSING = ['42501', '42703', 'PGRST204'];
+      // Foto pertama tampil di papan peringkat (diberi tahu di dekat tombol); ganti foto mempertahankan pilihan pemiliknya.
+      let avatarPublic = user.avatarPublic === undefined ? undefined : !!avatar && (!user.avatar || user.avatarPublic);
+      let { error } = await save(avatarPublic === undefined ? { avatar: avatar || null } : { avatar: avatar || null, avatar_public: avatarPublic });
+      if (error && avatarPublic !== undefined && MISSING.includes(error.code)) {
+        avatarPublic = undefined;
+        ({ error } = await save({ avatar: avatar || null }));
+      }
+      if (error && MISSING.includes(error.code)) throw new AuthError('Foto profil belum aktif di server. Coba lagi nanti.', 'setup');
       if (error) throw mapSupabaseError(error);
-      rememberProfile(user.id, Object.assign(cachedProfile(user.id) || {}, { avatar }));
-      return Object.assign({}, user, { avatar });
+      rememberProfile(user.id, Object.assign(cachedProfile(user.id) || {}, { avatar, avatar_public: avatarPublic }));
+      return Object.assign({}, user, { avatar, avatarPublic });
+    },
+
+    async setAvatarPublic(user, on) {
+      const { error } = await this.client.from('profiles').update({ avatar_public: on }).eq('id', user.id);
+      if (error) throw mapSupabaseError(error);
+      rememberProfile(user.id, Object.assign(cachedProfile(user.id) || {}, { avatar_public: on }));
+      return Object.assign({}, user, { avatarPublic: on });
     },
 
     async setPlan(user, planId) {
@@ -900,6 +918,12 @@
       const user = requireUser();
       if (avatar && (avatar.length > 80000 || !/^data:image\/(jpeg|png|webp);base64,/.test(avatar))) throw new AuthError('Foto ini tidak bisa dipakai. Pilih JPG, PNG, atau WebP.', 'avatar');
       state.user = await adapter.updateAvatar(user, avatar);
+      emit();
+    },
+
+    /** Menampilkan atau menyembunyikan foto di papan peringkat. */
+    async setAvatarPublic(on) {
+      state.user = await adapter.setAvatarPublic(requireUser(), !!on);
       emit();
     },
 

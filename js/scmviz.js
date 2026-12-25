@@ -387,7 +387,7 @@
     const ctrl = (c) => (c.opts
       ? `<div class="sc-c"><span class="vz-lbl" id="${id}-${c.k}">${c.label}</span><div class="vz-seg" role="group" aria-labelledby="${id}-${c.k}">${c.opts.map(([v, t]) => `<button type="button" class="vz-chip" data-k="${c.k}" data-v="${v}" aria-pressed="${s[c.k] === v}">${t}</button>`).join('')}</div></div>`
       : c.check ? `<label class="vz-check"><input type="checkbox" data-k="${c.k}"${s[c.k] ? ' checked' : ''}>${c.label}</label>`
-        : `<label class="sc-c sc-r"><span>${c.label}<output>${c.show(s[c.k])}</output></span><input type="range" data-k="${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${s[c.k]}" aria-valuetext="${c.show(s[c.k])}"></label>`);
+        : `<label class="sc-c sc-r"><span>${c.label}<output>${c.show(s[c.k])}</output></span><input type="range" aria-label="${c.label}" data-k="${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${s[c.k]}" aria-valuetext="${c.show(s[c.k])}"></label>`);
     host.innerHTML = `<div class="vz-head"><h3>${esc(ask || sim.title)}</h3><p class="vz-d">${sim.desc}</p></div>
       ${sim.ctrl.length ? `<div class="sc-ctrl">${sim.ctrl.map(ctrl).join('')}</div>` : ''}
       <div class="sc-stage"></div><p class="vz-note" aria-live="polite"></p>`;

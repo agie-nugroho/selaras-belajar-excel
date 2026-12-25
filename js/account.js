@@ -1218,13 +1218,14 @@
                 <section class="acct-card acct-settings" aria-labelledby="ac-set">
                   <h2 id="ac-set" class="acct-h">Pengaturan akun</h2>
                   <div class="set-row">
-                    <div class="set-meta"><h3>Foto profil</h3><p>JPG, PNG, atau WebP. Foto dipotong persegi dan hanya kamu yang melihatnya; papan peringkat tetap tanpa foto.</p></div>
+                    <div class="set-meta"><h3>Foto profil</h3><p>JPG, PNG, atau WebP. Dipotong persegi sebelum disimpan. ${user.avatarPublic === undefined ? 'Untuk saat ini hanya kamu yang melihatnya.' : user.avatar ? 'Centang di bawah mengatur apakah fotomu tampil di papan peringkat Komunitas.' : 'Foto akan tampil di papan peringkat Komunitas dan bisa kamu sembunyikan kapan saja.'}</p></div>
                     <div class="set-body av-edit">
                       <span class="avatar avatar-lg" aria-hidden="true">${avatarHTML(user)}</span>
                       <div>
                         <label class="btn btn-ghost btn-sm" for="a-photo">${user.avatar ? 'Ganti foto' : 'Pilih foto'}</label>
                         <input class="av-input" id="a-photo" type="file" accept="image/jpeg,image/png,image/webp">
                         ${user.avatar ? '<button class="btn btn-ghost btn-sm" type="button" data-act="photo-del">Hapus</button>' : ''}
+                        ${user.avatar && user.avatarPublic !== undefined ? `<label class="av-pub"><input type="checkbox" data-photo-pub${user.avatarPublic ? ' checked' : ''}> Tampilkan di papan peringkat</label>` : ''}
                         <p class="form-alert" role="status" data-photo-alert hidden></p>
                       </div>
                     </div>
@@ -1333,6 +1334,22 @@
       });
       const photoDel = root.querySelector('[data-act="photo-del"]');
       if (photoDel) photoDel.addEventListener('click', () => savePhoto(async () => '', 'Foto profil dihapus.'));
+      const photoPub = root.querySelector('[data-photo-pub]');
+      if (photoPub) photoPub.addEventListener('change', async () => {
+        const box = root.querySelector('[data-photo-alert]');
+        const on = photoPub.checked;
+        photoPub.disabled = true;
+        try {
+          await Auth.setAvatarPublic(on);
+          box.className = 'form-alert is-success';
+          box.textContent = on ? 'Fotomu sekarang tampil di papan peringkat.' : 'Fotomu disembunyikan dari papan peringkat.';
+        } catch (err) {
+          photoPub.checked = !on;
+          box.className = 'form-alert'; box.textContent = err.message;
+        }
+        box.hidden = false;
+        photoPub.disabled = false;
+      });
 
       const nameForm = root.querySelector('[data-form="name"]');
       nameForm.addEventListener('submit', async (e) => {
