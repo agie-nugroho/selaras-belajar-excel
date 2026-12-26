@@ -981,7 +981,8 @@
       if (!text || text[0] !== '=') return;
       const seen = [];
       const bare = text.replace(/"[^"]*"?/g, (m) => ' '.repeat(m.length));
-      for (const m of bare.matchAll(/(?<![A-Za-z0-9_$.!])(\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?(?![A-Za-z0-9_(])/g)) {
+      // Tanpa lookbehind: Safari sebelum iOS 16.4 gagal memuat seluruh berkas ini kalau ada.
+      for (const m of bare.matchAll(/[^A-Za-z0-9_$.!](\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?(?![A-Za-z0-9_(])/g)) {
         const a = XL.parseAddress(m[1]);
         const z = m[2] ? XL.parseAddress(m[2]) : a;
         const id = [Math.min(a.r, z.r), Math.min(a.c, z.c), Math.max(a.r, z.r), Math.max(a.c, z.c)];

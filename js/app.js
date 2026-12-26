@@ -11,7 +11,7 @@
   // Data contoh rumus, dataset, soal harian, dan tantangan dimuat terpisah (lihat lazyData).
   const LAZY_DATA = {
     demos: { ready: () => !!global.DEMOS, load: () => import('./data/demos.js') },
-    datasets: { ready: () => !!global.DATASETS, load: () => import('./data/datasets.js') },
+    datasets: { ready: () => !!(global.DATASETS && global.DatasetViz), load: () => Promise.all([import('./data/datasets.js'), import('./dsviz.js')]) },
     drills: { ready: () => !!global.DRILLS, load: () => import('./data/drills.js') },
     challenges: { ready: () => !!global.CHALLENGES, load: () => import('./data/challenges.js') },
     bedah: { ready: () => !!global.SelarasBedah, load: () => import('./bedah.js') },
@@ -20,6 +20,8 @@
     scmviz: { ready: () => !!global.ScmViz, load: () => import('./scmviz.js') },
     // cek-stok.js memakai ScmMath dari scmviz.js.
     stok: { ready: () => !!global.SelarasStok, load: () => import('./scmviz.js').then(() => import('./cek-stok.js')) },
+    kilat: { ready: () => !!global.SelarasKilat, load: () => import('./kilat.js') },
+    lab: { ready: () => !!global.SelarasLab, load: () => import('./lab.js') },
     bedahQuery: { ready: () => !!global.SelarasBedahQuery, load: () => import('./bedah-query.js') },
   };
   /** Memuat data yang belum ada. null bila semuanya sudah siap. */
@@ -211,32 +213,22 @@
     if (node._raf) cancelAnimationFrame(node._raf);
     if (from === to || reduceMotion() || !Number.isFinite(from)) { node.textContent = to; return; }
     const t0 = performance.now();
+    node.textContent = from;
     const tick = (now) => {
       const p = Math.min(1, (now - t0) / ms);
       const e = 1 - Math.pow(1 - p, 3);
-      node.textContent = Math.round(from + (to - from) * e);
+      node.firstChild.data = Math.round(from + (to - from) * e);
       if (p < 1) node._raf = requestAnimationFrame(tick);
     };
     node._raf = requestAnimationFrame(tick);
   }
 
+  const bunyi = (nama) => { if (global.SelarasSuara) global.SelarasSuara.main(nama); };
+
   /** Percikan kecil saat latihan atau kuis dijawab benar. */
-  function burst(host) {
-    if (!host || reduceMotion()) return;
-    const b = document.createElement('span');
-    b.className = 'burst';
-    b.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i < 12; i++) {
-      const s = document.createElement('i');
-      const a = (i / 12) * Math.PI * 2;
-      const r = 38 + (i % 3) * 14;
-      s.style.setProperty('--x', `${Math.cos(a) * r}px`);
-      s.style.setProperty('--y', `${Math.sin(a) * r}px`);
-      s.style.setProperty('--d', `${(i % 4) * 30}ms`);
-      b.appendChild(s);
-    }
-    host.appendChild(b);
-    setTimeout(() => b.remove(), 1100);
+  function burst(host, nama = 'benar') {
+    if (global.SelarasEfek) global.SelarasEfek.pesta(host);
+    bunyi(nama);
   }
 
   function xpToast(amount, label) {
@@ -267,6 +259,32 @@
     setTimeout(() => { t.classList.add('is-out'); setTimeout(() => t.remove(), 400); }, 4200);
   }
 
+  const kabarLevel = (lv) => notify(`${badgeIcon('star')}<div><strong>Naik ke level ${lv.n}</strong><span>${esc(lv.name)}${lv.isMax ? ' · level maksimal!' : ''}</span></div>`, 'level');
+
+  /**
+   * Perayaan layar penuh, hanya saat pangkat berganti (tiap 10 level) atau level maksimal.
+   * Kenaikan level biasa cukup notifikasi kecil supaya belajar tidak sering terpotong.
+   */
+  function rayakanPangkat(lv) {
+    if (document.querySelector('dialog[open]')) { kabarLevel(lv); return; }
+    const nama = Gamify.TIERS[lv.tier - 1].name;
+    const dlg = document.createElement('dialog');
+    dlg.className = 'np';
+    dlg.setAttribute('aria-labelledby', 'np-h');
+    dlg.innerHTML = `<form method="dialog" class="np-i">
+        <div class="np-v" aria-hidden="true">${global.Mascot ? global.Mascot.svg('cheer') : ''}<span class="np-hex">${lv.n}</span></div>
+        <h2 id="np-h"><span>${lv.isMax ? 'Level maksimal' : 'Pangkat baru'}</span> ${esc(nama)}</h2>
+        <p>Kamu sampai di level ${lv.n} dari ${Gamify.MAX_LEVEL} dengan ${lv.xp.toLocaleString('id-ID')} XP.</p>
+        <ol class="np-t" aria-hidden="true">${Gamify.TIERS.map((T, i) => `<li class="${T.tier <= lv.tier ? 'is-on' : ''}" style="--i:${i}"></li>`).join('')}</ol>
+        <p class="np-n">${lv.isMax ? 'Semua pangkat sudah kamu lewati.' : `Pangkat ke-${lv.tier} dari ${Gamify.TIERS.length}. Berikutnya ${esc(Gamify.TIERS[lv.tier].name)} di level ${Gamify.TIERS[lv.tier].from}.`}</p>
+        <button class="btn btn-lime btn-lg">Lanjut belajar</button>
+      </form>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener('close', () => dlg.remove(), { once: true });
+    dlg.showModal();
+    setTimeout(() => { if (dlg.open) burst(dlg.querySelector('.np-hex'), 'selesai'); }, 420);
+  }
+
   const XP_LABEL = { ex: 'latihan selesai', q: 'soal kuis benar', sub: 'sub-materi selesai dibaca', done: 'pelajaran tuntas' };
   let lastLevel = null;
   Points.on((st, ev) => {
@@ -274,7 +292,9 @@
     if (ev.type === 'award' && ev.amount) xpToast(ev.amount, XP_LABEL[ev.key.split(':')[0]] || 'XP baru');
     const lv = myLevel();
     if (ev.type === 'award' && lastLevel !== null && lv.n > lastLevel) {
-      notify(`${badgeIcon('star')}<div><strong>Naik ke level ${lv.n}</strong><span>${esc(lv.name)}${lv.isMax ? ' · level maksimal!' : ''}</span></div>`, 'level');
+      const pangkatBaru = lv.tier > Gamify.LEVELS[lastLevel - 1].tier;
+      if (pangkatBaru || lv.isMax) setTimeout(() => rayakanPangkat(lv), 1100);
+      else kabarLevel(lv);
     }
     lastLevel = lv.n;
     scheduleAchievements();
@@ -646,13 +666,13 @@
     const prods = [
       { id: 'excel', home: '#/excel', name: 'Selaras Excel', desc: 'Dari sel pertama sampai laporan otomatis.', s: ex,
         materi: levels.map((lv) => [`#/belajar/${lv.id}`, lv.name, `${byLevel(lv.id).length} pelajaran`, ringkas[lv.id]]),
-        alat: [['#/latihan', 'Latihan per fungsi', '91 soal', 'Soal pendek untuk melatih satu rumus.'], ['#/latihan-harian', 'Latihan harian', '1 soal', 'Satu soal baru setiap hari.'], ['#/tantangan', 'Tantangan', '100 soal', 'Kasus kantor yang menggabungkan beberapa rumus.'], ['#/dataset', 'Dataset CSV', '10 bidang', 'Data untuk diunduh dan diolah sendiri.'], ['#/bedah-rumus', 'Bedah Rumus', 'Tanpa akun', 'Tempel rumus apa saja, dijelaskan per langkah.'], ['#/referensi', 'Kamus fungsi', '116 fungsi', 'Arti, cara tulis, dan contoh tiap fungsi.'], ['#/sertifikat', 'Ujian dan sertifikat', '3 level', 'Ujian akhir untuk tiap level yang tamat.']] },
+        alat: [['#/lab', 'Lab Data', '10 dataset', 'Data berubah jadi grafik, lengkap dengan rumusnya.'], ['#/latihan', 'Latihan per fungsi', '91 soal', 'Soal pendek untuk melatih satu rumus.'], ['#/latihan-harian', 'Latihan harian', '1 soal', 'Satu soal baru setiap hari.'], ['#/kilat/excel', 'Kilat', '60 detik', 'Tebak hasil rumus sebanyak mungkin dalam satu menit.'], ['#/tantangan', 'Tantangan', '100 soal', 'Kasus kantor yang menggabungkan beberapa rumus.'], ['#/dataset', 'Dataset CSV', '10 bidang', 'Data untuk diunduh dan diolah sendiri.'], ['#/bedah-rumus', 'Bedah Rumus', 'Tanpa akun', 'Tempel rumus apa saja, dijelaskan per langkah.'], ['#/referensi', 'Kamus fungsi', '116 fungsi', 'Arti, cara tulis, dan contoh tiap fungsi.'], ['#/sertifikat', 'Ujian dan sertifikat', '3 level', 'Ujian akhir untuk tiap level yang tamat.']] },
       { id: 'sql', home: '#/sql', name: 'Selaras SQL', desc: 'Mengambil dan meringkas data dari database.', s: tracks.summary('sql'),
         materi: materi('sql'),
-        alat: [['#/sql/latihan', 'Ruang query', `${T.sql.examples.length} contoh`, 'Menulis query bebas di database contoh.'], ['#/sql/tantangan', 'Tantangan', `${T.sql.challenges.length} soal`, 'Pertanyaan bisnis yang dijawab dengan query.'], ['#/sql/belajar', 'Proyek', `${T.sql.projects.length} kasus`, 'Kasus utuh dari data mentah sampai laporan.']] },
+        alat: [['#/lab', 'Lab Data', '10 dataset', 'Data berubah jadi grafik, lengkap dengan query-nya.'], ['#/sql/latihan', 'Ruang query', `${T.sql.examples.length} contoh`, 'Menulis query bebas di database contoh.'], ['#/sql/tantangan', 'Tantangan', `${T.sql.challenges.length} soal`, 'Pertanyaan bisnis yang dijawab dengan query.'], ['#/kilat/sql', 'Kilat', '60 detik', 'Tebak hasil query sebanyak mungkin dalam satu menit.'], ['#/sql/belajar', 'Proyek', `${T.sql.projects.length} kasus`, 'Kasus utuh dari data mentah sampai laporan.']] },
       { id: 'scm', home: '#/scm', name: 'Selaras Supply Chain', desc: 'Mengatur stok, gudang, dan pengiriman.', s: tracks.summary('scm'),
         materi: materi('scm'),
-        alat: [['#/scm/latihan', 'Kalkulator', '6 alat', 'Hitung stok, ramalan, dan muatan dengan angkamu.'], ['#/scm/tantangan', 'Tantangan', `${T.scm.challenges.length} soal`, 'Soal hitungan dan keputusan dari kasus toko.'], ['#/scm/belajar', 'Proyek', `${T.scm.projects.length} kasus`, 'Kasus utuh, dari angka sampai keputusan.']] },
+        alat: [['#/lab/stok-gudang', 'Lab Data', '10 dataset', 'Lihat isi gudang dan pesanan sebagai grafik.'], ['#/scm/latihan', 'Kalkulator', '6 alat', 'Hitung stok, ramalan, dan muatan dengan angkamu.'], ['#/scm/tantangan', 'Tantangan', `${T.scm.challenges.length} soal`, 'Soal hitungan dan keputusan dari kasus toko.'], ['#/kilat/scm', 'Kilat', '60 detik', 'Hitungan stok, truk, dan produksi dalam satu menit.'], ['#/scm/belajar', 'Proyek', `${T.scm.projects.length} kasus`, 'Kasus utuh, dari angka sampai keputusan.']] },
     ].filter((p) => scm || p.id !== 'scm');
     const totalLessons = prods.reduce((a, p) => a + p.s.total, 0);
     const doneAll = prods.reduce((a, p) => a + p.s.done, 0);
@@ -660,6 +680,12 @@
     const last = prods.find((p) => p.s.started) || prods[0];
     const who = { excel: 'sela', sql: 'seqi', scm: 'kardi' };
     const pic = (id) => (global.Mascot ? global.Mascot.svg(id === 'scm' ? 'point' : 'wave', { who: who[id] }) : '');
+    // Gambar poster tiap jalur, disusun dari sel lembar kerja: '#' menyala, '+' setengah menyala.
+    const seni = (id) => ({
+      excel: ['.............', '...........#.', '.........#.#.', '.......#.#.#.', '.....#.#.#.#.', '...#.#.#.#.#.', '.#.#.#.#.#.#.'],
+      sql: ['.#####.......', '.+++++.......', '.+++++.#####.', '.#####.+++++.', '.......+++++.', '.......#####.', '.............'],
+      scm: ['.#...........', '.##...#......', '.###..##...#.', '.####.###..##', '.####.####.##', '+++++++++++++', '.............'],
+    }[id]).map((baris, y) => [...baris].map((c, x) => (c === '.' ? '<i></i>' : `<i class="${c === '#' ? 'on' : 'on2'}" style="--d:${x * 45 + (6 - y) * 40}ms"></i>`)).join('')).join('');
     const baru = !doneAll && L.xp <= 30; // 30 = bonus sambutan
     const mulai = [
       ['excel', `#/pelajaran/${lessons[0].id}`, 'Belum pernah pakai Excel', 'Mulai dari apa itu Excel, apa itu data, dan rumus pertamamu.', 'Level Pemula gratis'],
@@ -668,24 +694,26 @@
       ...(scm ? [['scm', prods.find((p) => p.id === 'scm').s.href, 'Mengurus stok, gudang, atau pembelian', 'Supply Chain membahas cara barang dibeli, disimpan, dan dikirim.', 'Materi pertama gratis']] : []),
     ];
     main.innerHTML = `
-      <section class="brand-hero po-hero">
-        <div class="bh-grid" aria-hidden="true"></div>
-        <div class="container po-hero-in">
-          <div>
-            <h1 class="bh-title po-title" tabindex="-1">Belajar ${produk} <em>dari nol.</em></h1>
-            <p class="bh-lede">Penjelasannya memakai bahasa sehari-hari. Baca sebentar, langsung coba di browser, dan jawabanmu diperiksa saat itu juga. Isinya skill yang ditanya saat tes kerja dan dipakai tiap hari di kantor.</p>
-            <p class="po-cta"><a class="btn btn-lime btn-lg" href="${last.s.href}">${last.s.started ? `Lanjutkan ${esc(last.name.replace('Selaras ', ''))}` : 'Mulai dari nol, gratis'} ${ARROW}</a><button type="button" class="btn btn-outline-light btn-lg" data-go="#isi-h">Lihat semua isinya</button></p>
+      <section class="hx" aria-labelledby="hx-h">
+        <div class="container hx-in">
+          <div class="hx-t">
+            <h1 class="hx-title po-title" id="hx-h" tabindex="-1">Belajar ${produk} <em>dari nol.</em></h1>
+            <p class="hx-lede">Penjelasannya memakai bahasa sehari-hari. Baca sebentar, langsung coba di browser, dan jawabanmu diperiksa saat itu juga.</p>
+            <p class="po-cta"><a class="btn btn-primary btn-lg" href="${last.s.href}">${last.s.started ? `Lanjutkan ${esc(last.name.replace('Selaras ', ''))}` : 'Mulai dari nol, gratis'} ${ARROW}</a><button type="button" class="btn btn-ghost btn-lg" data-go="#isi-h">Lihat semua isinya</button></p>
             <p class="po-count">${totalLessons} pelajaran singkat, bisa dibuka di laptop maupun HP.</p>
+            <button type="button" class="hx-motion" data-motion-on>Animasi sedang mati. <b>Nyalakan</b></button>
           </div>
+          <div class="hx-stage" aria-hidden="true"></div>
           ${global.SelarasHero.html({ pic, scm })}
         </div>
+        <div class="hx-l" aria-hidden="true"></div>
       </section>
 
       <div class="container po">
         ${baru ? `<section class="mu" aria-labelledby="mu-h">
           <h2 class="h2" id="mu-h">Baru pertama ke sini? <em>Pilih yang cocok.</em></h2>
           <ul>${mulai.map(([who, href, t, d, k]) => `<li><a href="${href}"><span class="mu-m" aria-hidden="true">${pic(who)}</span><span class="mu-t"><strong>${t}</strong><span>${d}</span><small>${k}</small></span>${ARROW}</a></li>`).join('')}</ul>
-        </section>` : `<section class="po-me" aria-label="Progres akun" data-reveal>
+        </section>` : `<section class="po-me" aria-label="Progres akun">
           <div class="po-lv"><span class="po-badge">${L.n}</span><p><small>Level ${L.n}</small><strong>${esc(L.name)}</strong></p></div>
           <p><small>Total XP</small><strong>${L.xp.toLocaleString('id-ID')}</strong></p>
           <p><small>Beruntun</small><strong>${st.current} hari</strong></p>
@@ -700,28 +728,56 @@
           ${prods.map((p) => {
             const baris = (xs) => `<ul>${xs.map(([href, t, k, d]) => `<li><a href="${href}"><strong>${esc(t)}</strong> <small>${k}</small><span>${esc(d)}</span></a></li>`).join('')}</ul>`;
             return `<div class="isi-j" role="tabpanel" id="isi-${p.id}" data-p="${p.id}" aria-labelledby="isi-t-${p.id}">
-              <div class="isi-hero"><span class="isi-hm" aria-hidden="true">${pic(p.id)}</span><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p>
+              <div class="isi-hero"><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p><div class="isi-art" aria-hidden="true">${seni(p.id)}<span class="isi-hm">${pic(p.id)}</span></div>
                 <p class="isi-n"><span><b>${p.s.total}</b> pelajaran</span><span><b>${p.materi.length}</b> ${p.id === 'excel' ? 'level' : 'materi'}</span></p>
                 <p class="isi-go"><a class="btn btn-sm isi-cta" href="${p.s.href}">${p.s.started ? `Lanjutkan (${p.s.done}/${p.s.total})` : 'Mulai pelajaran pertama'} ${ARROW}</a><a href="${p.home}">Buka ${esc(p.name.replace('Selaras ', ''))}</a></p></div>
-              <div class="isi-mat"><h3>Materi</h3>${baris(p.materi)}</div>
-              <ul class="isi-alat" aria-label="Latihan dan alat">${p.alat.map(([href, t, k, d]) => `<li><a href="${href}"><b>${k}</b><strong>${esc(t)}</strong><span>${esc(d)}</span></a></li>`).join('')}</ul>
+              <div class="isi-mat"><h3>Materi</h3>${baris(p.materi)}
+              <h3>Latihan dan alat</h3><ul class="isi-alat">${p.alat.map(([href, t, k, d]) => `<li><a href="${href}"><b>${k}</b><strong>${esc(t)}</strong><span>${esc(d)}</span></a></li>`).join('')}</ul></div>
             </div>`;
           }).join('')}
         </section>
 
-        <section class="pt" aria-labelledby="pt-h">
+        <section class="pt-box" aria-labelledby="pt-h">
           <div class="section-head po-sh"><h2 class="h2" id="pt-h" tabindex="-1">Seperti ini <em>latihannya.</em></h2><p>Alat di bawah ini sama dengan yang dipakai di dalam pelajaran. Silakan diutak-atik.</p></div>
           <div class="pt-tabs" role="tablist" aria-label="Pilih contoh">${prods.map((p, i) => `<button type="button" role="tab" id="pt-t-${p.id}" data-p="${p.id}" aria-controls="pt-p" aria-selected="${!i}" tabindex="${i ? -1 : 0}">${{ excel: 'Lembar kerja', sql: 'Query SQL', scm: 'Simulasi stok' }[p.id]}</button>`).join('')}</div>
           <div class="pt-panel" id="pt-p" role="tabpanel" aria-labelledby="pt-t-excel"></div>
         </section>
 
+        <section class="lk" aria-labelledby="lk-h">
+          <div class="lk-t"><h2 class="h2" id="lk-h">Satu titik, satu transaksi.</h2>
+            <p>Ini data contoh dari kedai kopi. Pilih pertanyaannya, lalu titik-titiknya menyusun jawaban.</p>
+            <div class="lk-q" role="group" aria-label="Pertanyaan">${TANYA_LAB.map(([t], i) => `<button type="button" aria-pressed="${!i}">${t}</button>`).join('')}</div>
+            <a class="btn sfp-go" href="#/lab">Coba dengan datamu ${ARROW}</a></div>
+          <div class="lk-a"><h3 aria-live="polite"></h3><div class="ld-v"></div></div>
+        </section>
+
         <section class="ph3" aria-labelledby="ph3-h">
           <div class="section-head po-sh"><h2 class="h2" id="ph3-h">Satu pelajaran, <em>tiga langkah.</em></h2><p>Pelajarannya pendek, jadi bisa disela kerjaan atau kuliah.</p></div>
-          <ol class="ph3-l">
-            <li data-reveal><div class="ph3-v" aria-hidden="true"><span class="ph3-ln" style="width:72%"></span><span class="ph3-ln" style="width:94%"></span><code>=SUMIF(A2:A9;"Kopi";C2:C9)</code><span class="ph3-ln" style="width:58%"></span></div><h3>Baca penjelasannya</h3><p>Satu konsep per pelajaran, dengan contoh toko dan kantor yang angkanya bisa kamu ikuti.</p></li>
-            <li data-reveal style="--rd:80ms"><div class="ph3-v ph3-v--kerja" aria-hidden="true"><span>Teh tarik</span><b>20</b><span>Kopi susu</span><b class="is-on">=B2*C2<i></i></b></div><h3>Kerjakan sendiri</h3><p>Ketik rumus, tulis query, atau hitung stok di halaman yang sama. Ada petunjuk kalau macet.</p></li>
-            <li data-reveal style="--rd:160ms"><div class="ph3-v ph3-v--cek" aria-hidden="true"><p><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Benar</p><span>+20 XP</span></div><h3>Langsung tahu hasilnya</h3><p>Jawaban diperiksa saat itu juga, lengkap dengan pembahasan. XP dari semua jalur jadi satu.</p></li>
-          </ol>
+          <div class="tl" data-k="0">
+            <ol class="tl-l">
+              <li><h3>Baca penjelasannya</h3><p>Satu konsep per pelajaran, dengan contoh toko dan kantor yang angkanya bisa kamu ikuti.</p></li>
+              <li><h3>Kerjakan sendiri</h3><p>Ketik rumus, tulis query, atau hitung stok di halaman yang sama. Ada petunjuk kalau macet.</p></li>
+              <li><h3>Langsung tahu hasilnya</h3><p>Jawaban diperiksa saat itu juga, lengkap dengan pembahasan. XP dari semua jalur jadi satu.</p></li>
+            </ol>
+            <div class="tl-v" aria-hidden="true"><div class="tl-win">
+              <p class="tl-read"><b>SUMIF</b> menjumlahkan angka yang barisnya cocok dengan syarat.</p>
+              <p class="tl-fx"><i>fx</i><code><s style="--i:0">=SUMIF(</s><s class="r1" style="--i:1">A2:A5</s><s style="--i:2">;</s><s class="r2" style="--i:3">"Kopi"</s><s style="--i:4">;</s><s class="r3" style="--i:5">B2:B5</s><s style="--i:6">)</s></code></p>
+              <div class="tl-g"><span></span><span>A</span><span>B</span>
+                <span>1</span><b>Menu</b><b>Omzet</b>
+                ${[['Kopi', '20.000'], ['Teh', '8.000'], ['Kopi', '15.000'], ['Roti', '12.000']].map(([m, o], i) => `<span>${i + 2}</span><i class="${m === 'Kopi' ? 'is-m' : ''}">${m}</i><i class="n ${m === 'Kopi' ? 'is-m' : ''}">${o}</i>`).join('')}
+                <span>6</span><b>Total kopi</b><b class="n tl-out"><u>35.000</u></b>
+                <em class="tl-r1"></em><em class="tl-r3"></em>
+              </div>
+              <p class="tl-ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Benar<span>+20 XP</span></p>
+            </div></div>
+          </div>
+        </section>
+
+        <section class="sky" aria-labelledby="sky-h">
+          <div class="sky-t"><h2 class="h2" id="sky-h">${nyala(petaData())[0] ? `${doneAll} dari ${totalLessons} bintangmu menyala.` : 'Satu pelajaran, satu bintang.'}</h2>
+            <p>Tiap pelajaran yang selesai menyalakan satu bintang di peta ini. Dekati satu jalur, lalu pilih bintangnya.</p>
+            <a class="btn sfp-go" href="#/peta">Buka peta penuh ${ARROW}</a></div>
+          ${langit(petaData())}
         </section>
 
         <section class="sfp" aria-labelledby="sfp-h">
@@ -732,15 +788,15 @@
             <a class="btn sfp-go" href="#/sertifikat">Lihat cara mendapatkannya ${ARROW}</a>
             <p class="sfp-fine">Sertifikat penyelesaian kursus dari Selaras, bukan sertifikasi kompetensi resmi.</p>
           </div>
-          <div class="sfp-v" aria-hidden="true">${certProds().map((id, i) => { const k = CERT_PROD[id]; const c = prodCerts(id)[1] || prodCerts(id)[0]; return `<div class="sfp-c" style="--cb:${k.col[0]};--ca:${k.col[1]};--i:${i}"><small>${esc(k.name)}</small><strong>${esc(c.title)}</strong><span>Sertifikat penyelesaian</span><i></i></div>`; }).join('')}</div>
+          ${kipasSertifikat()}
         </section>
 
         <section class="bs" aria-labelledby="bs-h">
           <div class="section-head po-sh"><h2 class="h2" id="bs-h">Satu akun <em>untuk semuanya.</em></h2><p>Pindah jalur kapan saja lewat menu di kiri atas. Catatannya tetap satu.</p></div>
           <ul class="bs-l">
-            <li class="bs-dash"><div class="bs-v" aria-hidden="true">${prods.map((p) => `<p data-p="${p.id}"><span>${esc(p.name.replace('Selaras ', ''))}</span><i><u style="width:${Math.max(4, Math.round(p.s.done / Math.max(1, p.s.total) * 100))}%"></u></i><small>${p.s.done}/${p.s.total}</small></p>`).join('')}</div><a href="#/dashboard">Dashboard</a><p>Progres tiap jalur, hari belajar beruntun, dan pelajaran yang terakhir dibuka.</p></li>
-            <li class="bs-xp"><div class="bs-v" aria-hidden="true"><b>Level ${L.n}</b><i><u style="width:${Math.max(6, L.pct)}%"></u></i></div><a href="#/komunitas">Level dan XP</a><p>XP dari ${produk} dijumlahkan jadi satu level, lengkap dengan pencapaian yang bisa dikumpulkan.</p></li>
-            <li class="bs-kom"><div class="bs-v" aria-hidden="true"><span style="--h:50px">2</span><span style="--h:72px">1</span><span style="--h:36px">3</span></div><a href="#/komunitas">Komunitas</a><p>Papan peringkat semua pengguna dan tempat menulis masukan kalau ada materi yang membingungkan atau fitur yang kurang.</p></li>
+            <li class="bs-dash"><div class="bs-v" aria-hidden="true">${prods.map((p) => `<p data-p="${p.id}"><span>${esc(p.name.replace('Selaras ', ''))}</span><i style="--n:${p.s.total}"><u style="width:${(p.s.done / Math.max(1, p.s.total) * 100).toFixed(2)}%"></u></i><small>${p.s.done}/${p.s.total}</small></p>`).join('')}</div><a href="#/dashboard">Dashboard</a><p>Progres tiap jalur, hari belajar beruntun, dan pelajaran yang terakhir dibuka.</p></li>
+            <li class="bs-xp"><div class="bs-v" aria-hidden="true"><b>${L.n}</b><i style="--n:20"><u style="width:${Math.max(5, Math.round(L.pct / 5) * 5)}%"></u></i></div><a href="#/komunitas">Level dan XP</a><p>XP dari ${produk} dijumlahkan jadi satu level, lengkap dengan pencapaian yang bisa dikumpulkan.</p></li>
+            <li class="bs-kom"><div class="bs-v" aria-hidden="true"><span style="--h:3">2</span><span style="--h:4">1</span><span style="--h:2">3</span></div><a href="#/komunitas">Komunitas</a><p>Papan peringkat semua pengguna dan tempat menulis masukan kalau ada materi yang membingungkan atau fitur yang kurang.</p></li>
             <li class="bs-pk"><div class="bs-v" aria-hidden="true">${prods.map((p) => `<span data-p="${p.id}">${esc(p.name.replace('Selaras ', ''))}: ${p.id === 'excel' ? 'Level Pemula' : 'materi pertama'} gratis</span>`).join('')}</div><a href="#/harga">Paket</a><p>Sebagian materi terbuka gratis. Halaman ini menjelaskan apa saja yang terbuka di tiap paket.</p></li>
         </section>
 
@@ -757,6 +813,15 @@
             <details><summary>Bisa belajar lewat HP?</summary><p>Bisa. Semua halaman menyesuaikan layar HP. Untuk soal dengan tabel lebar, layar laptop lebih nyaman.</p></details>
             <details><summary>Harus membuat akun dulu?</summary><p>Tidak wajib. Tanpa akun, progres tersimpan di browser yang kamu pakai. Dengan akun, progres ikut saat kamu ganti perangkat.</p></details>
           </div>
+        </section>
+
+        <section class="ajak" aria-labelledby="ajak-h">
+          <div class="ajak-t">
+            <h2 id="ajak-h">${last.s.started ? 'Lanjut satu pelajaran lagi, yuk.' : 'Mulai dari satu pelajaran, yuk.'}</h2>
+            <p>${last.s.started ? `${doneAll} dari ${totalLessons} pelajaran sudah selesai. Pelajaran berikutnya sudah menunggu.` : 'Pelajaran pertama tiap jalur gratis dan bisa dibuka tanpa akun.'}</p>
+            <a class="btn btn-lg" href="${last.s.href}">${last.s.started ? `Lanjutkan ${esc(last.name.replace('Selaras ', ''))}` : 'Buka pelajaran pertama'} ${ARROW}</a>
+          </div>
+          <div class="ajak-m" aria-hidden="true" data-reveal>${global.Mascot ? prods.map((p) => `<span>${global.Mascot.svg('cheer', { who: who[p.id] })}</span>`).join('') : ''}</div>
         </section>
       </div>`;
 
@@ -784,27 +849,159 @@
       panel.innerHTML = `<div class="pt-x"><div><h3>Ganti angka di kolom Qty</h3><p>Total tiap baris dan total akhir ikut berubah, persis seperti di Excel. Klik sel Total untuk melihat rumusnya.</p><p><a href="#/latihan-harian">Kerjakan satu soal hari ini</a></p></div><div class="pq-sheet"><div id="home-sheet"></div></div></div>`;
       mountHomeSheet();
     });
-    global.SelarasHero.mount(main.querySelector('.ps'));
+    onLeave(global.SelarasHero.mount(main.querySelector('.hx')));
+    mountLabKecil(main.querySelector('.lk'));
+    onLeave(mountTigaLangkah(main.querySelector('.tl')));
+    mountSertifikat(main.querySelector('.sfp'));
+    const secLangit = main.querySelector('.sky'); saatDekat(secLangit, () => mountLangit(secLangit, petaData()));
     main.querySelector('[data-go]').addEventListener('click', (e) => {
       const el = main.querySelector(e.currentTarget.dataset.go);
-      el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      el.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' });
       el.focus({ preventScroll: true });
     });
     return `Belajar ${produk}`;
   }
 
+  /** Pertanyaan Lab Data di beranda. Nomor kolomnya mengikuti dataset penjualan-kopi (dijaga tests/alat.test.js). */
+  const TANYA_LAB = [
+    ['Cabang mana yang paling ramai?', { aksi: 'hitung', g: 3, w: 5 }],
+    ['Produk apa yang paling laku?', { aksi: 'jumlah', g: 6, m: 8, w: 5 }],
+    ['Jam berapa pembeli berdatangan?', { aksi: 'sebar', s: 2, w: 5 }],
+    ['Kategori mana yang harganya paling tinggi?', { aksi: 'rata', g: 5, r: 9, w: 5 }],
+  ];
+  /** Mesin dan datanya baru diunduh saat bagian ini hampir terlihat; titiknya terbang saat sudah terlihat. */
+  function mountLabKecil(sec) {
+    const io = new IntersectionObserver((es) => {
+      const e = es[es.length - 1]; if (!e.isIntersecting) return;
+      const siap = lazyData(['lab', 'datasets']);
+      if (e.intersectionRatio < 0.3 && !(e.intersectionRect.height > 260)) { if (siap) siap.catch(() => {}); return; }
+      io.disconnect();
+      Promise.resolve(siap).then(() => {
+        if (sec.isConnected) global.SelarasLab.kecil(sec, global.DATASETS.byId('penjualan-kopi'), TANYA_LAB.map((x) => x[1]), { esc, diam: reduceMotion, onLeave, bunyi });
+      }).catch(() => sec.classList.add('is-polos'));
+    }, { rootMargin: '0px 0px 300px', threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5] });
+    io.observe(sec); onLeave(() => io.disconnect());
+  }
+
+  /** Data peta bintang: tiap jalur satu galaksi, tiap level atau materi satu rasi. */
+  function petaData() {
+    const warna = { excel: '#4BE39B', sql: '#6FA8FF', scm: '#FFC94A' };
+    return [
+      { id: 'excel', name: 'Excel', color: warna.excel, groups: levels.map((lv) => ({ title: `Level ${lv.name}`, href: `#/belajar/${lv.id}`, lessons: byLevel(lv.id).map((l) => ({ title: l.title, href: `#/pelajaran/${l.id}`, done: store.isDone(l.id), lock: !lessonOpen(l) })) })) },
+      ...tracks.ids.map((id) => ({ id, name: { sql: 'SQL', scm: 'Supply Chain' }[id], color: warna[id], groups: tracks.peta(id) })),
+    ];
+  }
+
+  /** Bagian langit yang dipakai di beranda dan halaman peta. */
+  const langit = (data) => `<div class="sky-w"><div class="sky-v"></div>
+      <div class="sky-b" role="group" aria-label="Dekati satu jalur"><button type="button" data-sky="" aria-pressed="true">Semua</button>${data.map((j) => `<button type="button" data-sky="${j.id}" aria-pressed="false" style="--c:${j.color}">${esc(j.name)}</button>`).join('')}</div></div>`;
+  function mountLangit(sec, data) {
+    const peta = global.SelarasPeta.create(sec.querySelector('.sky-v'), data, { still: reduceMotion, atas: sec.classList.contains('sky--p') ? 96 : 190, bawah: 118 });
+    if (!peta) { sec.classList.add('is-polos'); return; }
+    onLeave(peta.destroy);
+    const tombol = [...sec.querySelectorAll('[data-sky]')];
+    tombol.forEach((b) => b.addEventListener('click', () => { tombol.forEach((x) => x.setAttribute('aria-pressed', String(x === b))); peta.fokus(b.dataset.sky || null); }));
+  }
+  /** Potret kecil peta bintang: tiap jalur satu galaksi, tiap titik satu pelajaran. */
+  function galaksi(data) {
+    const besar = Math.max(...data.map((j) => j.groups.flatMap((k) => k.lessons).length));
+    return `<svg class="gl" viewBox="0 0 660 200" aria-hidden="true">${data.map((j, n) => {
+      const xs = j.groups.flatMap((k) => k.lessons);
+      return `<g transform="translate(${110 + n * 220} 100)"><g class="gl-g" fill="${j.color}">${xs.map((l, i) => {
+        const r = 12 + 82 * Math.sqrt((i + 0.5) / besar); const a = i * 2.39996;
+        return `<circle cx="${(Math.cos(a) * r).toFixed(1)}" cy="${(Math.sin(a) * r).toFixed(1)}" r="${l.done ? 5.5 : 3.4}" opacity="${l.done ? 1 : 0.6}"/>`;
+      }).join('')}</g></g>`;
+    }).join('')}</svg>`;
+  }
+  const nyala = (data) => { const xs = data.flatMap((j) => j.groups.flatMap((k) => k.lessons)); return [xs.filter((l) => l.done).length, xs.length]; };
+
+  /** Di layar sentuh membuka menu bagikan bawaan HP; selain itu langsung mengunduh. */
+  async function simpanGambar(blob, nama) {
+    const file = new File([blob], nama, { type: 'image/png' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+    unduh(blob, nama);
+  }
+  async function simpanPeta(data) {
+    await Promise.all([400, 600, 700].map((b) => document.fonts.load(`${b} 40px Figtree`)));
+    const canvas = global.SelarasPeta.poster(data);
+    const blob = canvas && await new Promise((res) => canvas.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('Gambar peta gagal dibuat.');
+    await simpanGambar(blob, 'peta-bintang-selaras.png');
+  }
+
+  function viewPeta() {
+    const data = petaData(); const [n, total] = nyala(data);
+    main.innerHTML = `
+      <section class="sky sky--p" aria-labelledby="sky-h">
+        <div class="container sky-t"><h1 class="sky-title" id="sky-h" tabindex="-1">Peta bintang</h1>
+          <p>${n ? `${n} dari ${total} bintangmu sudah menyala.` : `${total} pelajaran, ${total} bintang. Selesaikan satu, satu bintang menyala.`} Pilih bintang untuk membuka pelajarannya.</p>${n ? '<button type="button" class="sky-s">Simpan gambar untuk Story</button>' : ''}</div>
+        ${langit(data)}
+      </section>
+      <div class="container sky-l">
+        <h2 class="h2">Daftar semua pelajaran</h2>
+        <div class="sky-lg">${data.map((j) => `<section aria-labelledby="skl-${j.id}" style="--c:${j.color}"><h3 id="skl-${j.id}">${esc(j.name)}</h3>
+          ${j.groups.map((k) => `<details><summary>${esc(k.title)} <span>${k.lessons.filter((l) => l.done).length}/${k.lessons.length}</span></summary><ul>${k.lessons.map((l) => `<li><a href="${l.href}"${l.done ? ' class="is-done"' : ''}>${esc(l.title)}${l.done ? '<span class="visually-hidden"> (selesai)</span>' : l.lock ? '<small>terkunci</small>' : ''}</a></li>`).join('')}</ul></details>`).join('')}</section>`).join('')}</div>
+      </div>`;
+    mountLangit(main.querySelector('.sky'), data);
+    const simpan = main.querySelector('.sky-s');
+    if (simpan) simpan.addEventListener('click', async () => {
+      simpan.disabled = true;
+      try { await simpanPeta(data); simpan.textContent = 'Gambar siap'; }
+      catch (err) { if (err.name !== 'AbortError') simpan.textContent = 'Gagal, coba lagi'; }
+      simpan.disabled = false;
+    });
+    return 'Peta bintang';
+  }
+
+  /** Tiga langkah di beranda: gambar di samping berganti mengikuti langkah yang sedang dibaca. */
+  function mountTigaLangkah(tl) {
+    const li = [...tl.querySelectorAll('.tl-l > li')];
+    const pilih = (k) => { tl.dataset.k = k; li.forEach((x, i) => x.classList.toggle('is-on', i === k)); };
+    pilih(0);
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) pilih(li.indexOf(e.target)); }), { rootMargin: '-52% 0px -44% 0px' });
+    li.forEach((x) => io.observe(x));
+    return () => io.disconnect();
+  }
+
+  /** Kipas contoh sertifikat, satu lembar per jalur. */
+  const kipasSertifikat = () => `<div class="sfp-v" aria-hidden="true" data-reveal>${certProds().map((id, i) => { const k = CERT_PROD[id]; const c = prodCerts(id)[1] || prodCerts(id)[0]; return `<div class="sfp-c" style="--cb:${k.col[0]};--ca:${k.col[1]};--i:${i}"><small>${esc(k.name)}</small><strong>${esc(c.title)}</strong><span>Sertifikat penyelesaian</span><i></i></div>`; }).join('')}</div>`;
+
+  /** Contoh sertifikat miring mengikuti tetikus, dan kilau hologramnya ikut bergeser. */
+  function mountSertifikat(sec, v = sec.querySelector('.sfp-v')) {
+    sec.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || reduceMotion()) return;
+      const r = v.getBoundingClientRect();
+      const x = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width * 0.9)));
+      const y = Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / (r.height * 0.9)));
+      v.style.setProperty('--tx', x.toFixed(3)); v.style.setProperty('--ty', y.toFixed(3));
+    }, { passive: true });
+  }
+
+  /** Jalankan fn sekali saat el hampir terlihat, supaya layar pertama tidak menunggu bagian di bawahnya. */
+  function saatDekat(el, fn) {
+    const io = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting)) return; io.disconnect(); if (el.isConnected) fn(); }, { rootMargin: '700px 0px' });
+    io.observe(el); onLeave(() => io.disconnect());
+  }
+
   /** Lembar kerja contoh di beranda utama dan beranda Excel. */
   function mountHomeSheet() {
+    const host = document.getElementById('home-sheet');
+    saatDekat(host, () => isiHomeSheet(host));
+  }
+  function isiHomeSheet(host) {
+    // Lebar kolom mengikuti kotaknya: di layar lebar lembarnya penuh, di HP SheetView merapatkannya sendiri.
+    const kolom = [104, 78, 46, 92];
+    const skala = (host.clientWidth - 44) / kolom.reduce((a, b) => a + b, 0);
     const model = new XL.SheetModel(7, 4).load([
       [{ v: 'Produk', s: 'h' }, { v: 'Harga', s: 'h' }, { v: 'Qty', s: 'h' }, { v: 'Total', s: 'h' }],
-      ['Kopi Arabika', { v: 85000, f: '#,##0' }, 12, { v: '=B2*C2', f: '#,##0' }],
-      ['Teh Melati', { v: 45000, f: '#,##0' }, 20, { v: '=B3*C3', f: '#,##0' }],
+      ['Kopi', { v: 85000, f: '#,##0' }, 12, { v: '=B2*C2', f: '#,##0' }],
+      ['Teh', { v: 45000, f: '#,##0' }, 20, { v: '=B3*C3', f: '#,##0' }],
       ['Cokelat', { v: 60000, f: '#,##0' }, 15, { v: '=B4*C4', f: '#,##0' }],
-      ['Gula Aren', { v: 30000, f: '#,##0' }, 9, { v: '=B5*C5', f: '#,##0' }],
+      ['Gula', { v: 30000, f: '#,##0' }, 9, { v: '=B5*C5', f: '#,##0' }],
       [null, null, { v: 'Total', s: 'h' }, { v: '=SUM(D2:D5)', f: '#,##0' }],
     ]);
-    new XL.SheetView(document.getElementById('home-sheet'), model, {
-      colWidths: [104, 78, 46, 92],
+    new XL.SheetView(host, model, {
+      colWidths: kolom.map((w) => Math.floor(w * Math.max(1, skala))),
       label: 'Contoh spreadsheet',
       initial: { r: 1, c: 2 },
     });
@@ -822,6 +1019,16 @@
     const daily = !started ? '' : '<p class="bh-resume"><span>Latihan harian</span> <a href="#/latihan-harian">Satu soal acak untuk hari ini</a></p>';
 
     const total = lessons.length;
+    // Gambar petak memakai isi sebenarnya: satu sel per pelajaran (yang selesai menyala) dan satu sel per tantangan.
+    const nextId = next ? next.lesson.id : '';
+    const petakArt = {
+      belajar: () => `<div class="pv-sel">${lessons.map((l, k) => `<i class="${store.isDone(l.id) ? 'is-on' : ''}${l.id === nextId ? ' is-now' : ''}" data-lv="${levels.findIndex((v) => v.id === l.level) + 1}" style="--i:${k}">${k + 1}</i>`).join('')}</div>`,
+      latihan: () => `<div class="pv-fn">${['SUM', 'IF', 'VLOOKUP', 'COUNTIF', 'ROUND', 'LEFT', 'SUMIFS', 'TODAY', 'AVERAGE'].map((f, k) => `<code style="--i:${k}">${f}()</code>`).join('')}</div>`,
+      tantangan: () => '<div class="pv-100"></div>',
+      referensi: () => '<code class="pv-ref">XLOOKUP(<b>nilai</b>; <b>kolom cari</b>; <b>kolom hasil</b>)</code>',
+      dataset: () => '<div class="pv-ds"></div>',
+      komunitas: () => `<div class="pv-pod">${[2, 1, 3].map((n) => `<i data-n="${n}">${n}</i>`).join('')}</div>`,
+    };
     const lvHtml = levels.map((lv, k) => {
       const p = levelProgress(lv.id);
       const list = byLevel(lv.id);
@@ -874,7 +1081,7 @@
             <div><h2 class="h2" id="map-title">Isi Selaras Excel</h2></div>
             <p>Mulai dari Belajar kalau masih dari nol. Sudah paham dasarnya? Asah di Latihan dan Tantangan, lalu pakai Referensi saat lupa.</p>
           </div>
-          <ol class="map-grid">
+          <ol class="petak">
             ${[
               ['belajar', 'Belajar', 'Jalur utama. Tiga level berurutan dari Pemula ke Mahir; tiap pelajaran berisi materi singkat, latihan di lembar kerja, dan kuis.', `${total} pelajaran · ${levels.length} level`, 'Mulai belajar'],
               ['latihan', 'Latihan', 'Soal pendek per fungsi untuk melatih satu rumus sampai hafal. Cocok untuk pemanasan 5 menit sebelum kerja.', '', 'Buka Latihan'],
@@ -882,7 +1089,8 @@
               ['referensi', 'Referensi', 'Kamus cepat saat lupa: sintaks fungsi beserta contohnya, pintasan keyboard, dan arti istilah yang sering bikin bingung.', `${REF.functions.length} fungsi · ${REF.shortcuts.reduce((a, g) => a + g.items.length, 0)} pintasan · ${REF.glossary.reduce((a, g) => a + g.items.length, 0)} istilah`, 'Buka Referensi'],
               ['dataset', 'Dataset', 'Data contoh dari berbagai bidang, bisa diunduh sebagai CSV untuk dibuka di Excel milikmu, lengkap dengan tugas analisisnya.', '', 'Lihat Dataset'],
               ['komunitas', 'XP dan Peringkat', 'Setiap sub-materi, latihan, kuis, dan tantangan yang selesai memberi XP. Kumpulkan dan lihat posisimu di papan peringkat.', `+${Points.RULES.exercise} XP per latihan · +${Points.RULES.quiz} XP per soal kuis`, 'Lihat Peringkat'],
-            ].map(([k, t, d, meta, cta], i) => `<li class="map-card" data-reveal style="--rd:${i * 60}ms">
+            ].map(([k, t, d, meta, cta], i) => `<li class="petak-i petak--${k}" data-reveal style="--rd:${i * 60}ms">
+              <div class="petak-v" aria-hidden="true">${petakArt[k]()}</div>
               <h3>${t}</h3>
               <p>${d}</p>
               <p class="map-meta" data-map-meta="${k}">${meta}</p>
@@ -899,14 +1107,15 @@
             <div><h2 class="h2" id="job-title">Jalur siap tes kerja</h2></div>
             <p>Tes Excel saat melamar admin, staf keuangan, atau analis biasanya berkisar di pencarian data, rekap bersyarat, dan IF. Ini urutan latihannya, pakai materi yang sudah ada di Selaras.</p>
           </div>
-          <ol class="map-grid">
+          <ol class="jalur" data-reveal>
             ${[
               ['pelajaran/xlookup', 'Kuasai XLOOKUP', 'Mencari data karyawan, harga, atau stok dari tabel lain. Pelajaran ini contoh gratis dari level Menengah.', 'Gratis', 'Buka pelajaran'],
               ['latihan/vlookup', 'Latih tiga rumus inti', 'VLOOKUP, SUMIFS, dan IF dalam soal pendek bergaya tes. Soal pertama tiap fungsi gratis.', '<a href="#/latihan/sumifs">SUMIFS</a> · <a href="#/latihan/if">IF</a>', 'Mulai dari VLOOKUP'],
               ['tantangan', 'Kerjakan kasus kantor', 'Rekap penjualan, gaji, anggaran, dan stok yang menggabungkan beberapa rumus, seperti soal studi kasus saat rekrutmen.', 'Mudah ke Sulit', 'Lihat Tantangan'],
               ['sertifikat', 'Ambil sertifikat', 'Lulus ujian akhir level, lalu pasang sertifikatnya di CV dan LinkedIn. Tiap sertifikat punya kode yang bisa dicek perekrut.', 'Bukan sertifikasi resmi', 'Cara mendapatkannya'],
-            ].map(([k, t, d, meta, cta], i) => `<li class="map-card" data-reveal style="--rd:${i * 60}ms">
-              <h3>${i + 1}. ${t}</h3>
+            ].map(([k, t, d, meta, cta], i) => `<li style="--i:${i}">
+              <b class="jalur-n" aria-hidden="true">${i + 1}</b>
+              <h3>${t}</h3>
               <p>${d}</p>
               <p class="map-meta">${meta}</p>
               <a class="map-link" href="#/${k}">${cta} ${ARROW}</a>
@@ -983,15 +1192,11 @@
         </div>
       </section>
 
-      <section class="brand-cta" aria-labelledby="cta-title">
-        <div class="container cta-inner" data-reveal>
-          <h2 id="cta-title">Mulai dari pelajaran pertama</h2>
-          <div class="cta-side">
-            <p>Level Pemula bisa langsung dicoba gratis, bahkan tanpa akun. Level Menengah dan Mahir terbuka dengan paket <a href="#/excel/harga">30 Hari atau Lifetime</a>.</p>
-            ${next ? `<a class="btn btn-lime btn-lg" href="#/pelajaran/${next.lesson.id}">${started ? 'Lanjutkan belajar' : 'Mulai pelajaran 01'} ${ARROW}</a>` : `<a class="btn btn-lime btn-lg" href="#/tantangan">Coba Tantangan ${ARROW}</a>`}
-          </div>
-        </div>
-      </section>`;
+      ${global.SelarasPeta.langitJalur(petaData()[0], {
+        judul: store.doneCount() ? `${store.doneCount()} dari ${lessons.length} bintang Excel menyala` : 'Nyalakan bintang Excel pertamamu',
+        isi: 'Level Pemula bisa langsung dicoba gratis, bahkan tanpa akun. Level Menengah dan Mahir terbuka dengan paket <a href="#/excel/harga">30 Hari atau Lifetime</a>.',
+        tombol: next ? `<a class="btn btn-lime" href="#/pelajaran/${next.lesson.id}">${started ? 'Lanjutkan belajar' : 'Mulai pelajaran 01'} ${ARROW}</a>` : `<a class="btn btn-lime" href="#/tantangan">Coba Tantangan ${ARROW}</a>`,
+      })}`;
 
     startHeroDemo(main.querySelector('.bh-demo'));
     // Jumlah soal Latihan, Tantangan, dan Dataset diambil dari datanya, yang dimuat terpisah.
@@ -1000,6 +1205,9 @@
       const set = (k, txt) => { const el = main.querySelector(`[data-map-meta="${k}"]`); if (el) el.textContent = txt; };
       const D = global.DRILLS, C = global.CHALLENGES, S = global.DATASETS;
       if (D) set('latihan', `${D.fns.length} fungsi · ${D.fns.reduce((a, f) => a + f.soal.length, 0)} soal`);
+      const cells = main.querySelector('.pv-100'); const ds = main.querySelector('.pv-ds');
+      if (C && cells) cells.innerHTML = C.list.map((c, k) => `<i data-lv="${c.lv}" style="--i:${k}"></i>`).join('');
+      if (S && ds) ds.innerHTML = global.DatasetViz.html(S.byId('penjualan-kopi'));
       if (C) set('tantangan', `${C.list.length} kasus · ${C.list.filter((c) => c.free).length} gratis`);
       if (S) set('dataset', `${S.list.length} dataset`);
     };
@@ -1059,8 +1267,6 @@
   /** #/belajar tanpa level: ringkasan jalur. Isi level baru tampil setelah kartunya diklik. */
   function viewLearnHub() {
     const nx = nextLesson();
-    const doneLessons = lessons.filter((l) => store.isDone(l.id)).length;
-    const doneLevels = levels.filter((L) => { const p = levelProgress(L.id); return p.total && p.done === p.total; }).length;
     const M = global.Mascot;
     const start = nx ? nx.lesson : lessons[0];
     const startLv = levelOf(start.level);
@@ -1092,32 +1298,36 @@
     };
     main.innerHTML = `
       <div class="container learn-hub">
-        <header class="lh-head">
-          <div>
-            <h1 class="lh-title" tabindex="-1">Belajar Excel</h1>
-            <p class="lh-lede">Tiga langkah dari dasar sampai analisis. Pilih level untuk melihat isi dan daftar pelajarannya.</p>
+        <div class="hb">
+          <div class="hb-l">
+            <header class="hb-head">
+              <span class="hb-m">${M ? M.svg(nx ? 'wave' : 'cheer', { label: 'Sela, maskot Selaras Excel' }) : ''}</span>
+              <div>
+                <h1 class="lh-title" tabindex="-1">Belajar Excel</h1>
+                <p class="lh-lede">Tiga langkah dari dasar sampai analisis. Pilih level untuk melihat isi dan daftar pelajarannya.</p>
+              </div>
+            </header>
+            <a class="lh-start tr-start" href="#/pelajaran/${start.id}">
+              <span class="lh-start-t">
+                <span class="lh-k">${nx ? (nx.resume ? 'Lanjutkan belajar' : 'Mulai dari sini') : 'Semua pelajaran selesai'}</span>
+                <strong>${pad(start.no)} · ${esc(start.title)}</strong>
+                <span class="lh-start-d">Level ${startLv.num} · ${esc(startLv.name)} · ${start.minutes} mnt${startOpen ? '' : ' · perlu paket Pro'}</span>
+              </span>
+              <span class="btn btn-primary">${nx ? (nx.resume ? 'Lanjutkan' : 'Mulai') : 'Ulangi'} ${ARROW}</span>
+            </a>
           </div>
-        </header>
-        <div class="lh-top">
-          <a class="lh-start" href="#/pelajaran/${start.id}">
-            ${M ? M.svg(nx && nx.resume ? 'point' : 'wave', { className: 'lh-start-m' }) : ''}
-            <span class="lh-start-t">
-              <span class="lh-k">${nx ? (nx.resume ? 'Lanjutkan belajar' : 'Mulai dari sini') : 'Semua pelajaran selesai'}</span>
-              <strong>${pad(start.no)} · ${esc(start.title)}</strong>
-              <span class="lh-start-d">Level ${startLv.num} · ${esc(startLv.name)} · ${start.minutes} mnt${startOpen ? '' : ' · perlu paket Pro'}</span>
-            </span>
-            <span class="btn btn-primary">${nx ? (nx.resume ? 'Lanjutkan' : 'Mulai') : 'Ulangi'} ${ARROW}</span>
-          </a>
-          <dl class="lh-stats">
-            <div><dt>Pelajaran</dt><dd>${Math.round((doneLessons / lessons.length) * 100)}%</dd><p>${doneLessons} dari ${lessons.length} selesai</p></div>
-            <div><dt>Level</dt><dd>${doneLevels}/${levels.length}</dd><p>level tuntas</p></div>
-          </dl>
+          ${tracks.progressCard('Progres kamu', levels.map((L, i) => { const p = levelProgress(L.id); return { label: esc(L.name), cls: `lv-${['mudah', 'sedang', 'sulit'][i] || 'sulit'}`, done: p.done, total: p.total }; }), 'pelajaran selesai')}
         </div>
         <section aria-labelledby="lh-path">
           <h2 class="lh-h2" id="lh-path">Jalur belajar <span>(${levels.length})</span></h2>
           <p class="lh-sub">Urutan yang disarankan. Tiap level berisi pelajaran pendek: materi, latihan di lembar, lalu kuis.</p>
           <ol class="lh-grid">${levels.map(card).join('')}</ol>
         </section>
+        <a class="lh-cert" href="#/sertifikat">
+          <span class="lh-cert-m">${M ? M.badge('trophy') : ''}</span>
+          <span class="lh-cert-t"><strong>Sertifikat tiap level</strong><span>Tamatkan satu level, lulus ujian 15 soal, dan sertifikatnya terbit atas namamu. Pasang di CV atau LinkedIn; perekrut bisa mengecek kodenya.</span></span>
+          ${ARROW}
+        </a>
       </div>`;
     return 'Belajar';
   }
@@ -1205,7 +1415,7 @@
         }).join('')}</nav>
         <div class="course-grid">
           <div class="course-main">
-            <header class="course-head">
+            <header class="course-head" data-lv="${lv.id}">
               <h1 class="course-title" tabindex="-1">Level ${lv.num} · ${esc(lv.name)}</h1>
               <ul class="course-chips">
                 <li class="chip is-accent">Langkah ${li + 1} dari ${levels.length}</li>
@@ -1383,7 +1593,7 @@
     const tabbed = total > 1 && !opts.single;
     return `
           <article class="exercise" id="${id}-${i}" data-ex="${i}" ${tabbed ? `role="tabpanel" aria-labelledby="${id}t-${i}"` : `aria-labelledby="${id}-${i}-t"`}${opts.visible ? '' : ' hidden'}>
-            <div class="ex-head"><span class="ex-no">${opts.label || `Soal ${i + 1}/${total}`}</span><h3 class="ex-title" id="${id}-${i}-t">${esc(ex.title)}</h3><span class="ex-badge">${CHECK} Benar</span></div>
+            <div class="ex-head">${opts.single ? '' : `<span class="ex-no">Soal ${i + 1}/${total}</span>`}<h3 class="ex-title" id="${id}-${i}-t">${esc(ex.title)}</h3><span class="ex-badge">${CHECK} Benar</span></div>
             <p class="ex-prompt">${ex.prompt}</p>
             <div class="ex-work">
               ${expectedHTML(ex)}
@@ -1555,6 +1765,7 @@
     const switchEl = main.querySelector('.lesson-switch');
     let current = null;
     let autoBlocked = false;
+    let baruMenyala = false; // Pelajaran baru saja tuntas: bintangnya dianimasikan sekali saat panelnya terlihat.
     const inited = {};
 
     /* ----- Catatan pribadi ----- */
@@ -1609,6 +1820,7 @@
       if (allDone) Points.award(`done:${lesson.id}`);
       if (allDone && !store.isDone(lesson.id) && !autoBlocked) {
         store.setDone(lesson.id, true);
+        baruMenyala = true;
         updateNavProgress();
         refreshSwitcher();
       }
@@ -1624,12 +1836,15 @@
 
     function renderComplete(allDone) {
       const done = store.isDone(lesson.id);
+      const segar = baruMenyala;
       completeEl.hidden = current !== steps[steps.length - 1];
+      if (!completeEl.hidden) baruMenyala = false;
       completeEl.classList.toggle('is-done', done);
       const nextLink = next ? `<a class="btn btn-primary" href="#/pelajaran/${next.id}">Lanjut ke pelajaran ${pad(next.no)} ${ARROW}</a>` : `<a class="btn btn-primary" href="#/tantangan">Coba Tantangan ${ARROW}</a>`;
       if (done) {
-        completeEl.innerHTML = `<div class="complete-mark" aria-hidden="true">${CHECK}</div>
-          <div class="complete-copy"><h2>Pelajaran ${pad(lesson.no)} selesai</h2><p>${allDone ? 'Semua langkah sudah kamu tuntaskan.' : 'Kamu menandainya selesai secara manual.'} ${next ? `Berikutnya: <strong>${esc(next.title)}</strong>.` : 'Ini pelajaran terakhir. Lanjutkan bereksperimen di Lab.'}</p></div>
+        const rasi = byLevel(lesson.level).map((l) => ({ done: store.isDone(l.id) }));
+        completeEl.innerHTML = `${global.SelarasPeta.rasi(rasi, byLevel(lesson.level).findIndex((l) => l.id === lesson.id), '#4BE39B', segar, levels.findIndex((v) => v.id === lesson.level))}
+          <div class="complete-copy"><h2>Pelajaran ${pad(lesson.no)} selesai, satu bintang menyala</h2><p>${rasi.filter((l) => l.done).length} dari ${rasi.length} bintang Level ${esc(levels.find((v) => v.id === lesson.level).name)} sudah menyala.${allDone ? '' : ' Pelajaran ini kamu tandai selesai sendiri.'} ${next ? `Berikutnya: <strong>${esc(next.title)}</strong>.` : 'Ini pelajaran terakhir. Lanjutkan bereksperimen di Lab.'}</p></div>
           <div class="complete-actions"><button class="btn btn-quiet btn-sm" type="button" data-undone>Batalkan tanda selesai</button>${nextLink}</div>`;
       } else {
         const left = steps.filter((s) => !stepDone(lesson, s)).map((s) => STEP_INFO[s].name);
@@ -1639,7 +1854,7 @@
     }
 
     completeEl.addEventListener('click', (e) => {
-      if (e.target.closest('[data-done]')) { store.setDone(lesson.id, true); autoBlocked = false; }
+      if (e.target.closest('[data-done]')) { store.setDone(lesson.id, true); autoBlocked = false; baruMenyala = true; }
       else if (e.target.closest('[data-undone]')) { store.setDone(lesson.id, false); autoBlocked = true; }
       else return;
       updateNavProgress();
@@ -1906,6 +2121,7 @@
     const setFeedback = (kind, html) => {
       fb.className = 'feedback' + (kind ? ' feedback--' + kind : '');
       fb.innerHTML = html;
+      if (kind === 'bad') bunyi('salah');
     };
     const markSolved = (v, celebrate) => {
       solved = v;
@@ -2194,6 +2410,7 @@
       const choice = Number(input.value);
       store.setQuiz(lesson.id, i, choice);
       show(choice, true);
+      if (choice !== q.answer) bunyi('salah');
       if (choice === q.answer) { burst(input.closest('.quiz-opt').querySelector('.quiz-key')); Points.award(`q:${lesson.id}:${i}`); }
       onProgress();
     });
@@ -2246,18 +2463,14 @@
     const lockedLevels = levels.filter((L) => Auth && !Auth.canAccessLevel(L.id));
     main.innerHTML = `
       <div class="container daily">
-        <header class="page-head">
-          <p class="eyebrow">Latihan harian</p>
-          <h1 class="display" tabindex="-1">Satu soal, <em>setiap hari.</em></h1>
-          <p class="lede">Soal diambil dari pelajaran yang terbuka untukmu dan diutamakan yang belum pernah kamu jawab benar. Soalnya tetap sama sampai besok, kecuali kamu memilih soal lain.</p>
-        </header>
+        ${pageHero({ kind: 'harian', title: 'Satu soal, setiap hari.', lede: 'Soal diambil dari pelajaran yang terbuka untukmu dan diutamakan yang belum pernah kamu jawab benar. Soalnya tetap sama sampai besok, kecuali kamu memilih soal lain.' })}
         <div class="daily-meta">
           <p class="daily-from"><span>Dari pelajaran</span> <a href="#/pelajaran/${lesson.id}/materi">${pad(lesson.no)} · ${esc(lesson.title)}</a> <span class="daily-lv">Level ${lv.num} · ${esc(lv.name)}</span></p>
           <p class="daily-stat" aria-live="polite"></p>
           <button class="btn btn-ghost btn-sm" type="button" data-daily-new>Soal lain</button>
         </div>
         <h2 class="visually-hidden">Soal hari ini</h2>
-        ${exerciseHTML(ex, i, 1, `<a class="btn btn-ghost btn-sm" href="#/pelajaran/${lesson.id}/latihan">Latihan lain di pelajaran ini ${ARROW}</a>`, { idPrefix: 'dx', single: true, visible: true, label: `Soal ${i + 1} dari pelajaran ${pad(lesson.no)}` })}
+        ${exerciseHTML(ex, i, 1, `<a class="btn btn-ghost btn-sm" href="#/pelajaran/${lesson.id}/latihan">Latihan lain di pelajaran ini ${ARROW}</a>`, { idPrefix: 'dx', single: true, visible: true })}
         ${lockedLevels.length ? `<p class="daily-note">${LOCK}<span>Soal dari level ${lockedLevels.map((L) => esc(L.name)).join(' dan ')} ikut muncul setelah level itu terbuka. <a href="#/excel/harga">Lihat paket</a></span></p>` : ''}
       </div>`;
     const stat = main.querySelector('.daily-stat');
@@ -2376,8 +2589,8 @@
           </section>
           <section class="ws-work ws-lockbox">
             <div class="ws-top"><span class="ws-kicker">${o.kicker}</span><div class="ws-nav">${o.pager || ''}</div></div>
-            <div class="ws-lock">
-              <span class="ws-lock-ico" aria-hidden="true">${LOCK}</span>
+            <div class="ws-lock locked-main">
+              <span class="locked-art" aria-hidden="true">${global.Mascot.scene('kunci')}</span>
               <h2>Khusus paket Pro</h2>
               <p>${why}</p>
               <p class="btns"><a class="btn btn-primary" href="#/excel/harga">Lihat paket</a>${o.freeLink || ''}</p>
@@ -2403,10 +2616,9 @@
   const toneOf = (i) => `t${(i % 6) + 1}`;
 
   /** Kepala halaman berwarna dengan maskot kecil di kanan (Latihan, Tantangan, Referensi, Dataset). */
-  function pageHero({ kind, eyebrow = '', title, lede, facts = [], link = '' }) {
+  function pageHero({ kind, title, lede, facts = [], link = '' }) {
     return `<header class="ph ph--${kind}">
         <div class="ph-text">
-          ${eyebrow ? `<p class="ph-k">${eyebrow}</p>` : ''}
           <h1 class="ph-title" tabindex="-1">${title}</h1>
           <p class="ph-lede">${lede}</p>
           ${facts.length ? `<ul class="ph-facts">${facts.map(([n, t]) => `<li><strong>${n}</strong><span>${t}</span></li>`).join('')}</ul>` : ''}
@@ -2442,7 +2654,7 @@
 
     main.innerHTML = `
       <div class="container pt">
-        ${pageHero({ kind: 'latihan', eyebrow: 'Latihan per fungsi', title: 'Latihan', lede: 'Soal pendek berlatar pekerjaan kantor, dikerjakan langsung di lembar kerja. Soal pertama tiap fungsi selalu gratis.',
+        ${pageHero({ kind: 'latihan', title: 'Latihan', lede: 'Soal pendek berlatar pekerjaan kantor, dikerjakan langsung di lembar kerja. Soal pertama tiap fungsi selalu gratis.',
           facts: [[fns.length, 'fungsi'], [totalSoal, 'soal'], [categories.length, 'kategori']],
           link: `<a class="ph-link" href="#/tantangan">Mau menggabungkan beberapa fungsi? <strong>Coba Tantangan ${ARROW}</strong></a>` })}
         <div class="pt-tools">
@@ -2574,7 +2786,6 @@
   function viewChallenges() {
     chRegisterXp();
     const { list, domains } = global.CHALLENGES;
-    const done = list.filter(chDone).length;
     const xpEarned = list.filter(chDone).reduce((n, c) => n + c.xp, 0);
     const xpTotal = list.reduce((n, c) => n + c.xp, 0);
     const nFree = list.filter((c) => c.free).length;
@@ -2582,24 +2793,23 @@
       const all = list.filter((c) => c.lv === lv);
       const d = all.filter(chDone).length;
       const pct = all.length ? Math.round((d / all.length) * 100) : 0;
-      return `<li class="chp-lv is-${lv.toLowerCase()}"><span class="chp-lv-name">${lv}</span><span class="chp-bar" role="img" aria-label="${lv}: ${d} dari ${all.length} selesai"><i style="width:${pct}%"></i></span><span class="chp-lv-n"><strong>${d}</strong>/${all.length}</span></li>`;
+      return `<li class="chp-lv lv-${lv.toLowerCase()}"><span class="chp-lv-name">${lv}</span><span class="chp-bar" role="img" aria-label="${lv}: ${d} dari ${all.length} selesai"><i style="width:${pct}%"></i></span><span class="chp-lv-n"><strong>${d}</strong>/${all.length}</span></li>`;
     }).join('');
     const select = (id, label, opts, cur) => `<label class="pt-select"><span>${label}</span><select class="select" id="${id}">${opts.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
 
     main.innerHTML = `
       <div class="container pt">
-        ${pageHero({ kind: 'tantangan', eyebrow: 'Kasus kerja', title: 'Tantangan', lede: 'Kasus yang butuh beberapa fungsi sekaligus, dari rekap penjualan sampai umur piutang. Yang gratis tampil paling atas, lalu urut dari Mudah ke Sulit.',
+        ${pageHero({ kind: 'tantangan', title: 'Tantangan', lede: 'Kasus yang butuh beberapa fungsi sekaligus, dari rekap penjualan sampai umur piutang. Yang gratis tampil paling atas, lalu urut dari Mudah ke Sulit.',
           facts: [[list.length, 'kasus'], [nFree, 'gratis'], [xpTotal, 'XP tersedia']],
           link: `<a class="ph-link" href="#/latihan">Belum lancar satu fungsi? <strong>Latihan per <span class="nb">fungsi ${ARROW}</span></strong></a>` })}
         <section class="ch-progress" aria-label="Progres dan status langganan">
           <div class="ch-progress-main">
-            <p class="pt-card-t">Progres kamu</p>
-            <dl class="chp-stats">
-              <div><dt>Selesai</dt><dd><strong>${done}</strong><span>/${list.length}</span></dd></div>
-              <div><dt>XP didapat</dt><dd><strong>${xpEarned}</strong><span>/${xpTotal}</span></dd></div>
-              <div><dt>Gratis</dt><dd><strong>${nFree}</strong><span> kasus</span></dd></div>
-            </dl>
-            <ul class="chp-lvs">${byLv}</ul>
+            ${tracks.ring(LVS.map((lv) => { const xs = list.filter((c) => c.lv === lv); return { cls: `lv-${lv.toLowerCase()}`, done: xs.filter(chDone).length, total: xs.length }; }), 'tantangan selesai')}
+            <div>
+              <p class="pt-card-t">Progres kamu</p>
+              <p class="chp-xp"><strong>${xpEarned}</strong> dari ${xpTotal} XP didapat</p>
+              <ul class="chp-lvs">${byLv}</ul>
+            </div>
           </div>
           ${planStatusHTML(`${nFree} tantangan bertanda Gratis terbuka. ${list.length - nFree} lainnya butuh paket 30 Hari atau Lifetime.`)}
         </section>
@@ -2730,14 +2940,23 @@
     return model;
   }
 
+  function viewLab(id) {
+    const sql = (l) => { for (const c of global.SELARAS_TRACKS.sql.courses) for (const ch of c.chapters) { const x = ch.lessons.find((z) => z.id === l); if (x) return [`#/sql/belajar/${c.id}/${l}`, `Pelajari ${x.title}`]; } return null; };
+    return global.SelarasLab.view(main, {
+      esc, daftar: global.DATASETS.list, id, lessonOf: REF.lessonOf, sqlLesson: sql, onLeave, diam: reduceMotion, simpan: simpanGambar, bunyi,
+      bedah: (rumus) => { bedahSrc = rumus; location.hash = '#/bedah-rumus'; },
+    });
+  }
+
   function viewDatasets() {
     const list = global.DATASETS.list;
     const total = list.reduce((s, d) => s + d.tasks.length, 0);
     const fields = [...new Set(list.map((d) => d.field))];
     main.innerHTML = `
       <div class="container">
-        ${pageHero({ kind: 'dataset', eyebrow: 'Dataset', title: 'Data untuk latihan mandiri', lede: `Data dari bidang yang berbeda, masing-masing ${Math.min(...list.map((d) => d.rows.length))}–${Math.max(...list.map((d) => d.rows.length))} baris seperti data kerja sungguhan. Unduh CSV-nya untuk dikerjakan di Excel.`,
-          facts: [[list.length, 'dataset'], [total, 'soal'], [new Set(list.map((d) => d.field)).size, 'bidang']] })}
+        ${pageHero({ kind: 'dataset', title: 'Data untuk latihan mandiri', lede: `Data dari bidang yang berbeda, masing-masing ${Math.min(...list.map((d) => d.rows.length))}–${Math.max(...list.map((d) => d.rows.length))} baris seperti data kerja sungguhan. Unduh CSV-nya untuk dikerjakan di Excel.`,
+          facts: [[list.length, 'dataset'], [total, 'soal'], [new Set(list.map((d) => d.field)).size, 'bidang']],
+          link: `<a class="ph-link" href="#/lab">Mau lihat dulu isinya? <strong>Buka di Lab <span class="nb">Data ${ARROW}</span></strong></a>` })}
         <div class="ds-filter" role="group" aria-label="Saring menurut tingkat"></div>
         <ul class="ds-grid" role="list"></ul>
         <p class="ds-note">Semua data di halaman ini fiktif, dibuat untuk latihan. Nama orang, toko, dan angka tidak mewakili data sungguhan.</p>
@@ -2755,11 +2974,12 @@
         const fns = dsFunctions(d);
         return `
           <li class="ds-card" data-tone="${toneOf(fields.indexOf(d.field))}">
+            ${global.DatasetViz.html(d)}
             <div class="ds-card-top"><span class="ds-field">${esc(d.field)}</span><span class="ds-level ds-level--${d.level.toLowerCase()}">${esc(d.level)}</span></div>
             <h2><a href="#/dataset/${d.id}">${esc(d.title)}</a></h2>
             <p class="ds-sum">${esc(d.summary)}</p>
             <ul class="ds-fns" aria-label="Fungsi yang dilatih">${fns.slice(0, 4).map((n) => `<li>${n}</li>`).join('')}${fns.length > 4 ? `<li class="more">+${fns.length - 4}</li>` : ''}</ul>
-            <p class="ds-meta">${d.rows.length} baris · ${d.columns.length} kolom · ${d.tasks.length} soal</p>
+            <p class="ds-meta">${esc(d.field)} · ${d.rows.length} baris · ${d.columns.length} kolom · ${d.tasks.length} soal</p>
           </li>`;
       }).join('');
     }
@@ -2796,13 +3016,14 @@
         <nav class="crumbs" aria-label="Lokasi"><a href="#/dataset">Dataset</a><span aria-hidden="true">/</span><span>${esc(d.title)}</span></nav>
         <header class="ds-head">
           <div>
-            <p class="eyebrow">${esc(d.field)}</p>
             <h1 class="display" tabindex="-1">${esc(d.title)}</h1>
             <p class="lede">${esc(d.context)}</p>
           </div>
           <div class="ds-actions">
+            ${global.DatasetViz.html(d)}
             <button type="button" class="btn btn-primary" id="ds-csv">Unduh CSV</button>
-            <p class="ds-meta">${d.rows.length} baris · ${d.columns.length} kolom (A–${colLetter(d.columns.length - 1)}) · ${d.tasks.length} soal</p>
+            <a class="btn btn-ghost" href="#/lab/${d.id}">Buka di Lab Data</a>
+            <p class="ds-meta">${esc(d.field)} · ${d.rows.length} baris · ${d.columns.length} kolom (A–${colLetter(d.columns.length - 1)}) · ${d.tasks.length} soal</p>
           </div>
         </header>
         <p class="feedback" id="ds-msg" role="status" aria-live="polite"></p>
@@ -2929,7 +3150,9 @@
   /* Halaman: Referensi                                                  */
   /* ------------------------------------------------------------------ */
 
-  const refState = { tab: 'fungsi', q: '', cat: { fungsi: 'Matematika', pintasan: 'Semua', istilah: 'Semua' } };
+  // Tabel periodik butuh layar lebar; di layar kecil halaman dibuka di satu kategori supaya daftarnya tidak kepanjangan.
+  const refLebar = global.matchMedia('(min-width: 1120px)');
+  const refState = { tab: 'fungsi', q: '', cat: { fungsi: refLebar.matches ? 'Semua' : 'Matematika', pintasan: 'Semua', istilah: 'Semua' } };
   const REF_TABS = { fungsi: 'Cari fungsi, mis. lookup atau tanggal', pintasan: 'Cari pintasan, mis. filter', istilah: 'Cari istilah, mis. range atau #N/A' };
 
   /** Tautan langsung ke satu entri: #/referensi?fungsi=SUMIF, ?istilah=Range, atau ?pintasan=… */
@@ -2942,7 +3165,8 @@
     if (!cat) return null;
     refState.tab = tab;
     refState.q = '';
-    refState.cat[tab] = cat;
+    // Dari papan "Semua", kategori dibiarkan supaya tombol kembali mengembalikan papannya.
+    if (!(tab === 'fungsi' && refState.cat.fungsi === 'Semua' && refLebar.matches)) refState.cat[tab] = cat;
     return name;
   }
 
@@ -2956,11 +3180,112 @@
     });
   }
 
+  /** Semua fungsi sebagai sel: satu kolom per kategori, yang terbanyak di kiri, jadi sekaligus terbaca sebagai grafik batang. */
+  function periodikHTML(counts) {
+    const kolom = [...REF.categories].sort((a, b) => counts[b] - counts[a]);
+    return `<section class="tp" aria-label="Tabel periodik fungsi" style="--n:${kolom.length}">
+        <div class="tp-info" aria-hidden="true"></div>
+        ${kolom.map((cat, k) => `<div class="tp-k" data-kat="${REF.categories.indexOf(cat)}" style="--k:${k}">
+          <ul>${REF.functions.filter((f) => f.cat === cat).map((f) => `<li><a href="${refHref('fungsi', f.name)}" data-f="${esc(f.name)}" aria-label="${esc(f.name)}: ${esc(f.desc)}">${esc(f.name)}</a></li>`).join('')}</ul>
+          <p><strong>${counts[cat]}</strong>${esc(cat)}</p></div>`).join('')}
+      </section>`;
+  }
+
+  /** Panel keterangan mengikuti sel yang ditunjuk; bila tidak ada, penunjuknya berjalan sendiri. */
+  function mountPeriodik(el) {
+    const info = el.querySelector('.tp-info');
+    const sel = [...el.querySelectorAll('[data-f]')];
+    let kini = null; let dipegang = false; let tampak = true;
+    const tunjuk = (a) => {
+      if (a === kini) return;
+      if (kini) kini.classList.remove('is-kini');
+      kini = a; a.classList.add('is-kini');
+      const f = REF.functions.find((x) => x.name === a.dataset.f);
+      info.dataset.kat = REF.categories.indexOf(f.cat);
+      info.innerHTML = `<p class="tp-kat">${esc(f.cat)}</p><p class="tp-nama">${esc(f.name)}</p><p class="tp-desc">${esc(f.desc)}</p><p class="tp-ex"><code>${esc(f.example)}</code><span>${esc(f.result)}</span></p>`;
+    };
+    const pegang = (e) => { const a = e.target.closest('[data-f]'); if (a) { dipegang = true; tunjuk(a); } };
+    el.addEventListener('pointerover', pegang);
+    el.addEventListener('focusin', pegang);
+    el.addEventListener('pointerleave', () => { dipegang = false; });
+    el.addEventListener('focusout', () => { dipegang = false; });
+    tunjuk(sel.find((a) => a.dataset.f === 'XLOOKUP') || sel[0]);
+    if (reduceMotion()) return;
+    const mata = new IntersectionObserver(([x]) => { tampak = x.isIntersecting; });
+    mata.observe(el);
+    const jam = setInterval(() => {
+      if (!el.isConnected) { clearInterval(jam); mata.disconnect(); return; }
+      if (!dipegang && tampak && !document.hidden) tunjuk(sel[Math.floor(Math.random() * sel.length)]);
+    }, 2800);
+  }
+
+  /** Papan ketik di tab Pintasan. Format: nama:lebar, "_n" untuk celah; satuannya lebar satu tombol huruf. */
+  const PAPAN_KETIK = [
+    'Esc _1 F1 F2 F3 F4 _.5 F5 F6 F7 F8 _.5 F9 F10 F11 F12',
+    '` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 _.5 Ins Home PgUp',
+    'Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 _.5 Del End PgDn',
+    "Caps:1.75 A S D F G H J K L ; ' Enter:2.25",
+    'Shift:2.25 Z X C V B N M , . / Shift:2.75 _1.5 ↑',
+    'Ctrl:1.25 Win:1.25 Alt:1.25 Space:6.25 Alt:1.25 Fn:1.25 Menu:1.25 Ctrl:1.25 _.5 ← ↓ →',
+  ];
+  const PANAH = ['←', '↑', '↓', '→'];
+  const KODE_TOMBOL = { Control: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Semicolon: ';', Equal: '=', Backquote: '`', PageDown: 'PgDn', PageUp: 'PgUp', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', ArrowRight: '→' };
+  const namaTombol = (code) => { const c = code.replace(/(Left|Right)$/, (m) => (code.startsWith('Arrow') ? m : '')); return KODE_TOMBOL[c] || c.replace(/^(Key|Digit)/, ''); };
+  const tombolnya = (combo) => combo.flatMap((k) => (k === 'panah' || k.includes('/') ? PANAH : [k]));
+
+  /** Hiasan yang bisa dimainkan: isinya sama dengan daftar di bawahnya, jadi disembunyikan dari pembaca layar. */
+  function mountPapanKetik(el, items) {
+    const semua = items.flatMap((k) => k.keys.map((combo) => ({ combo, aksi: k.action, set: tombolnya(combo) })));
+    const terpakai = new Set(semua.flatMap((s) => s.set));
+    el.innerHTML = `<div class="pk-info"><p class="pk-combo"></p><p class="pk-aksi"></p></div>
+      <p class="pk-ajak">Tunjuk tombol yang terang, atau tekan pintasannya di keyboardmu.</p>
+      <div class="pk-papan">${PAPAN_KETIK.map((baris) => `<div>${baris.split(' ').map((t) => {
+        if (t[0] === '_') return `<i style="--w:${t.slice(1)}"></i>`;
+        const [nama, w = 1] = t.split(':');
+        return `<span data-k="${esc(nama)}" style="--w:${w}"${terpakai.has(nama) ? ' class="pk-isi"' : ''}>${esc(nama)}</span>`;
+      }).join('')}</div>`).join('')}</div>`;
+    const tombol = [...el.querySelectorAll('[data-k]')];
+    let ke = 0; let dipegang = false; let tampak = true; const ditekan = new Set();
+    const nyala = (s) => {
+      // Ctrl, Shift, dan Alt ada dua; cukup yang kiri yang menyala.
+      const sudah = new Set();
+      tombol.forEach((b) => { const on = s.set.includes(b.dataset.k) && !sudah.has(b.dataset.k); if (on) sudah.add(b.dataset.k); b.classList.toggle('pk-on', on); });
+      el.querySelector('.pk-combo').innerHTML = s.combo.map((k) => `<kbd>${esc(k)}</kbd>`).join('<span>+</span>');
+      el.querySelector('.pk-aksi').textContent = s.aksi;
+    };
+    el.addEventListener('pointerover', (e) => {
+      const b = e.target.closest('.pk-isi');
+      if (!b) return;
+      dipegang = true;
+      const cocok = semua.filter((s) => s.set.includes(b.dataset.k));
+      nyala(cocok[ke++ % cocok.length]);
+    });
+    el.addEventListener('pointerleave', () => { dipegang = false; });
+    const lepas = () => { ditekan.clear(); };
+    const tekan = (e) => {
+      if (!el.isConnected) { global.removeEventListener('keydown', tekan); global.removeEventListener('keyup', tekan); global.removeEventListener('blur', lepas); return; }
+      if (!e.code || e.target.closest?.('input, textarea')) return;
+      if (e.type === 'keyup') { ditekan.delete(namaTombol(e.code)); return; }
+      ditekan.add(namaTombol(e.code));
+      const pas = semua.find((s) => s.combo.length === ditekan.size && [...ditekan].every((k) => s.set.includes(k)));
+      if (pas) nyala(pas);
+    };
+    global.addEventListener('keydown', tekan); global.addEventListener('keyup', tekan); global.addEventListener('blur', lepas);
+    nyala(semua.find((s) => s.combo.join() === 'Ctrl,T') || semua[0]);
+    if (reduceMotion()) return;
+    const mata = new IntersectionObserver(([x]) => { tampak = x.isIntersecting; });
+    mata.observe(el);
+    const jam = setInterval(() => {
+      if (!el.isConnected) { clearInterval(jam); mata.disconnect(); return; }
+      if (!dipegang && !ditekan.size && tampak && !document.hidden) nyala(semua[Math.floor(Math.random() * semua.length)]);
+    }, 2200);
+  }
+
   function viewReference() {
     const entry = openRefEntry();
     main.innerHTML = `
       <div class="container">
-        ${pageHero({ kind: 'referensi', eyebrow: 'Referensi', title: 'Kamus fungsi, pintasan, dan istilah', lede: 'Sintaks dan contoh tiap fungsi, pintasan keyboard, dan istilah yang sering muncul di materi dan di kantor. Untuk mencoba fungsi, buka <a href="#/latihan">Latihan</a>.',
+        ${pageHero({ kind: 'referensi', title: 'Kamus fungsi, pintasan, dan istilah', lede: 'Sintaks dan contoh tiap fungsi, pintasan keyboard, dan istilah yang sering muncul di materi dan di kantor. Untuk mencoba fungsi, buka <a href="#/latihan">Latihan</a>.',
           facts: [[REF.functions.length, 'fungsi'], [REF.shortcuts.reduce((n, g) => n + g.items.length, 0), 'pintasan'], [REF.glossary.reduce((n, g) => n + g.items.length, 0), 'istilah']] })}
         <div class="ref-tools">
           <div class="ref-bar">
@@ -3017,16 +3342,18 @@
         const shown = cur === 'Semua' ? list : list.filter((f) => f.cat === cur);
         count.textContent = `${shown.length} fungsi`;
         if (!shown.length) { panel.innerHTML = `<p class="ref-empty">Tidak ada fungsi yang cocok dengan “${esc(refState.q)}”.</p>`; return; }
-        panel.innerHTML = REF.categories.map((cat) => {
+        const periodik = cur === 'Semua' && !q && refLebar.matches;
+        panel.innerHTML = (periodik ? periodikHTML(counts) : '') + REF.categories.map((cat) => {
           const items = shown.filter((f) => f.cat === cat);
           if (!items.length) return '';
-          return `<section class="ref-group" data-tone="${toneOf(REF.categories.indexOf(cat))}" aria-label="${esc(cat)}"><h2>${esc(cat)} <span>${items.length}</span></h2>${items.map((f) => `
+          return `<section class="ref-group" data-tone="${toneOf(REF.categories.indexOf(cat))}" data-kat="${REF.categories.indexOf(cat)}" aria-label="${esc(cat)}"><h2>${esc(cat)} <span>${items.length}</span></h2>${items.map((f) => `
             <div class="ref-item" data-entry="${esc(f.name)}">
-              <div class="ref-name">${f.name}<p class="syn">${esc(f.syntax)}</p></div>
+              <div class="ref-name"><b>${f.name}</b><p class="syn">${esc(f.syntax)}</p></div>
               <p class="ref-desc">${esc(f.desc)}</p>
               <div class="ref-ex"><code>${esc(f.example)}</code><p>${esc(f.result)}</p><a href="#/bedah-rumus?fungsi=${encodeURIComponent(f.name)}" aria-label="Bedah contoh ${esc(f.name)}">Bedah contoh ini</a></div>
             </div>`).join('')}</section>`;
         }).join('');
+        if (periodik) mountPeriodik(panel.querySelector('.tp'));
       } else if (refState.tab === 'istilah') {
         const groups = REF.glossary.map((g) => ({ group: g.group, items: g.items.filter((t) => !q || norm(`${t.term} ${t.alias || ''} ${t.desc} ${t.ex || ''}`).includes(q)) }));
         const counts = {};
@@ -3052,7 +3379,9 @@
         const html = shown.map((g) => `<section class="ref-group" data-tone="${toneOf(REF.shortcuts.findIndex((x) => x.group === g.group))}" aria-label="${esc(g.group)}"><h2>${esc(g.group)} <span>${g.items.length}</span></h2><div class="kbd-list">${g.items.map((k) => `
             <div class="kbd-row" data-entry="${esc(k.action)}"><div class="kbd-keys">${k.keys.map((combo) => combo.map((key) => `<kbd>${esc(key)}</kbd>`).join('+')).join('<span>atau</span>')}</div>
             <div>${esc(k.action)}${k.note ? `<br><span class="muted">${esc(k.note)}</span>` : ''}</div></div>`).join('')}</div></section>`).join('');
-        panel.innerHTML = n ? html + '<p class="muted" style="margin-top:var(--s5);font-size:var(--fs-sm)">Pintasan di atas untuk Excel di Windows. Di Mac, umumnya Ctrl diganti Cmd.</p>' : `<p class="ref-empty">Tidak ada pintasan yang cocok dengan “${esc(refState.q)}”.</p>`;
+        const papan = n && !q && refLebar.matches;
+        panel.innerHTML = n ? (papan ? '<div class="pk" aria-hidden="true"></div>' : '') + html + '<p class="muted" style="margin-top:var(--s5);font-size:var(--fs-sm)">Pintasan di atas untuk Excel di Windows. Di Mac, umumnya Ctrl diganti Cmd.</p>' : `<p class="ref-empty">Tidak ada pintasan yang cocok dengan “${esc(refState.q)}”.</p>`;
+        if (papan) mountPapanKetik(panel.querySelector('.pk'), shown.flatMap((g) => g.items));
       }
     }
 
@@ -3065,7 +3394,7 @@
       const again = catBar.querySelector(`[data-cat="${CSS.escape(b.dataset.cat)}"]`);
       if (again) again.focus();
       const tools = main.querySelector('.ref-tools');
-      if (tools.getBoundingClientRect().top <= parseFloat(getComputedStyle(tools).top) + 1) global.scrollTo({ top: main.querySelector('.page-head').offsetHeight, behavior: 'auto' });
+      if (tools.getBoundingClientRect().top <= parseFloat(getComputedStyle(tools).top) + 1) global.scrollTo({ top: main.querySelector('.ph').offsetHeight, behavior: 'auto' });
     });
     const tablist = main.querySelector('[role="tablist"]');
     tablist.addEventListener('click', (e) => {
@@ -3112,6 +3441,7 @@
     const ach = achievementList();
     return {
       lessons: [store.doneCount(), lessons.length],
+      semua: tracks.ids.reduce(([a, b], id) => { const s = tracks.summary(id); return [a + s.done, b + s.total]; }, [store.doneCount(), lessons.length]),
       drills: D ? [D.fns.reduce((n, f) => n + drillSolved(f), 0), D.fns.reduce((n, f) => n + f.soal.length, 0)] : [0, 0],
       challenges: CH ? [CH.list.filter(chDone).length, CH.list.length] : [0, 0],
       badges: [ach.filter((a) => a.done).length, ach.length],
@@ -3169,6 +3499,7 @@
     const name = user ? (user.name || user.email.split('@')[0]) : '';
     const wins = snap.ach.filter((a) => !a.done).sort((x, y) => y.cur / y.goal - x.cur / x.goal).slice(0, 3);
     const D = global.DRILLS;
+    const peta = petaData(); const nyalaPeta = nyala(peta);
     return `
       <div class="dr-top">
         <div>
@@ -3193,6 +3524,7 @@
           <p class="dr-next-lv">Level ${startLv.num} · ${esc(startLv.name)}</p>
           <h2 id="dr-next-h" class="dr-next-t">Pelajaran ${pad(start.no)}: ${esc(start.title)}</h2>
           <p class="dr-next-d">${esc(start.summary || '')}</p>
+          <ul class="dr-sel" style="--n:${lvList.length};--h:${Math.ceil(lvList.length / 2)}" aria-label="Pelajaran di level ini">${lvList.map((l) => { const s = store.isDone(l.id) ? 'selesai' : l.id === start.id ? 'berikutnya' : lessonOpen(l) ? '' : 'terkunci'; return `<li><a href="#/pelajaran/${l.id}" data-s="${s}" title="${esc(l.title)}" aria-label="Pelajaran ${pad(l.no)}: ${esc(l.title)}${s ? `, ${s}` : ''}">${pad(l.no)}</a></li>`; }).join('')}</ul>
           <div class="dr-next-prog"><span>Pelajaran <strong>${idx}</strong> dari ${lvList.length} di level ini</span><span>${stepsDone}/${steps.length} tahap</span></div>
           <div class="gm-bar" aria-hidden="true"><i style="width:${pctOf([stepsDone, steps.length])}%"></i></div>
           <div class="dr-next-act">
@@ -3214,10 +3546,15 @@
         </div>
       </div>
 
+      <a class="dr-peta" href="#/peta">
+        <span class="dr-peta-t"><strong>Peta bintang</strong><span>${nyalaPeta[0] ? `${nyalaPeta[0]} dari ${nyalaPeta[1]} bintangmu sudah menyala.` : `${nyalaPeta[1]} pelajaran menunggu dinyalakan.`} Tiap bintang satu pelajaran.</span><span class="dr-peta-go">Buka peta ${ARROW}</span></span>
+        ${galaksi(peta)}
+      </a>
+
       <div class="dash-sec-head"><h2>Perjalananmu</h2><a href="#/dashboard/belajarku">Buka Belajarku ${ARROW}</a></div>
       <div class="dj-grid">
         <section class="dash-card dj-card" data-tone="t1"><div class="dj-head"><span class="dj-ico">${badgeIcon('book')}</span><h3>Kurikulum</h3><a href="#/belajar">Jelajahi ${ARROW}</a></div>
-          <ul class="dj-list">${levels.map((L, i) => { const p = levelProgress(L.id); return barRow(`Level ${L.num} · ${esc(L.name)}`, [p.done, p.total], 't1'); }).join('')}</ul></section>
+          <ul class="dj-list">${levels.map((L, i) => { const p = levelProgress(L.id); return barRow(`Excel · ${esc(L.name)}`, [p.done, p.total], 't1'); }).join('')}${peta.slice(1).map((j) => barRow(j.name, nyala([j]), j.id === 'sql' ? 't3' : 't2')).join('')}</ul></section>
         <section class="dash-card dj-card" data-tone="t3"><div class="dj-head"><span class="dj-ico">${badgeIcon('spark')}</span><h3>Latihan per fungsi</h3><a href="#/latihan">Jelajahi ${ARROW}</a></div>
           <ul class="dj-list">${D ? D.categories.slice(0, 4).map((c) => barRow(esc(c.name), [c.fns.reduce((n, f) => n + drillSolved(f), 0), c.fns.reduce((n, f) => n + f.soal.length, 0)], 't3')).join('') : ''}</ul>
           <p class="dj-foot"><strong>${snap.drills[0]}</strong> dari ${snap.drills[1]} soal benar di ${D ? D.categories.length : 0} kategori</p></section>
@@ -3245,7 +3582,7 @@
         ${open ? `<a class="btn btn-primary btn-sm" href="#/pelajaran/${l.id}">Lanjutkan ${ARROW}</a>` : `<a class="btn btn-primary btn-sm" href="#/excel/harga">${LOCK} Buka dengan Pro</a>`}</li>`;
     };
     return `
-      <div class="dash-titlebar"><div><h1 class="dash-h1" tabindex="-1">Belajarku</h1><p class="dash-lede">Semua yang sedang dan sudah kamu kerjakan, di satu tempat.</p></div></div>
+      ${pageHero({ kind: 'latihan', title: 'Belajarku', lede: 'Semua yang sedang dan sudah kamu kerjakan, di satu tempat.', facts: [[snap.semua[0], `dari ${snap.semua[1]} pelajaran`], [snap.drills[0], 'soal latihan benar'], [snap.challenges[0] + tracks.ids.reduce((n, id) => n + tracks.stats(id).challenges[0], 0), 'tantangan selesai']] })}
       <div class="dash-sec-head"><h2>Sedang dikerjakan <span>(${started.length})</span></h2></div>
       ${started.length ? `<ul class="bk-grid">${started.map(card).join('')}</ul>` : `<div class="dash-card dash-empty">${M ? M.svg('point', { className: 'dash-empty-m' }) : ''}<div><p><strong>Belum ada pelajaran yang setengah jalan.</strong></p><p>Pilih level di halaman Belajar untuk mulai.</p><a class="btn btn-primary btn-sm" href="#/belajar">Ke Belajar ${ARROW}</a></div></div>`}
 
@@ -3280,38 +3617,43 @@
     const heatCols = Array.from({ length: HW }, (_, w) => {
       const mon = Gamify.addDays(startMon, w * 7);
       const m = new Date(mon + 'T00:00:00').getMonth();
-      const label = m !== lastMonth ? MON_S[m] : '';
+      // Bulan pertama yang cuma tersisa satu dua minggu tidak diberi nama; labelnya akan menimpa bulan berikutnya.
+      const label = m !== lastMonth && (w || new Date(Gamify.addDays(startMon, 14) + 'T00:00:00').getMonth() === m) ? MON_S[m] : '';
       lastMonth = m;
       const cells = Array.from({ length: 7 }, (_, d) => {
         const k = Gamify.addDays(mon, d);
-        return `<i class="${days[k] ? 'is-on' : ''}${k > today ? ' is-future' : ''}" title="${k}${days[k] ? ': belajar' : ''}"></i>`;
+        return `<i class="${days[k] ? 'is-on' : ''}${k > today ? ' is-future' : k === today ? ' is-kini' : ''}" title="${k}${days[k] ? ': belajar' : ''}"></i>`;
       }).join('');
-      return `<div class="hm-col"><span class="hm-m">${label}</span>${cells}</div>`;
+      return `<div class="hm-col" style="--k:${w}"><span class="hm-m">${label}</span>${cells}</div>`;
     }).join('');
     const active26 = Object.keys(days).filter((k) => k >= startMon && k <= today).length;
     const D = global.DRILLS;
     return `
-      <div class="dash-titlebar"><div><h1 class="dash-h1" tabindex="-1">Statistik</h1><p class="dash-lede">Ritme belajarmu dari pekan ke pekan.</p></div></div>
-      <div class="sx-top">
-        <section class="dash-card"><p class="dash-k">Level</p><p class="sx-big">${lv.n}<span>${lv.xp.toLocaleString('id-ID')} XP total</span></p>
-          <div class="gm-bar" aria-hidden="true"><i style="width:${lv.pct}%"></i></div><p class="sx-sub">${lv.isMax ? 'Level maksimal' : `<strong>${lv.toNext.toLocaleString('id-ID')} XP</strong> lagi ke ${esc(lv.next.name)}`}</p></section>
-        <section class="dash-card"><p class="dash-k">Beruntun</p><p class="sx-big">${st.current}<span>hari · terpanjang ${st.best} hari</span></p>${weekDotsHTML()}</section>
-        <section class="dash-card"><p class="dash-k">Pekan ini</p><p class="sx-big">${thisWeek}<span>dari 7 hari belajar</span></p><p class="sx-sub">${thisWeek ? 'Bagus, pertahankan ritmenya.' : 'Pekan ini masih kosong. Satu soal sudah cukup untuk mulai mengisi grafik.'}</p></section>
-      </div>
+      <section class="ph ph--stat" aria-labelledby="sx-h-h">
+        <div class="ph-text">
+          <h1 class="ph-title" tabindex="-1">Statistik</h1>
+          <p class="ph-lede">${active26 ? 'Setiap hari belajar menyalakan satu sel di lembar ini.' : 'Satu hari belajar menyalakan satu sel. Sel hari ini masih menunggu kamu.'}</p>
+        </div>
+        <ul class="ph-facts">
+          <li><strong>${st.current}</strong><span>hari beruntun, terpanjang ${st.best}</span></li>
+          <li><strong>${thisWeek}</strong><span>dari 7 hari pekan ini</span></li>
+          <li><strong>${lv.n}</strong><span>level sekarang, ${lv.isMax ? 'sudah maksimal' : `naik ${lv.toNext.toLocaleString('id-ID')} XP lagi`}</span></li>
+        </ul>
+        <div class="sx-lembar">
+          <h2 id="sx-h-h">${active26} hari aktif dalam 52 pekan</h2>
+          <div class="hm"><div class="hm-days" aria-hidden="true"><span></span><span>Sen</span><span></span><span>Rab</span><span></span><span>Jum</span><span></span></div><div class="hm-grid" role="img" aria-label="${active26} hari belajar dalam 52 pekan terakhir">${heatCols}</div></div>
+          <p class="hm-legend"><span>Kosong</span><i></i><i class="is-on"></i><span>Belajar</span><i class="is-kini"></i><span>Hari ini</span></p>
+        </div>
+      </section>
       <section class="dash-card sx-chart" aria-labelledby="sx-w-h">
         <div class="dash-card-head"><h2 id="sx-w-h">Seberapa rutin kamu belajar tiap pekan?</h2><span class="dash-muted">12 pekan terakhir · rata-rata ${avg} hari/pekan</span></div>
         <ol class="wbar" aria-label="Hari belajar per pekan">${weeks.map((w, i) => { const d = new Date(w + 'T00:00:00'); return `<li class="${i === 11 ? 'is-now' : ''}"><span class="wbar-v">${counts[i]}</span><span class="wbar-b" style="--h:${(counts[i] / 7) * 100}%"></span><span class="wbar-l">${i === 11 ? 'Ini' : `${d.getDate()} ${MON_S[d.getMonth()]}`}</span></li>`; }).join('')}</ol>
       </section>
-      <section class="dash-card sx-heat" aria-labelledby="sx-h-h">
-        <div class="dash-card-head"><h2 id="sx-h-h">Aktivitas belajar</h2><span class="dash-muted">${active26} hari aktif dalam 52 pekan</span></div>
-        <div class="hm"><div class="hm-days" aria-hidden="true"><span></span><span>Sen</span><span></span><span>Rab</span><span></span><span>Jum</span><span></span></div><div class="hm-grid" role="img" aria-label="${active26} hari belajar dalam 52 pekan terakhir">${heatCols}</div></div>
-        <p class="hm-legend"><span>Kosong</span><i></i><i class="is-on"></i><span>Belajar</span></p>
-      </section>
       <p class="dash-muted sx-note">Satu hari tercatat saat kamu membuka pelajaran, latihan, atau tantangan.</p>
       <div class="sx-bottom">
         <section class="dash-card" aria-labelledby="sx-d-h"><h2 id="sx-d-h" class="dash-card-t">Yang sudah kamu bereskan</h2>
-          <ul class="dj-list">${barRow('Pelajaran', snap.lessons, 't1')}${barRow('Soal latihan', snap.drills, 't3')}${barRow('Tantangan', snap.challenges, 't2')}${barRow('Badge', snap.badges, 't5')}</ul>
-          ${D ? `<p class="dj-sub">Per level kurikulum</p><ul class="dj-list">${levels.map((L) => { const p = levelProgress(L.id); return barRow(esc(L.name), [p.done, p.total], 't1'); }).join('')}</ul>` : ''}
+          <ul class="dj-list">${barRow('Pelajaran', snap.semua, 't1')}${barRow('Soal latihan Excel', snap.drills, 't3')}${barRow('Tantangan Excel', snap.challenges, 't2')}${barRow('Badge', snap.badges, 't5')}</ul>
+          ${D ? `<p class="dj-sub">Per level Excel</p><ul class="dj-list">${levels.map((L) => { const p = levelProgress(L.id); return barRow(esc(L.name), [p.done, p.total], 't1'); }).join('')}</ul>` : ''}
         </section>
         <section class="dash-card sx-rank" aria-labelledby="sx-r-h">
           ${global.Mascot ? global.Mascot.svg('cheer', { className: 'sx-rank-m' }) : ''}
@@ -3324,6 +3666,8 @@
 
   function dashPencapaian(snap) {
     const M = global.Mascot;
+    // Etalase tiga badge: yang sudah terbuka didahulukan, sisanya yang paling dekat terbuka.
+    const rak = [...snap.ach.filter((a) => a.done).reverse(), ...snap.ach.filter((a) => !a.done).sort((x, y) => y.cur / y.goal - x.cur / x.goal)].slice(0, 3);
     const how = [
       ['book', 'Selesaikan pelajaran', 'Tamatkan pelajaran dan satu level penuh.', '#/belajar', 'Ke Belajar'],
       ['spark', 'Jawab latihan', 'Latihan benar, apalagi tanpa membuka kunci.', '#/latihan', 'Ke Latihan'],
@@ -3331,8 +3675,14 @@
       ['star', 'Naik level', 'Kumpulkan XP sampai level 5 dan level maksimal.', '#/komunitas', 'Tangga level'],
     ];
     return `
-      <div class="dash-titlebar"><div><h1 class="dash-h1" tabindex="-1">Pencapaian</h1><p class="dash-lede">Tiap produk punya badge dan maskotnya sendiri. XP-nya tetap satu, dikumpulkan dari semua produk.</p></div>
-        <dl class="pc-count"><div><dt>badge</dt><dd>${snap.badges[0]}/${snap.badges[1]}</dd></div><div><dt>level</dt><dd>${myLevel().n}</dd></div></dl></div>
+      <header class="ph ph--capai">
+        <div class="ph-text">
+          <h1 class="ph-title" tabindex="-1">Pencapaian</h1>
+          <p class="ph-lede">Tiap jalur punya badge dan maskotnya sendiri. XP tetap satu, dikumpulkan dari semua jalur.</p>
+          <ul class="ph-facts"><li><strong>${snap.badges[0]}</strong><span>dari ${snap.badges[1]} badge</span></li><li><strong>${myLevel().n}</strong><span>level sekarang</span></li></ul>
+        </div>
+        ${M ? `<ul class="pc-rak">${rak.map((a) => `<li class="${a.done ? 'is-raih' : ''}">${M.badge(a.id, { fallback: a.icon })}<span>${esc(a.title)}</span></li>`).join('')}</ul>` : ''}
+      </header>
       <section class="dash-card pc-how" aria-labelledby="pc-how-h">
         <div class="pc-how-head">${M ? M.svg('think', { className: 'pc-how-m' }) : ''}<div><h2 id="pc-how-h" class="dash-card-t">Cara membuka badge</h2><p class="dash-muted">Badge terbuka otomatis begitu syaratnya terpenuhi. Tidak perlu daftar atau bayar.</p></div></div>
         <ul class="pc-how-grid">${how.map(([ic, t, d, href, cta], i) => `<li data-tone="t${[1, 3, 4, 5][i]}"><p class="pc-how-t"><span class="dj-ico">${badgeIcon(ic)}</span>${t}</p><p>${d}</p><a href="${href}">${cta} ${ARROW}</a></li>`).join('')}</ul>
@@ -3352,14 +3702,15 @@
     const until = user && Auth.planUntil ? Auth.planUntil() : null;
     const isFree = pid === 'free';
     return `
-      <div class="dash-titlebar"><div><h1 class="dash-h1" tabindex="-1">Langganan</h1><p class="dash-lede">Paketmu, masa aktif, dan apa saja yang terbuka.</p></div></div>
-      <section class="dash-card ls-card">
-        <div class="ls-head">
-          <div><span class="pf-chip ${isFree ? '' : 'is-pro'}">Paket ${esc(cur.name)}</span>
-            <h2 class="ls-t">${isFree ? 'Kamu sedang di paket Gratis' : `Kamu di paket ${esc(cur.name)}`}</h2>
-            <p class="dash-muted">${!user ? 'Masuk untuk melihat paket di akunmu.' : isFree ? 'Progres, XP, dan badge dari materi gratis tetap kamu dapat.' : until ? `Aktif sampai ${new Date(until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Aktif tanpa batas waktu.'}</p></div>
-          ${isFree ? `<a class="btn btn-primary" href="#/harga">Lihat paket Pro</a>` : '<a class="btn btn-ghost" href="#/harga">Lihat semua paket</a>'}
+      <header class="ph ph--paket">
+        <div class="ph-text">
+          <h1 class="ph-title" tabindex="-1">${isFree ? 'Paket Gratis' : `Paket ${esc(cur.name)}`}</h1>
+          <p class="ph-lede">${!user ? 'Masuk untuk melihat paket di akunmu.' : isFree ? 'Progres, XP, dan badge dari materi gratis tetap kamu dapat.' : until ? `Aktif sampai ${new Date(until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Aktif tanpa batas waktu.'}</p>
+          <a class="btn ph-btn" href="#/harga">${isFree ? 'Lihat paket Pro' : 'Lihat semua paket'}</a>
         </div>
+        ${global.Mascot ? `<div class="ph-tiga" aria-hidden="true">${['seqi', 'sela', 'kardi'].map((who) => global.Mascot.svg(isFree ? 'wave' : 'cheer', { who })).join('')}</div>` : ''}
+      </header>
+      <section class="dash-card ls-card">
         <div class="ls-cols">
           <div class="ls-box"><p class="ls-k">Yang sudah kamu punya</p><ul>${(isFree ? free.features : [...free.features, ...pro.features]).map((f) => `<li>${CHECK}${esc(f)}</li>`).join('')}</ul></div>
           ${isFree ? `<div class="ls-box is-pro"><p class="ls-k">Terbuka dengan Pro</p><ul>${pro.features.map((f) => `<li>${CHECK}${esc(f)}</li>`).join('')}</ul></div>` : ''}
@@ -3380,6 +3731,11 @@
         <nav class="dtabs" aria-label="Bagian dashboard"><span class="dtabs-k">Dashboard</span><div class="dtabs-list">${DTABS.map(([id, label, href]) => `<a href="${href}"${id === t ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div></nav>
         <div class="dash-body">${body}</div>
       </div>`;
+    // Peta aktivitas dibuka dari pekan terbaru; di HP lembarnya lebih lebar dari layar.
+    main.querySelectorAll('.hm').forEach((h) => { h.scrollLeft = h.scrollWidth; });
+    // Bagian yang sedang dibuka selalu terlihat di deretan tab, juga saat deretannya lebih lebar dari layar.
+    const tabs = main.querySelector('.dtabs-list'); const kini = tabs.querySelector('[aria-current]');
+    if (kini) tabs.scrollLeft = kini.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - kini.offsetWidth) / 2;
     return t === 'ringkasan' ? 'Dashboard' : `${DTABS.find((x) => x[0] === t)[1]} · Dashboard`;
   }
 
@@ -3419,7 +3775,7 @@
             <div data-tone="t2"><dt>Badge</dt><dd>${snap.badges[0]}<small>/${snap.badges[1]}</small></dd></div>
             <div data-tone="t4"><dt>Beruntun terpanjang</dt><dd>${st.best}<small> hari</small></dd></div>
             <div data-tone="t3"><dt>Hari belajar</dt><dd>${st.total}</dd></div>
-            <div data-tone="t5"><dt>Pelajaran</dt><dd>${snap.lessons[0]}<small>/${snap.lessons[1]}</small></dd></div>
+            <div data-tone="t5"><dt>Pelajaran</dt><dd>${snap.semua[0]}<small>/${snap.semua[1]}</small></dd></div>
           </dl>
         </section>
         ${user ? '' : '<p class="pf-guest">Kamu belum masuk. Progres dan badge di bawah tersimpan di peramban ini saja.</p>'}
@@ -3704,6 +4060,16 @@
     return css.join('');
   }
 
+  function unduh(blob, filename) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
   async function downloadCertPNG(svg, filename) {
     const clone = svg.cloneNode(true);
     clone.setAttribute('width', '1600');
@@ -3721,13 +4087,7 @@
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
       if (!blob) throw new Error('Gambar sertifikat gagal dibuat.');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      unduh(blob, filename);
       return blob.size;
     } finally {
       URL.revokeObjectURL(src);
@@ -3833,13 +4193,12 @@
     const cur = global.SelarasTracks.productOf('sertifikat'); // body.dataset.prod baru diisi setelah halaman digambar
     main.innerHTML = `
       <div class="container cert-hub">
-        <header class="sf-hero">
-          <div>
-            <p class="dash-k">Sertifikat</p>
-            <h1 class="dash-h1" tabindex="-1">Sertifikat penyelesaian</h1>
-            <p class="dash-lede">Setiap materi punya sertifikat sendiri. Tamatkan pelajarannya, lulus ujiannya, dan sertifikatnya terbit atas namamu dengan kode yang bisa dicek siapa saja.</p>
+        <header class="sfp sf-top">
+          <div class="sfp-t">
+            <h1 class="ph-title" tabindex="-1">Sertifikat penyelesaian</h1>
+            <p>Setiap materi punya sertifikat sendiri. Tamatkan pelajarannya, lulus ujiannya, dan sertifikatnya terbit atas namamu dengan kode yang bisa dicek siapa saja.</p>
           </div>
-          ${M ? M.svg('cheer', { className: 'sf-hero-m' }) : ''}
+          ${kipasSertifikat()}
         </header>
         ${user ? '' : '<p class="dh-guest">Sertifikat dicetak atas nama akunmu. <a href="#/masuk">Masuk</a> atau <a href="#/daftar">daftar gratis</a> dulu supaya bisa ikut ujian akhir.</p>'}
         ${user && certCache.error ? `<p class="dh-guest">${esc(certCache.error)}</p>` : ''}
@@ -3871,6 +4230,7 @@
         </div>
       </div>`;
     bindCertIssue(main);
+    mountSertifikat(main.querySelector('.sf-top'));
     main.querySelectorAll('.sf-filter button').forEach((b) => b.addEventListener('click', () => {
       main.querySelectorAll('.sf-filter button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       main.querySelectorAll('section[data-p]').forEach((s) => { s.hidden = s.dataset.p !== b.dataset.p; });
@@ -3920,7 +4280,7 @@
 
     const log = examLog.get(kind);
     main.innerHTML = `<div class="container exam">${back}
-      <section class="dash-card xm-intro">
+      <section class="xm-intro" data-p="${c.prod}">
         <span class="xm-intro-m">${M ? M.badge(c.medal) : ''}</span>
         <div>
           <p class="dash-k">Ujian akhir · ${esc(K.kicker)}</p>
@@ -3942,6 +4302,7 @@
   function startExam(c, K) {
     const items = drawExam(K.pool, examN(c));
     const host = main.querySelector('.exam');
+    host.classList.add('is-ujian');
     host.innerHTML = `
       <div class="xm-head"><p class="dash-k">Ujian akhir · ${esc(K.kicker)}</p><h1 class="dash-h1" tabindex="-1">${esc(c.title)}</h1>
         <p class="dash-lede">Jawab semua soal, lalu kumpulkan. Jawaban baru dinilai setelah dikumpulkan.</p></div>
@@ -3955,6 +4316,8 @@
         <div class="xm-bar">
           <span class="xm-count" aria-live="polite">0 dari ${items.length} dijawab</span>
           <span class="dj-bar xm-meter" aria-hidden="true"><i style="width:0%"></i></span>
+          <ol class="xm-nav" aria-label="Lompat ke soal">${items.map((_, n) => `<li><button type="button" data-ke="${n}" aria-label="Soal ${n + 1}, belum dijawab">${n + 1}</button></li>`).join('')}</ol>
+          <button class="xm-kosong" type="button" hidden>Ke soal yang belum dijawab</button>
           <button class="btn btn-primary" type="submit" disabled>Kumpulkan jawaban</button>
         </div>
       </form>`;
@@ -3963,8 +4326,20 @@
     const meter = host.querySelector('.xm-meter i');
     const submit = form.querySelector('[type="submit"]');
     const answered = () => items.filter((_, n) => form.querySelector(`input[name="q${n}"]:checked`)).length;
-    form.addEventListener('change', () => {
+    const soal = [...form.querySelectorAll('.xmq')];
+    const sel = [...form.querySelectorAll('[data-ke]')];
+    const kosong = form.querySelector('.xm-kosong');
+    const ke = (n) => {
+      soal[n].scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
+      (soal[n].querySelector('input:checked') || soal[n].querySelector('input')).focus({ preventScroll: true });
+    };
+    sel.forEach((b, n) => b.addEventListener('click', () => ke(n)));
+    kosong.addEventListener('click', () => ke(soal.findIndex((x) => !x.querySelector('input:checked'))));
+    form.addEventListener('change', (e) => {
+      const n = soal.indexOf(e.target.closest('.xmq'));
+      sel[n].classList.add('is-on'); sel[n].setAttribute('aria-label', `Soal ${n + 1}, sudah dijawab`);
       const a = answered();
+      kosong.hidden = a === items.length;
       count.textContent = `${a} dari ${items.length} dijawab`;
       meter.style.width = `${Math.round((a / items.length) * 100)}%`;
       submit.disabled = a < items.length;
@@ -3990,12 +4365,13 @@
     const host = main.querySelector('.exam');
     const review = [...new Map([...wrong].sort((a, b) => a.it.at - b.it.at).map((w) => [w.it.lesson.href, w.it.lesson])).values()];
     host.innerHTML = `
-      <section class="dash-card xm-result ${pass ? 'is-pass' : 'is-fail'}">
+      <section class="${pass ? '' : 'dash-card '}xm-result ${pass ? 'is-pass' : 'is-fail'}" data-p="${c.prod}">
         ${M ? M.svg(pass ? 'cheer' : 'think', { className: 'xm-result-m', who: K.host }) : ''}
         <div class="xm-result-b">
-          <p class="dash-k">${pass ? 'Lulus' : 'Belum lulus'}</p>
+          ${pass ? '' : '<p class="dash-k">Belum lulus</p>'}
           <h1 class="dash-h1" tabindex="-1">${pass ? `Selamat, kamu lulus ujian ${esc(K.name)}!` : 'Sedikit lagi'}</h1>
           <p class="xm-score"><strong>${score}</strong><span>/${total} benar · nilai ${Math.round((score / total) * 100)}</span></p>
+          <ol class="xm-sel" style="--h:${total > 10 ? Math.ceil(total / 2) : total}" aria-hidden="true">${Array.from({ length: total }, (_, n) => `<li class="${wrong.some((w) => w.n === n) ? 'is-x' : 'is-v'}" style="--k:${n}">${n + 1}</li>`).join('')}</ol>
           <p class="dash-lede">${pass ? '' : `Butuh minimal ${need} jawaban benar. Pelajari lagi pelajaran di bawah, lalu coba dengan soal baru.`}</p>
           ${pass ? '<div class="xm-issue" aria-live="polite"></div>' : ''}
           ${review.length ? `<div class="xm-review"><p class="xm-review-t">${pass ? 'Yang masih keliru' : 'Pelajari lagi'}</p>
@@ -4005,21 +4381,26 @@
       </section>`;
     host.querySelector('h1').focus({ preventScroll: true });
     global.scrollTo(0, 0);
+    if (global.SelarasEfek) global.SelarasEfek.segar();
     const retry = host.querySelector('[data-retry]');
     if (retry) retry.addEventListener('click', () => startExam(c, K));
     if (pass) {
-      burst(host.querySelector('.xm-score'));
+      burst(host.querySelector('.xm-score'), 'selesai');
       issueAfterExam(c, score, total, host.querySelector('.xm-issue'));
     }
   }
 
   async function issueAfterExam(c, score, total, box) {
+    box.setAttribute('role', 'status');
     box.innerHTML = '<p class="sf-d">Menerbitkan sertifikat…</p>';
     try {
       const cert = await Auth.issueCertificate(c.id, score, total);
       rememberCert(cert);
-      box.innerHTML = `<div class="xm-act"><a class="btn btn-primary" href="#/sertifikat/${cert.code}">Lihat sertifikatku ${ARROW}</a><a class="btn btn-ghost" href="#/sertifikat">Semua sertifikat</a></div>`;
-      certToast(`Sertifikat ${esc(c.title)} terbit`, esc(cert.code));
+      const panel = box.closest('.xm-result');
+      panel.classList.add('is-terbit');
+      panel.insertAdjacentHTML('beforeend', `<div class="xm-cert" aria-hidden="true"><div class="xm-cert-l">${certSVG(cert)}</div></div>`);
+      mountSertifikat(panel, panel.querySelector('.xm-cert'));
+      box.innerHTML = `<p class="xm-kode">Sertifikat terbit dengan kode <strong>${esc(cert.code)}</strong></p><div class="xm-act"><a class="btn btn-primary" href="#/sertifikat/${cert.code}">Lihat sertifikatku ${ARROW}</a><a class="btn btn-ghost" href="#/sertifikat">Semua sertifikat</a></div>`;
     } catch (e) {
       box.innerHTML = `<p class="xm-err">${esc(e.message)}</p><div class="xm-act">${e.code === 'name' ? '<a class="btn btn-ghost" href="#/akun">Isi nama di Pengaturan akun</a>' : ''}<button class="btn btn-primary" type="button">Coba terbitkan lagi</button></div>`;
       box.querySelector('button').addEventListener('click', () => issueAfterExam(c, score, total, box));
@@ -4091,6 +4472,7 @@
       </div>`;
     document.title = `${info.title} · ${cert.full_name} · ${SITE}`;
     main.querySelector('h1').focus({ preventScroll: true });
+    mountSertifikat(main.querySelector('.cv-layout'), main.querySelector('.cv-sheet'));
     const svg = main.querySelector('.cert-svg');
     const png = main.querySelector('[data-png]');
     if (png) png.addEventListener('click', async () => {
@@ -4140,10 +4522,7 @@
     const lvRows = Gamify.TIERS.map((T) => `<li class="${myLevel().tier === T.tier ? 'is-me' : ''}"><span class="lv-chip lv-${T.tier}">${T.from}</span><span>${esc(T.name)}<br><small class="muted">Lv ${T.from}–${T.to} · ${T.min.toLocaleString('id-ID')} XP</small></span></li>`).join('');
     main.innerHTML = `
       <div class="container">
-        <header class="page-head">
-          <h1 class="display" tabindex="-1">Komunitas</h1>
-          <p class="lede">Lihat posisimu di antara pengguna lain, dan beri tahu kami apa yang perlu diperbaiki.</p>
-        </header>
+        ${pageHero({ kind: 'komunitas', title: 'Komunitas', lede: 'Lihat posisimu di antara pengguna lain, dan beri tahu kami apa yang perlu diperbaiki.', facts: [[myLevel().n, 'levelmu sekarang'], [Points.balance().toLocaleString('id-ID'), 'XP terkumpul']] })}
         <div class="lb-wrap">
           <section aria-labelledby="lb-h">
             <h2 class="sec-h" id="lb-h">Papan peringkat</h2>
@@ -4281,7 +4660,8 @@
 
     if (guest) {
       note.textContent = user ? 'Mode pratinjau lokal: XP hanya tersimpan di peramban ini.' : 'Saldo tamu tersimpan di peramban ini. Masuk agar XP ikut ke akun dan tampil di peringkat.';
-      body.innerHTML = `<div class="lb-empty"><p style="margin:0 0 var(--s4)">Papan peringkat hanya untuk pengguna yang sudah masuk.</p>${Auth.isLocalMode() ? '' : '<a class="btn btn-primary" href="#/masuk">Masuk</a> <a class="btn btn-ghost" href="#/daftar">Daftar gratis</a>'}</div>`;
+      const kosong = [1, 2, 3].map((n) => `<li class="pd pd-p${n} is-empty"><div class="pd-who"><span class="pd-av">?</span></div><div class="pd-base"><span class="pd-rank">${n}</span></div></li>`).join('');
+      body.innerHTML = `<div class="lb-tamu"><ol class="podium" aria-hidden="true">${kosong}</ol><p>Papan peringkat hanya untuk pengguna yang sudah masuk.</p>${Auth.isLocalMode() ? '' : '<a class="btn btn-primary" href="#/masuk">Masuk</a> <a class="btn btn-ghost" href="#/daftar">Daftar gratis</a>'}</div>`;
       return 'Komunitas';
     }
     note.textContent = 'Nama di peringkat ditampilkan singkat, misalnya "Rina S.". Foto hanya tampil kalau kamu mengizinkannya.';
@@ -4395,7 +4775,6 @@
     main.innerHTML = `
       <div class="container legal">
         <header class="page-head">
-          <p class="eyebrow">${isPriv ? 'Privasi' : 'Ketentuan'}</p>
           <h1 class="display" tabindex="-1">${isPriv ? 'Kebijakan privasi' : 'Ketentuan layanan'}</h1>
           <p class="lede">Diperbarui ${updated}. Ditulis singkat dan sesuai dengan apa yang benar-benar disimpan aplikasi ini.</p>
         </header>
@@ -4405,13 +4784,21 @@
   }
 
   function viewNotFound() {
+    const { sel, kata, who, href } = {
+      excel: { sel: '#REF!', kata: 'Di Excel, #REF! muncul saat rumus menunjuk sel yang sudah tidak ada. Alamat ini juga begitu.', href: '#/belajar' },
+      sql: { sel: '0 baris', kata: 'Alamat ini seperti query yang WHERE-nya tidak cocok dengan baris mana pun.', who: 'seqi', href: '#/sql/belajar' },
+      scm: { sel: 'Stok 0', kata: 'Raknya ada, barangnya tidak. Alamatnya mungkin salah ketik atau sudah dipindahkan.', who: 'kardi', href: '#/scm/belajar' },
+    }[global.SelarasTracks.productOf(location.hash.split('/')[1] || '')];
     main.innerHTML = `
       <div class="container notfound">
-        ${global.Mascot ? global.Mascot.svg('think', { className: 'notfound-m' }) : ''}
-        <p class="eyebrow">#REF!</p>
-        <h1 class="display" tabindex="-1">Halaman ini tidak ditemukan</h1>
-        <p>Alamatnya mungkin salah ketik, atau halamannya sudah dipindahkan.</p>
-        <div class="btns"><a class="btn btn-primary" href="#/belajar">Lihat semua pelajaran</a><a class="btn btn-ghost" href="#/">Ke beranda</a></div>
+        <div class="nf-in">
+          <div class="nf-copy">
+            <h1 class="display" tabindex="-1">Halaman ini tidak ditemukan</h1>
+            <p>${kata}</p>
+            <div class="btns"><a class="btn btn-primary" href="${href}">Lihat semua pelajaran</a><a class="btn btn-ghost" href="#/">Ke beranda</a></div>
+          </div>
+          <div class="nf-art" aria-hidden="true"><span class="nf-sel">${sel}</span>${global.Mascot.svg('think', { className: 'notfound-m', who })}</div>
+        </div>
       </div>`;
     return 'Halaman tidak ditemukan';
   }
@@ -4467,7 +4854,7 @@
     main.removeAttribute('aria-busy'); // sisa halaman sebelumnya yang belum selesai memuat
 
     // Halaman pelajaran dan dataset butuh data yang dimuat terpisah: tunggu dulu.
-    const need = parts[0] === 'pelajaran' ? ['demos', 'figures'] : parts[0] === 'dataset' ? ['datasets'] : parts[0] === 'latihan' ? ['drills'] : parts[0] === 'bedah-rumus' ? ['bedah', 'drills'] : parts[0] === 'sql' && parts[1] === 'bedah' ? ['bedahQuery'] : parts[0] === 'scm' && parts[1] === 'cek-stok' ? ['stok'] : parts[0] === 'scm' ? ['scmviz'] : parts[0] === 'tantangan' ? ['challenges'] : (parts[0] === 'dashboard' || parts[0] === 'profil') ? ['drills', 'challenges'] : [];
+    const need = parts[0] === 'pelajaran' ? ['demos', 'figures'] : parts[0] === 'dataset' ? ['datasets'] : parts[0] === 'latihan' ? ['drills'] : parts[0] === 'bedah-rumus' ? ['bedah', 'drills'] : parts[0] === 'kilat' ? ['kilat'] : parts[0] === 'lab' ? ['lab', 'datasets'] : parts[0] === 'sql' && parts[1] === 'bedah' ? ['bedahQuery'] : parts[0] === 'scm' && parts[1] === 'cek-stok' ? ['stok'] : parts[0] === 'scm' ? ['scmviz'] : parts[0] === 'tantangan' ? ['challenges'] : (parts[0] === 'dashboard' || parts[0] === 'profil') ? ['drills', 'challenges'] : [];
     const wait = lazyData(need);
     if (wait) {
       main.setAttribute('aria-busy', 'true');
@@ -4505,10 +4892,11 @@
     let trackFocus = false;
     if (!parts.length) { title = viewPortal(); navKey = 'portal'; }
     else if (parts[0] === 'excel' && parts.length === 1) { title = viewHome(); navKey = 'home'; }
+    else if (parts[0] === 'peta' && parts.length === 1) { title = viewPeta(); navKey = 'peta'; }
     else if ((parts[0] === 'belajar' || parts[0] === 'kurikulum') && parts.length <= 2) { title = parts[1] ? viewCurriculum(decodeURIComponent(parts[1])) : viewLearnHub(); navKey = 'belajar'; }
     else if (parts[0] === 'pelajaran' && (parts.length === 2 || parts.length === 3)) {
       title = viewLesson(decodeURIComponent(parts[1]), parts[2]);
-      navKey = lessonPage ? 'belajar' : '';
+      navKey = main.querySelector('.notfound') ? '' : 'belajar'; // pelajaran terkunci tetap bagian dari menu Belajar
       if (lessonPage) markStudyDay();
       if (lessonPage && STEP_INFO[parts[2]]) title = `${STEP_INFO[parts[2]].name} · ${title}`;
     }
@@ -4525,6 +4913,8 @@
     else if (parts[0] === 'latihan' && parts.length === 3) { title = viewDrillSoal(decodeURIComponent(parts[1]), parts[2]); navKey = 'latihan'; markStudyDay(); }
     else if (parts[0] === 'tantangan' && parts.length === 1) { title = viewChallenges(); navKey = 'tantangan'; }
     else if (parts[0] === 'tantangan' && parts.length === 2) { title = viewChallenge(decodeURIComponent(parts[1])); navKey = 'tantangan'; markStudyDay(); }
+    else if (parts[0] === 'kilat' && parts.length <= 2) { title = global.SelarasKilat.view(main, { esc, ARROW, scm: !!CFG.scm, onLeave, diam: reduceMotion, awal: parts[1] }); navKey = 'kilat'; }
+    else if (parts[0] === 'lab' && (parts.length === 1 || (parts.length === 2 && global.DATASETS.byId(parts[1])))) { title = viewLab(parts[1]); navKey = 'lab'; }
     else if (parts[0] === 'referensi' && parts.length === 1) { title = viewReference(); navKey = 'referensi'; }
     else if (parts[0] === 'bedah-rumus' && parts.length === 1) { title = viewBedah(); navKey = 'referensi'; }
     else if (parts[0] === 'dataset' && parts.length === 1) { title = viewDatasets(); navKey = 'dataset'; }
@@ -4551,7 +4941,7 @@
     document.body.dataset.page = navKey || 'other';
     acct.renderNav();
     // Menu bawah disembunyikan di halaman mengerjakan (pelajaran, soal, ujian, bayar) dan formulir akun.
-    document.body.classList.toggle('is-focus', trackFocus || ['latihan-harian', 'masuk', 'daftar', 'lupa-sandi', 'sandi-baru'].includes(parts[0]) || (parts.length > 1 && ['pelajaran', 'latihan', 'tantangan', 'ujian', 'langganan', 'pembayaran'].includes(parts[0])));
+    document.body.classList.toggle('is-focus', trackFocus || ['latihan-harian', 'kilat', 'masuk', 'daftar', 'lupa-sandi', 'sandi-baru'].includes(parts[0]) || (parts.length > 1 && ['pelajaran', 'latihan', 'tantangan', 'ujian', 'langganan', 'pembayaran'].includes(parts[0])));
     global.SelarasTracks.applyProduct(parts[0] || '', parts[1]);
     document.querySelectorAll('[data-nav]').forEach((a) => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current', 'page');
@@ -4570,7 +4960,7 @@
   }
 
   /** Blok-blok umum di semua halaman ikut muncul halus saat digulir masuk layar. */
-  const AUTO_REVEAL = '.ref-group, .plan, .quiz-q, .lb-card, .lb-side > *, .acct-card, .compare, .faq, .lesson-hero, .reader-main > section, .lv-card, .tool, .auth-card, .co-step';
+  const AUTO_REVEAL = '.ref-group, .plan, .quiz-q, .lb-card, .lb-side > *, .acct-card, .compare, .faq, .lesson-hero, .reader-main > section, .lv-card, .tool, .auth-card, .jalur, .sqh-more a';
   function autoReveal(root) {
     if (reduceMotion()) return;
     root.querySelectorAll(AUTO_REVEAL).forEach((el) => {
@@ -4590,15 +4980,26 @@
     motionBtn.setAttribute('aria-pressed', String(on));
     motionBtn.querySelector('.motion-label').textContent = on ? 'Animasi: aktif' : 'Animasi: mati';
   }
+  function setMotion(next) {
+    document.documentElement.dataset.motion = next;
+    try { localStorage.setItem('xlbelajar:motion', next); } catch (e) { /* abaikan */ }
+    syncMotionBtn();
+  }
   if (motionBtn) {
     syncMotionBtn();
-    motionBtn.addEventListener('click', () => {
-      const next = reduceMotion() ? 'full' : 'reduce';
-      document.documentElement.dataset.motion = next;
-      try { localStorage.setItem('xlbelajar:motion', next); } catch (e) { /* abaikan */ }
-      syncMotionBtn();
-    });
+    motionBtn.addEventListener('click', () => setMotion(reduceMotion() ? 'full' : 'reduce'));
   }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-motion-on]')) setMotion('full'); });
+
+  /** Tombol di footer untuk efek suara. */
+  const suaraBtn = document.getElementById('suara-toggle');
+  function setSuara(on) {
+    if (on !== null) global.SelarasSuara.atur(on);
+    const aktif = global.SelarasSuara.nyala();
+    suaraBtn.setAttribute('aria-pressed', String(aktif)); suaraBtn.querySelector('.motion-label').textContent = aktif ? 'Suara: aktif' : 'Suara: mati';
+  }
+  setSuara(null);
+  suaraBtn.addEventListener('click', () => setSuara(!global.SelarasSuara.nyala()));
 
   /** Transisi masuk halaman dan garis progres tipis di atas saat berpindah rute. */
   const routeBar = document.createElement('div');
@@ -4607,8 +5008,8 @@
   document.body.appendChild(routeBar);
   function playPageEnter(withBar) {
     if (reduceMotion()) return;
-    main.classList.remove('page-enter');
-    void main.offsetWidth;
+    // Hitung ulang tata letak hanya perlu kalau animasi sebelumnya masih terpasang.
+    if (main.classList.contains('page-enter')) { main.classList.remove('page-enter'); void main.offsetWidth; }
     main.classList.add('page-enter');
     clearTimeout(main._enterT);
     main._enterT = setTimeout(() => main.classList.remove('page-enter'), 900);
@@ -4651,6 +5052,8 @@
     items: () => {
       const nx = nextLesson();
       const hal = (t, d, h, x, top) => ({ k: 'Halaman', t, d, h, x, top });
+      const gelap = document.documentElement.dataset.theme === 'dark';
+      const acak = lessons.filter((l) => lessonOpen(l) && l.exercises && l.exercises.length);
       return [
         ...(nx ? [{ k: 'Halaman', t: store.doneCount() || store.data.last ? 'Lanjutkan belajar Excel' : 'Mulai belajar Excel', d: nx.lesson.title, h: `#/pelajaran/${nx.lesson.id}`, top: true }] : []),
         hal('Latihan per fungsi', 'Soal pendek untuk melatih satu rumus', '#/latihan', 'soal excel drill', true),
@@ -4660,7 +5063,10 @@
         hal('Kamus fungsi dan istilah', 'Sintaks, contoh, dan arti istilah', '#/referensi', 'referensi rumus pintasan keyboard', true),
         hal('Ruang query SQL', 'Menulis query bebas di database contoh', '#/sql/latihan', 'latihan sql playground', true),
         ...(CFG.scm ? [hal('Kalkulator stok dan pengiriman', 'EOQ, titik pesan ulang, dan ramalan', '#/scm/latihan', 'supply chain rop scm gudang hitung', true)] : []),
+        hal('Peta bintang', 'Semua pelajaran dalam satu langit, yang selesai menyala', '#/peta', 'peta progres rasi galaksi roadmap semua pelajaran'),
         hal('Latihan harian', 'Satu soal baru setiap hari', '#/latihan-harian', 'streak beruntun'),
+        hal('Lab Data', 'Ubah tabel jadi grafik, lengkap dengan rumusnya', '#/lab', 'grafik chart diagram visualisasi csv tempel data dashboard analisis titik pivot', true),
+        hal('Kilat 60 detik', 'Jawab sebanyak mungkin dalam satu menit', '#/kilat', 'game permainan main kuis cepat skor rekor kombo', true),
         hal('Tantangan', 'Kasus kantor yang menggabungkan beberapa rumus', '#/tantangan', 'soal kasus excel'),
         hal('Tantangan SQL', 'Pertanyaan bisnis yang dijawab dengan query', '#/sql/tantangan', 'soal'),
         ...(CFG.scm ? [hal('Tantangan Supply Chain', 'Soal hitungan dan keputusan', '#/scm/tantangan', 'soal scm')] : []),
@@ -4673,6 +5079,10 @@
         hal('Komunitas dan peringkat', 'Papan peringkat XP', '#/komunitas', 'leaderboard'),
         hal('Harga', 'Pilihan paket dan promo', '#/harga', 'bayar langganan lifetime paket'),
         hal('Akun', 'Profil, sandi, dan paket', '#/akun', 'masuk daftar login'),
+        { k: 'Aksi', t: gelap ? 'Tema terang' : 'Tema gelap', x: 'ganti tema dark light mode malam siang tampilan warna', act: () => setTheme(gelap ? 'light' : 'dark', true) },
+        { k: 'Aksi', t: reduceMotion() ? 'Nyalakan animasi' : 'Matikan animasi', x: 'gerak efek motion', act: () => setMotion(reduceMotion() ? 'full' : 'reduce') },
+        { k: 'Aksi', t: global.SelarasSuara.nyala() ? 'Matikan suara' : 'Nyalakan suara', x: 'bunyi efek audio sound musik', act: () => setSuara(!global.SelarasSuara.nyala()) },
+        ...(acak.length ? [{ k: 'Aksi', t: 'Soal acak', x: 'random kejutan latihan excel', h: `#/pelajaran/${acak[Math.floor(Math.random() * acak.length)].id}/latihan` }] : []),
         ...lessons.map((l) => ({ k: 'Pelajaran', t: l.title, d: l.summary, x: `excel ${l.goals.join(' ')}`, h: `#/pelajaran/${l.id}`, m: `Excel, ${levels.find((v) => v.id === l.level).name}`, lock: !lessonOpen(l) })),
         ...tracks.searchItems(),
         ...REF.functions.map((f) => ({ k: 'Fungsi', t: f.name, d: f.desc, x: f.cat, h: refHref('fungsi', f.name), m: f.cat })),
@@ -4704,7 +5114,7 @@
     // Satu pudar untuk seluruh layar. Transisi per elemen dimatikan supaya ribuan elemen tidak dihitung ulang tiap frame.
     root.classList.add('theme-swap');
     const done = () => root.classList.remove('theme-swap');
-    if (!document.startViewTransition || document.hidden || global.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!document.startViewTransition || document.hidden || reduceMotion()) {
       swap();
       requestAnimationFrame(() => requestAnimationFrame(done));
       return;
@@ -4732,6 +5142,7 @@
       levelCard: levelCardHTML,
       streakCard: streakCardHTML,
       achievementCount: () => achievementList().length,
+      tracks: () => tracks.ids.map((id) => ({ name: { sql: 'SQL', scm: 'Supply Chain' }[id], ...tracks.summary(id) })),
     },
   });
 
@@ -4898,8 +5309,10 @@
     const ro = new ResizeObserver(fit);
     ro.observe(hdr);
     ro.observe(links);
-    if (document.fonts) document.fonts.ready.then(fit);
-    new MutationObserver(fit).observe(hdr.querySelector('.site-nav'), { subtree: true, childList: true, characterData: true });
+    // Isi header sering berubah bersamaan dengan pindah halaman: cukup diukur sekali per frame.
+    let raf = 0; const nanti = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
+    if (document.fonts) document.fonts.ready.then(nanti);
+    new MutationObserver(nanti).observe(hdr.querySelector('.site-nav'), { subtree: true, childList: true, characterData: true });
   })();
 
   // Service worker untuk akses offline (hanya di HTTPS atau localhost).

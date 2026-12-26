@@ -9,7 +9,7 @@
 (function (global) {
   'use strict';
 
-  const reduce = () => !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reduce = () => document.documentElement.dataset.motion === 'reduce';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (v) => (v === null || v === undefined ? 'NULL'
     : typeof v === 'number' ? (Number.isInteger(v) && Math.abs(v) < 1000 ? String(v) : (Math.round(v * 100) / 100).toLocaleString('id-ID'))
@@ -137,6 +137,7 @@
       const W = wrap.clientWidth; const H = wrap.clientHeight;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.querySelectorAll('g').forEach((g) => g.remove());
+      const labels = []; // angka 1 dan N digambar terakhir supaya tidak tertutup garis relasi lain
       rels.forEach((r, i) => {
         const a = relRect(host.querySelector(`[data-col="${r.from}.${r.fcol}"]`), wrap);
         const b = relRect(host.querySelector(`[data-col="${r.to}.${r.tcol}"]`), wrap);
@@ -153,17 +154,20 @@
         }
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         g.setAttribute('class', `er-rel${i === active ? ' is-on' : ''}`);
-        g.innerHTML = `<path d="${d}" marker-start="url(#er-dot-${id})" marker-end="url(#er-dot-${id})"/>
-          <text x="${ax + ad * 9}" y="${a.cy - 6}" text-anchor="middle">N</text><text x="${bx + bd * 9}" y="${b.cy - 6}" text-anchor="middle">1</text>`;
+        g.innerHTML = `<path d="${d}" marker-start="url(#er-dot-${id})" marker-end="url(#er-dot-${id})"/>`;
+        const t = g.cloneNode(false);
+        t.innerHTML = `<text x="${ax + ad * 9}" y="${a.cy - 6}" text-anchor="middle">N</text><text x="${bx + bd * 9}" y="${b.cy - 6}" text-anchor="middle">1</text>`;
         svg.appendChild(g);
+        labels.push(t);
       });
+      svg.append(...labels);
     }
 
     function pickRel(i) {
       active = i === active ? -1 : i;
       host.querySelectorAll('[data-rel]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.rel) === active)));
       host.querySelectorAll('[data-col]').forEach((li) => li.classList.remove('is-on'));
-      host.querySelectorAll('.er-rel').forEach((g, k) => g.classList.toggle('is-on', k === active));
+      host.querySelectorAll('.er-rel').forEach((g, k) => g.classList.toggle('is-on', active >= 0 && k % rels.length === active));
       if (active < 0) { note.textContent = START; return; }
       const r = rels[active];
       host.querySelector(`[data-col="${r.from}.${r.fcol}"]`).classList.add('is-on');

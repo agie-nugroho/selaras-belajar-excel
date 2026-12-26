@@ -462,7 +462,7 @@
 
   function shorten(text) {
     if (!text) return '';
-    const first = text.split(/(?<=\.)\s/)[0];
+    const first = text.replace(/\.\s[^]*$/, '.');
     return first.length > 70 ? first.slice(0, 68) + '…' : first;
   }
 

@@ -57,7 +57,7 @@
     main.innerHTML = `
       <div class="container">
         ${opt.pageHero({ kind: 'stok', title: 'Cek Stok', lede: 'Isi stok dan penjualan tiap barang, atau tempel tabelnya dari Excel. Kelihatan mana yang harus dipesan hari ini dan berapa banyak.' })}
-        <div class="st">
+        <div class="stk">
           <section class="st-in" aria-labelledby="st-h1">
             <h2 id="st-h1">Barangmu</h2>
             <div class="st-set">

@@ -13,6 +13,8 @@
   const CH_LEVELS = { mudah: 'Mudah', sedang: 'Sedang', sulit: 'Sulit' };
   const LOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
   const ARROW = '<svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>';
+  const chev = (d) => `<svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
+  const ARROW_L = '<svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg>';
   const CHECK = '<svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
 
   /* ---------- Pemilih produk & menu per produk ---------- */
@@ -40,7 +42,7 @@
     document.querySelector('#prod-menu [data-prod="scm"]').remove();
   }
   // Halaman milik semua produk: menu tetap mengikuti produk terakhir yang dibuka.
-  const SHARED = ['', 'komunitas', 'dashboard', 'profil', 'peringkat', 'harga', 'masuk', 'daftar', 'lupa-sandi', 'sandi-baru', 'akun', 'admin', 'privasi', 'ketentuan', 'langganan', 'pembayaran', 'sertifikat', 'ujian'];
+  const SHARED = ['', 'peta', 'lab', 'kilat', 'komunitas', 'dashboard', 'profil', 'peringkat', 'harga', 'masuk', 'daftar', 'lupa-sandi', 'sandi-baru', 'akun', 'admin', 'privasi', 'ketentuan', 'langganan', 'pembayaran', 'sertifikat', 'ujian'];
   const PRODUCT_IDS = ['sql', 'scm'].filter((id) => PRODUCTS[id]);
   let excelNav = null; let excelTab = null; let tabIcons = null; let menuWired = false;
 
@@ -59,7 +61,7 @@
     wireMenu();
     // Beranda utama memakai warna dasar Selaras; menunya tetap milik produk terakhir.
     // Komunitas milik semua produk, jadi ikut memakai menu dan warna dasar Selaras.
-    const look = ['', 'komunitas', 'peringkat', 'harga'].includes(first) ? 'all' : id;
+    const look = ['', 'peta', 'lab', 'kilat', 'komunitas', 'peringkat', 'harga'].includes(first) ? 'all' : id;
     if (document.body.dataset.prod === look) return id;
     const links = document.querySelector('.nav-links');
     const tabbar = document.querySelector('.tabbar');
@@ -105,6 +107,7 @@
     box.addEventListener('focusout', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) setOpen(false); });
   }
 
+  const bunyi = (nama) => { if (global.SelarasSuara) global.SelarasSuara.main(nama); };
   function create({ main, esc, Auth, Points, pageHero }) {
     const T = global.SELARAS_TRACKS;
     const prog = (() => {
@@ -147,7 +150,8 @@
     const lintTables = global.SqlLint.tables(T.sql.schema);
 
     /** Kartu progres: cincin yang terbagi per tingkat, lalu satu batang untuk tiap tingkat. groups: [{ label, cls, done, total }] */
-    function progressCard(title, groups, unitName) {
+    /** Cincin progres: satu busur per kelompok, panjangnya sebanding dengan jumlah isinya. */
+    function ring(groups, unitName) {
       const done = groups.reduce((n, g) => n + g.done, 0);
       const total = groups.reduce((n, g) => n + g.total, 0);
       const gap = 2.5; let at = 0;
@@ -158,9 +162,12 @@
         at += full;
         return out;
       };
+      return `<div class="pg-ring"><svg viewBox="0 0 100 100" aria-hidden="true">${groups.map(arc).join('')}</svg><p><strong>${pct(done, total)}%</strong><span>${done} dari ${total}<span class="pg-u"><br>${unitName}</span></span></p></div>`;
+    }
+    function progressCard(title, groups, unitName) {
       return `<section class="pg" aria-label="${esc(title)}">
         <h2 class="pg-h">${esc(title)}</h2>
-        <div class="pg-ring"><svg viewBox="0 0 100 100" aria-hidden="true">${groups.map(arc).join('')}</svg><p><strong>${pct(done, total)}%</strong><span>${done} dari ${total}<br>${unitName}</span></p></div>
+        ${ring(groups, unitName)}
         <ul class="pg-bars">${groups.map((g) => `<li class="${g.cls}"><span>${g.label}</span><span class="pg-n">${g.done}/${g.total}</span><span class="pg-bar" aria-hidden="true"><i style="width:${pct(g.done, g.total)}%"></i></span></li>`).join('')}</ul>
       </section>`;
     }
@@ -203,7 +210,7 @@
     function tableHTML(r, max = 100, cls = []) {
       if (!r.columns.length) return '<p class="sql-msg">Query berjalan, tetapi tidak menghasilkan tabel.</p>';
       const rows = r.values.slice(0, max);
-      return `<div class="sql-table"><table><thead><tr>${r.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+      return `<div class="sql-table"><table><thead><tr>${r.columns.map((c, k) => `<th${rows.some((row) => typeof row[k] === 'number') ? ' class="n"' : ''}>${esc(c)}</th>`).join('')}</tr></thead>
         <tbody>${rows.map((row, i) => `<tr${cls[i] ? ` class="${cls[i]}"` : ''}>${row.map((v) => `<td class="${typeof v === 'number' ? 'n' : ''}">${esc(cell(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <p class="sql-msg">${r.values.length} baris${r.values.length > max ? `, ${max} pertama ditampilkan` : ''}</p>`;
     }
@@ -270,7 +277,7 @@
       const fb = sec.querySelector('.feedback');
       const pane = (k) => sec.querySelector(`[data-pane="${k}"]`);
       const out = pane('out');
-      const say = (cls, html) => { fb.className = `feedback feedback--${cls}`; fb.innerHTML = html; };
+      const say = (cls, html) => { fb.className = `feedback feedback--${cls}`; fb.innerHTML = html; if (cls === 'ok' || cls === 'bad') bunyi(cls === 'ok' ? 'benar' : 'salah'); };
       const busy = (on) => sec.querySelectorAll('[data-act="run"], [data-act="check"]').forEach((b) => { b.disabled = on; });
       let want = null;
       let lastQ = task ? task.solution : start;
@@ -548,6 +555,7 @@
         ]],
         path: ['Sembilan materi, dari nol sampai laporan kantor', 'Kerjakan berurutan kalau masih baru. Kalau sudah pernah pakai SQL, langsung lompat ke yang kamu butuhkan.'],
         more: [['Ruang query', 'Tulis query apa saja tanpa takut merusak data.'], 'Soal kasus toko kopi, tiap soal memberi 20 sampai 50 XP.', ['bedah', 'Bedah Query', 'Tempel query apa saja, lihat urutan database mengerjakannya.']],
+        moreArt: ['<code class="pv-ref">SELECT <b>nama</b> FROM <b>produk</b>;</code>', `<i class="pv-urut">${['FROM', 'WHERE', 'GROUP BY', 'SELECT', 'ORDER BY'].map((w, k) => `<code style="--i:${k}">${w}</code>`).join('')}</i>`],
       },
       scm: {
         title: 'Belajar Supply Chain interaktif', h1: 'Atur stok dan pengiriman <em>tanpa menebak.</em>',
@@ -564,8 +572,10 @@
         ]],
         path: ['Tujuh materi, dari istilah dasar sampai distribusi', 'Kerjakan berurutan kalau masih baru. Kalau sudah kerja di gudang atau pembelian, langsung buka yang kamu butuhkan.'],
         more: [['Kalkulator', 'Enam hitungan yang sering dipakai, lengkap dengan langkahnya. Isi dengan angkamu sendiri.'], 'Kasus hitungan singkat dari toko, gudang, dan dapur produksi, 20 sampai 50 XP per soal.', ['cek-stok', 'Cek Stok', 'Tempel daftar barang dari Excel, langsung tahu mana yang harus dipesan hari ini.']],
+        moreArt: ['<code class="pv-ref">EOQ = √(2 × <b>D</b> × <b>S</b> ÷ <b>H</b>)</code>', `<i class="pv-stok">${[78, 24, 56, 12, 64].map((w, k) => `<i${w < 30 ? ' class="is-low"' : ''} style="--i:${k};--w:${w}%"></i>`).join('')}</i>`],
       },
     };
+    const BINTANG = { sql: '#6FA8FF', scm: '#FFC94A' };
     function home(tr) {
       const H = HOME[tr.id];
       const { all, next, start, doneL } = nextLesson(tr);
@@ -602,14 +612,19 @@
             <section class="sqh-sec" aria-labelledby="sqh-job">
               <h2 class="lh-h2" id="sqh-job">Jalur siap tes kerja</h2>
               <p class="lh-sub">${H.job[0]}</p>
-              <ol class="map-grid">${H.job[1].map(([k, t, d, meta, cta], i) => `<li class="map-card"><h3>${i + 1}. ${t}</h3><p>${d}</p><p class="map-meta">${meta}</p><a class="map-link" href="#/${k}">${cta} ${ARROW}</a></li>`).join('')}</ol>
+              <ol class="jalur">${H.job[1].map(([k, t, d, meta, cta], i) => `<li style="--i:${i}"><b class="jalur-n" aria-hidden="true">${i + 1}</b><h3>${t}</h3><p>${d}</p><p class="map-meta">${meta}</p><a class="map-link" href="#/${k}">${cta} ${ARROW}</a></li>`).join('')}</ol>
             </section>
             <section class="sqh-sec sqh-more">
-              <a href="#/${tr.id}/latihan"><strong>${H.more[0][0]}</strong><span>${H.more[0][1]}</span></a>
-              <a href="#/${tr.id}/tantangan"><strong>${tr.challenges.length} tantangan</strong><span>${H.more[1]}</span></a>
-              <a href="#/${tr.id}/${H.more[2][0]}"><strong>${H.more[2][1]}</strong><span>${H.more[2][2]}</span></a>
+              <a href="#/${tr.id}/latihan"><i class="petak-v" aria-hidden="true">${H.moreArt[0]}</i><strong>${H.more[0][0]}</strong><span>${H.more[0][1]}</span></a>
+              <a href="#/${tr.id}/tantangan"><i class="petak-v" aria-hidden="true"><i class="pv-100">${tr.challenges.map((c, k) => `<i data-lv="${c.lv || c.level}" style="--i:${k}"></i>`).join('')}</i></i><strong>${tr.challenges.length} tantangan</strong><span>${H.more[1]}</span></a>
+              <a href="#/${tr.id}/${H.more[2][0]}"><i class="petak-v" aria-hidden="true">${H.moreArt[1]}</i><strong>${H.more[2][1]}</strong><span>${H.more[2][2]}</span></a>
             </section>
           </div>
+          ${global.SelarasPeta.langitJalur({ color: BINTANG[tr.id], groups: peta(tr.id) }, {
+            judul: doneL ? `${doneL} dari ${all.length} bintang ${PRODUCTS[tr.id].name} menyala` : `Nyalakan bintang ${PRODUCTS[tr.id].name} pertamamu`,
+            isi: 'Satu gugus satu materi, satu bintang satu pelajaran. Tiap pelajaran yang selesai menyalakan bintangnya.',
+            tombol: `<a class="btn btn-lime" href="${lessonHref(tr, start.c, start.l)}">${next ? (doneL ? 'Lanjutkan belajar' : 'Mulai belajar gratis') : 'Ulangi materi'} ${ARROW}</a>`,
+          })}
         </div>`;
       wireGallery(tr, H.gallery, H.vis[3]);
       return H.title;
@@ -640,7 +655,7 @@
         const ok = near(v, t.ans);
         if (Number.isFinite(v) && !ok) miss++;
         input.setAttribute('aria-invalid', String(!ok));
-        fb.className = `feedback feedback--${ok ? 'ok' : 'bad'}`;
+        fb.className = `feedback feedback--${ok ? 'ok' : 'bad'}`; bunyi(ok ? 'benar' : 'salah');
         if (ok) fb.innerHTML = `<strong>Benar.</strong> ${esc(t.explain)}`;
         else if (!Number.isFinite(v)) fb.textContent = 'Isi dengan angka, misalnya 1.250 atau 12,5.';
         else fb.innerHTML = `<strong>Belum tepat.</strong> ${miss < 2 ? 'Cek lagi hitungannya, atau buka petunjuk.' : '<button type="button" class="nq-show">Lihat pembahasan</button>'}`;
@@ -669,6 +684,7 @@
           <header class="qw-intro">
             <h1 tabindex="-1">Kalkulator supply chain</h1>
             <p>Ganti angkanya dengan data tokomu. Hasil dan langkah hitungnya ikut berubah, dan tidak ada data yang dikirim ke mana pun.</p>
+            <span class="qw-intro-m" aria-hidden="true">${global.Mascot.svg('point', { who: 'kardi' })}</span>
           </header>
           <div class="qw-grid">
             <aside class="qw-side"><nav class="qw-card" aria-label="Pilih kalkulator">
@@ -681,7 +697,7 @@
                   ${cur.text ? `<label class="fld cl-w"><span>${cur.text[1]}</span><textarea name="${cur.text[0]}" rows="${cur.text[2].split('\n').length > 1 ? 8 : 3}" autocomplete="off" spellcheck="false">${cur.text[2]}</textarea></label>` : ''}
                   ${(cur.fields || []).map(field).join('')}
                 </form>
-                <div class="cl-out"></div>
+                <div class="cl-out cl-awal"></div>
               </div>
               ${cur.id === 'rop' ? '<p class="vg-more">Barangnya banyak? Isi sekaligus di <a href="#/scm/cek-stok">Cek Stok</a>.</p>' : ''}
               ${found ? `<p class="vg-more">Rumusnya dibahas di pelajaran <a href="${lessonHref(tr, found.c, found.l)}">${esc(found.l.title)}</a>, materi ${esc(found.c.title)}.</p>` : ''}
@@ -702,12 +718,12 @@
         try {
           if (err) throw new Error(err);
           const r = cur.run(v, Math.max(260, out.clientWidth));
-          out.innerHTML = `<p class="cl-main" role="status">${esc(r.main)}</p>${tiles(r.tiles)}${r.extra || ''}
+          out.innerHTML = `<p class="cl-main" role="status">${esc(r.main)}</p>${tiles(r.tiles)}${r.pic ? `<div class="cl-pic">${r.pic}</div>` : ''}${r.extra || ''}
             ${r.steps ? `<div class="cl-steps"><h3>Cara hitungnya</h3><ol>${r.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}<p class="vz-note">${esc(r.tip)}</p>`;
         } catch (e) { out.innerHTML = `<p class="feedback feedback--bad" role="status">${esc(e.message)}</p>`; }
       };
       form.addEventListener('submit', (e) => e.preventDefault());
-      form.addEventListener('input', run);
+      form.addEventListener('input', () => { out.classList.remove('cl-awal'); run(); });
       run();
       return id ? cur.name : 'Kalkulator supply chain';
     }
@@ -756,6 +772,7 @@
           <header class="qw-intro">
             <h1 tabindex="-1">Ruang query</h1>
             <p>Tulis query apa saja pada database Kopi Selaras. Database dibuat ulang setiap kali query dijalankan, jadi <code>DELETE</code> atau <code>DROP</code> pun aman dicoba.</p>
+            <span class="qw-intro-m" aria-hidden="true">${global.Mascot.svg('point', { who: 'seqi' })}</span>
           </header>
           <div class="qw-grid">
             <aside class="qw-side">
@@ -763,7 +780,7 @@
                 <h2 class="qw-h">Contoh query</h2>
                 <ul class="qw-ex">${tr.examples.map(([label], i) => `<li><button type="button" data-ex="${i}" aria-pressed="${tr.examples[i][1] === start}"><span>${i + 1}</span>${esc(label)}</button></li>`).join('')}</ul>
               </section>
-              ${schemaBox(true)}
+              ${schemaBox(!global.matchMedia('(max-width: 979.98px)').matches)}
             </aside>
             <section class="qw-main" aria-label="Editor query">${editorHTML('sqp-ed', start, { viz: true })}</section>
           </div>
@@ -801,10 +818,8 @@
       const seg = (f, v, label) => `<button type="button" class="ref-cat" data-f="${f}" data-v="${v}" aria-pressed="${chView[f] === v}">${label}</button>`;
       main.innerHTML = `
         <div class="container chl">
-          <header class="lh-head">
-            <h1 class="lh-title" tabindex="-1">Tantangan ${PRODUCTS[tr.id].name}</h1>
-            <p class="lh-lede">${CH_LEDE[tr.id]}, jawabannya dicek otomatis. Tingkat Mudah gratis, Sedang dan Sulit bagian dari paket Pro.</p>
-          </header>
+          ${pageHero({ kind: `t${tr.id}`, title: `Tantangan ${PRODUCTS[tr.id].name}`, lede: `${CH_LEDE[tr.id]}, jawabannya dicek otomatis. Tingkat Mudah gratis, Sedang dan Sulit bagian dari paket Pro.`,
+            facts: [[list.length, 'tantangan'], [list.filter((c) => c.level === 'mudah').length, 'gratis'], [list.reduce((n, c) => n + c.xp, 0), 'XP tersedia']] })}
           <div class="chl-grid">
             <div class="chl-main">
               <div class="chl-filter">
@@ -814,7 +829,7 @@
               </div>
               <ol class="chl-list"></ol>
               <p class="tr-empty" hidden>Tidak ada tantangan yang cocok dengan saringan ini.</p>
-              <nav class="pager" aria-label="Halaman tantangan"></nav>
+              <nav class="pgn" aria-label="Halaman tantangan"></nav>
             </div>
             <aside class="chl-side">
               ${progressCard('Progres kamu', lvls.map((lv) => { const xs = list.filter((c) => c.level === lv); return { label: CH_LEVELS[lv], cls: `lv-${lv}`, done: xs.filter((c) => chDone(tr, c)).length, total: xs.length }; }), 'tantangan selesai')}
@@ -824,7 +839,7 @@
         </div>`;
       const per = global.matchMedia('(max-width: 640px)').matches ? 8 : 12;
       const ol = main.querySelector('.chl-list');
-      const pager = main.querySelector('.pager');
+      const pager = main.querySelector('.pgn');
       const draw = () => {
         const hit = list.map((c, i) => [c, i]).filter(([c]) => (!chView.lv || c.level === chView.lv) && (!chView.st || chDone(tr, c) === (chView.st === 'done')) && (!chView.q || `${c.title} ${c.story}`.toLowerCase().includes(chView.q)));
         const pages = Math.max(1, Math.ceil(hit.length / per));
@@ -839,9 +854,11 @@
             </span></a></li>`).join('');
         main.querySelector('.tr-empty').hidden = hit.length > 0;
         pager.hidden = pages < 2;
-        const btn = (p, label, aria, cur) => `<button type="button" data-p="${p}" aria-label="${aria}"${cur ? ' aria-current="page"' : ''}${p < 1 || p > pages ? ' disabled' : ''}>${label}</button>`;
-        const nums = Array.from({ length: pages }, (_, k) => k + 1).map((p) => btn(p, p, `Halaman ${p}`, p === chView.page)).join('');
-        pager.innerHTML = `<p aria-live="polite">${hit.length ? `${from + 1}–${Math.min(from + per, hit.length)} dari ${hit.length}` : ''}</p><div>${btn(chView.page - 1, '‹', 'Halaman sebelumnya')}${nums}${btn(chView.page + 1, '›', 'Halaman berikutnya')}</div>`;
+        // Di ponsel hanya halaman pertama, terakhir, dan tetangga halaman aktif yang tampil.
+        const jauh = (p) => p !== 1 && p !== pages && Math.abs(p - chView.page) > 1;
+        const btn = (p, label, aria, cur) => `<button type="button" data-p="${p}" aria-label="${aria}"${typeof label === 'number' && jauh(p) ? ' class="jauh"' : ''}${cur ? ' aria-current="page"' : ''}${p < 1 || p > pages ? ' disabled' : ''}>${label}</button>`;
+        const nums = Array.from({ length: pages }, (_, k) => k + 1).map((p) => `${!jauh(p) && p > 1 && jauh(p - 1) ? '<i aria-hidden="true">…</i>' : ''}${btn(p, p, `Halaman ${p}`, p === chView.page)}`).join('');
+        pager.innerHTML = `<p aria-live="polite">${hit.length ? `${from + 1}–${Math.min(from + per, hit.length)} dari ${hit.length}` : ''}</p><div>${btn(chView.page - 1, ARROW_L, 'Halaman sebelumnya')}${nums}${btn(chView.page + 1, ARROW, 'Halaman berikutnya')}</div>`;
       };
       main.querySelector('.chl-filter').addEventListener('click', (e) => {
         const b = e.target.closest('[data-f]');
@@ -875,9 +892,9 @@
       const pn = (x, dir, label) => (x ? `<a class="qw-pn-b" href="#/${tr.id}/tantangan/${x.id}" aria-label="${label}: ${esc(x.title)}" title="${esc(x.title)}">${dir}</a>` : `<span class="qw-pn-b is-off" aria-hidden="true">${dir}</span>`);
       const top = `
         <div class="qw-top">
-          <a class="qw-back" href="#/${tr.id}/tantangan"><span aria-hidden="true">←</span> <span>Semua tantangan</span></a>
+          <a class="qw-back" href="#/${tr.id}/tantangan">${ARROW_L}<span>Semua tantangan</span></a>
           <p class="qw-tt"><small>Tantangan ${i + 1}/${list.length} · ${CH_LEVELS[c.level]}</small><strong>${esc(c.title)}</strong></p>
-          <nav class="qw-pn" aria-label="Tantangan lain">${pn(prev, '‹', 'Sebelumnya')}${pn(next, '›', 'Berikutnya')}</nav>
+          <nav class="qw-pn" aria-label="Tantangan lain">${pn(prev, chev('M10 4L6 8l4 4'), 'Sebelumnya')}${pn(next, chev('M6 4l4 4-4 4'), 'Berikutnya')}</nav>
           <span class="qw-bar" aria-hidden="true"><span style="width:${pct(i + 1, list.length)}%"></span></span>
         </div>`;
       const brief = `
@@ -891,7 +908,7 @@
       if (!chOpen(c)) {
         if (global.Track) global.Track('paywall_viewed', { product: tr.id, kind: 'challenge', item: c.id });
         main.innerHTML = `<div class="qw">${top}<div class="qw-grid"><aside class="qw-side">${brief}</aside>
-          <section class="qw-main qw-locked"><p><strong>Tantangan ini bagian dari paket Pro.</strong> Tantangan tingkat Mudah bisa dikerjakan gratis.</p>
+          <section class="qw-main qw-locked locked-main"><span class="locked-art" aria-hidden="true">${global.Mascot.scene('kunci', tr.id === 'sql' ? 'seqi' : 'kardi')}</span><h2>Tantangan ini bagian dari paket Pro</h2><p>Tantangan tingkat Mudah bisa dikerjakan gratis.</p>
           <p class="btns"><a class="btn btn-primary" href="#/${tr.id}/harga">Lihat paket</a> <a class="btn btn-ghost" href="#/${tr.id}/tantangan">Kembali ke daftar</a></p></section></div></div>`;
         return c.title;
       }
@@ -1010,17 +1027,29 @@
       const open = canOpen(c);
       const total = lessonsOf(c).length;
       const done = courseDone(tr, c);
+      const list = lessonsOf(c);
+      const next = list.find((l) => !lessonDone(tr, c, l)) || list[0];
+      const sample = open ? null : list.find((l) => (c.freeLessons || []).includes(l.id));
+      const babs = c.chapters.map((ch, i) => ({ label: `Bab ${i + 1}`, cls: 'pg-bab', done: ch.lessons.filter((l) => lessonDone(tr, c, l)).length, total: ch.lessons.length }));
       let n = 0;
       main.innerHTML = `
-        <div class="container tr-page">
+        <div class="container tr-page tr-page--kursus">
           <nav class="crumbs" aria-label="Lokasi"><a href="${hubHref(tr)}">${esc(tr.title)}</a><span aria-hidden="true">/</span><span>${esc(c.title)}</span></nav>
           <header class="tr-head">
-            <p class="lh-badges">${badge(c)}<span class="lh-badge">${LEVELS[c.level]}</span></p>
-            <h1 tabindex="-1">${esc(c.title)}</h1>
-            <p class="lh-lede">${esc(c.desc)}</p>
-            <p class="tr-meta">${c.chapters.length} bab · ${total} pelajaran · ${done}/${total} selesai</p>
-            ${open ? '' : `<p class="note">Kursus ini bagian dari paket Pro. Daftar isinya bisa dilihat, materinya terbuka setelah berlangganan.${(c.freeLessons || []).length ? ' Pelajaran bertanda Contoh gratis bisa dibuka sekarang.' : ''} <a href="#/${tr.id}/harga">Lihat paket</a></p>${tr.why ? `<p class="locked-why">${esc(tr.why)}</p>` : ''}`}
+            <div class="tr-head-t">
+              <p class="lh-badges">${badge(c)}<span class="lh-badge">${LEVELS[c.level]}</span></p>
+              <h1 tabindex="-1">${esc(c.title)}</h1>
+              <p class="lh-lede">${esc(c.desc)}</p>
+              <p class="tr-meta">${c.chapters.length} bab · ${total} pelajaran · ${done}/${total} selesai</p>
+              ${open ? '' : `<p class="tr-pro">Kursus ini bagian dari paket Pro. Daftar isinya bisa dilihat, materinya terbuka setelah berlangganan.${tr.why ? ` ${esc(tr.why)}` : ''}</p>`}
+              <p class="tr-cta">${open
+                ? `<a class="btn btn-primary" href="${lessonHref(tr, c, next)}">${done === total ? 'Ulangi dari awal' : done ? 'Lanjutkan' : 'Mulai pelajaran 1'} ${ARROW}</a>`
+                : `<a class="btn btn-primary" href="#/${tr.id}/harga">Lihat paket ${ARROW}</a>${sample ? `<a class="btn btn-ghost" href="${lessonHref(tr, c, sample)}">Coba contoh gratis</a>` : ''}`}</p>
+            </div>
+            <span class="tr-head-art" aria-hidden="true">${global.Covers.svg(c.id)}</span>
           </header>
+          <div class="tr-cols">
+          <div class="tr-chs">
           ${c.chapters.map((ch, i) => `
             <section class="tr-ch" aria-labelledby="ch-${i}">
               <h2 id="ch-${i}"><span>Bab ${i + 1}</span>${esc(ch.title)}</h2>
@@ -1030,11 +1059,16 @@
                 return `<li><a href="${lessonHref(tr, c, l)}" class="${d ? 'is-done' : ''}"><span class="tr-n">${d ? CHECK : n}</span><span>${esc(l.title)}</span>${l.viz ? '<span class="tr-viz" title="Ada visual interaktif">Visual</span>' : ''}${open ? '' : (c.freeLessons || []).includes(l.id) ? '<span class="lh-badge is-free">Contoh gratis</span>' : `<span class="tr-lock">${LOCK}</span>`}</a></li>`;
               }).join('')}</ol>
             </section>`).join('')}
+          </div>
+          <aside class="tr-side" aria-label="Progres dan sertifikat">
+          ${progressCard('Progres materi ini', babs, 'pelajaran selesai')}
           ${open ? `<a class="lh-cert" href="${done === total ? `#/ujian/${c.id}` : '#/sertifikat'}">
             <span class="lh-cert-m">${global.Mascot.badge(`cert-${c.id}`)}</span>
             <span class="lh-cert-t"><strong>Sertifikat ${esc(c.title)}</strong><span>${done === total ? 'Semua pelajaran selesai. Buka ujian akhir atau sertifikatmu di sini.' : `Selesaikan ${total - done} pelajaran lagi, lalu lulus ujian 10 soal.`}</span></span>
             ${ARROW}
           </a>` : ''}
+          </aside>
+          </div>
         </div>`;
       return c.title;
     }
@@ -1054,11 +1088,21 @@
       if (isProject ? !canOpen(owner) : !lessonOpen(c, u)) {
         if (global.Track) global.Track('paywall_viewed', { product: tr.id, kind: isProject ? 'project' : 'lesson', item: isProject ? u.id : `${c.id}/${u.id}` });
         main.innerHTML = `
-          <div class="container tr-page">
+          <div class="container tr-page tr-page--kursus">
             ${crumbs}
-            <header class="tr-head"><p class="lh-badges">${badge(owner)}</p><h1 tabindex="-1">${esc(u.title)}</h1></header>
-            <div class="note tr-locked"><p><strong>Materi ini bagian dari paket Pro.</strong> Kursus pertama di tiap jalur bisa dipelajari gratis.</p>${tr.why ? `<p class="locked-why">${esc(tr.why)}</p>` : ''}
-              <p class="btns"><a class="btn btn-primary" href="#/${tr.id}/harga">Lihat paket</a> <a class="btn btn-ghost" href="${hubHref(tr)}">Kembali ke daftar kursus</a></p></div>
+            <div class="locked-card">
+              <div class="locked-main">
+                <span class="locked-art" aria-hidden="true">${global.Mascot.scene('kunci', tr.id === 'sql' ? 'seqi' : 'kardi')}</span>
+                <h1 class="locked-title" tabindex="-1">${esc(u.title)}</h1>
+                <p class="locked-sub">${esc(owner.desc || '')}</p>
+                <div class="locked-actions"><a class="btn btn-primary btn-lg" href="#/${tr.id}/harga">Lihat paket</a> <a class="btn btn-ghost btn-lg" href="${hubHref(tr)}">Kembali ke daftar kursus</a></div>
+              </div>
+              <div class="locked-side">
+              ${isProject ? '' : `<div class="locked-goals"><h2 class="locked-k">Isi kursus ${esc(c.title)}</h2><ul>${lessonsOf(c).map((l) => `<li>${CHECK}<span>${esc(l.title)}</span></li>`).join('')}</ul></div>`}
+              ${tr.why ? `<p class="locked-why">${esc(tr.why)}</p>` : ''}
+              <p class="locked-note">${isProject ? 'Proyek' : 'Materi'} ini bagian dari paket Pro. Kursus pertama di tiap jalur bisa dipelajari gratis.</p>
+              </div>
+            </div>
           </div>`;
         return u.title;
       }
@@ -1089,16 +1133,23 @@
           <div class="feedback" role="status" aria-live="polite"></div>
         </fieldset>`);
 
+      const facts = [viz.length && 'Gambar interaktif', calc && 'Kalkulator', `${u.tasks.length} ${isProject ? 'bagian' : tr.kind === 'sql' ? 'latihan' : 'soal'}`].filter(Boolean);
       main.innerHTML = `
+        <header class="lesson-hero ul-hero${toc ? '' : ' ul-hero--solo'}">
+          <div class="container"><div class="ul-hero-in">
+            <div class="lh-copy">
+              ${crumbs}
+              ${isProject ? '' : `<p class="lh-no">Pelajaran ${lessonsOf(c).indexOf(u) + 1}<span> / ${lessonsOf(c).length}</span></p>`}
+              <h1 tabindex="-1">${esc(u.title)}</h1>
+              ${isProject ? `<p class="lh-summary">${esc(u.desc)}</p>` : ''}
+              <ul class="lh-facts">${facts.map((f) => `<li>${f}</li>`).join('')}</ul>
+            </div>
+            <span class="ul-hero-m" aria-hidden="true">${global.Mascot.svg((isProject ? projectDone(tr, u) : lessonDone(tr, c, u)) ? 'cheer' : 'wave', { who: tr.id === 'sql' ? 'seqi' : 'kardi' })}</span>
+          </div></div>
+        </header>
         <div class="container ul${toc ? '' : ' ul--solo'}">
           ${toc}
           <div class="ul-main">
-          ${crumbs}
-          <header class="tr-head">
-            <p class="ul-pos">${isProject ? `Proyek, ${u.tasks.length} bagian` : `Pelajaran ${lessonsOf(c).indexOf(u) + 1} dari ${lessonsOf(c).length}`}</p>
-            <h1 tabindex="-1">${esc(u.title)}</h1>
-            ${isProject ? `<p class="lh-lede">${esc(u.desc)}</p>` : ''}
-          </header>
           <article class="prose">${isProject ? u.intro : u.body}</article>
           ${viz.length ? `<section class="vz-sec" aria-labelledby="ul-viz"><h2 class="ul-h" id="ul-viz">Coba mainkan</h2>${vizHosts(viz)}</section>` : ''}
           ${calc ? `<p class="vg-more">Punya angka sendiri? Hitung di <a href="#/scm/latihan/${calc.id}">kalkulator ${esc(calc.name)}</a>.</p>` : ''}
@@ -1125,8 +1176,19 @@
         if (solved.size === u.tasks.length) {
           const first = !prog.is(key);
           prog.set(key);
-          doneBox.className = 'feedback feedback--ok tr-done';
-          doneBox.textContent = `${isProject ? 'Proyek' : 'Pelajaran'} selesai${first ? '' : ' (sudah pernah diselesaikan)'}. ${next ? 'Lanjut ke pelajaran berikutnya di bawah.' : ''}`;
+          if (isProject) {
+            doneBox.className = 'feedback feedback--ok tr-done';
+            doneBox.textContent = `Proyek selesai${first ? '' : ' (sudah pernah diselesaikan)'}.`;
+            return;
+          }
+          const rasi = lessonsOf(c).map((l) => ({ done: lessonDone(tr, c, l) }));
+          doneBox.className = 'complete is-done tr-done';
+          const ini = main.querySelector('.ul-toc [aria-current]');
+          ini.classList.add('is-done');
+          ini.querySelector('.tr-n').innerHTML = CHECK;
+          main.querySelector('.ul-toc p span').textContent = `${courseDone(tr, c)} dari ${lessonsOf(c).length} selesai`;
+          doneBox.innerHTML = `${global.SelarasPeta.rasi(rasi, lessonsOf(c).findIndex((l) => l.id === u.id), BINTANG[tr.id], true, tr.courses.indexOf(c))}
+            <div class="complete-copy"><h2>${first ? 'Pelajaran selesai, satu bintang menyala' : 'Pelajaran selesai lagi'}</h2><p>${rasi.filter((l) => l.done).length} dari ${rasi.length} bintang ${esc(c.title)} sudah menyala.${next ? ` Berikutnya: <strong>${esc(next.title)}</strong>.` : ''}</p></div>`;
         }
       }
 
@@ -1162,7 +1224,7 @@
             const j = Number(e.target.value);
             fs.querySelectorAll('.quiz-opt').forEach((lab, k) => { lab.classList.toggle('is-correct', k === j && j === t.answer); lab.classList.toggle('is-wrong', k === j && j !== t.answer); });
             const ok = j === t.answer;
-            fb.className = `feedback feedback--${ok ? 'ok' : 'bad'}`;
+            fb.className = `feedback feedback--${ok ? 'ok' : 'bad'}`; bunyi(ok ? 'benar' : 'salah');
             fb.innerHTML = `<strong>${ok ? 'Benar.' : 'Belum tepat.'}</strong> ${ok ? esc(t.explain) : 'Coba pilih jawaban lain.'}`;
             if (ok) markSolved(i);
           });
@@ -1234,6 +1296,8 @@
       root.innerHTML = `${vizHosts([cfg])}<p class="vg-more">Dari pelajaran <a href="${lessonHref(tr, c, l)}">${esc(l.title)}</a>, materi ${esc(c.title)}.</p>`;
       mountViz(root, [cfg], tr);
     }
+    /** Materi dan pelajaran satu jalur untuk peta bintang. */
+    const peta = (id) => T[id].courses.map((c) => ({ title: c.title, href: courseHref(T[id], c), lessons: lessonsOf(c).map((l) => ({ title: l.title, href: lessonHref(T[id], c, l), done: lessonDone(T[id], c, l), lock: !lessonOpen(c, l) })) }));
     /** Pelajaran dan proyek SQL serta Supply Chain untuk Cari cepat. */
     const searchItems = () => PRODUCT_IDS.flatMap((id) => {
       const tr = T[id];
@@ -1244,7 +1308,7 @@
       ];
     });
 
-    return { route, summary, stats, doneKeys, settle, demo, searchItems, explainQuery: (q) => { toExplain = q; }, ids: PRODUCT_IDS };
+    return { route, summary, stats, ring, progressCard, doneKeys, settle, demo, peta, searchItems, explainQuery: (q) => { toExplain = q; }, ids: PRODUCT_IDS };
   }
 
   global.SelarasTracks = { create, applyProduct, productOf };

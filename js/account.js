@@ -17,6 +17,7 @@
     eyeOff: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M8.2 4.6A8.6 8.6 0 0 1 10 4.4c5.2 0 8.2 5.6 8.2 5.6a14 14 0 0 1-2.4 3.1M5.4 6.2A13.6 13.6 0 0 0 1.8 10s3 5.6 8.2 5.6c1.3 0 2.5-.3 3.5-.8M8.2 8.2a2.6 2.6 0 0 0 3.6 3.6"/></svg>',
     lock: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8.5" rx="2"/><path d="M6.8 9V6.6a3.2 3.2 0 0 1 6.4 0V9"/></svg>',
     check: '<svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>',
+    arrow: '<svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>',
     shield: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l6 2.3v4.7c0 4-2.6 6.9-6 8.6-3.4-1.7-6-4.6-6-8.6V4.5z"/><path d="M7.4 10l1.9 1.8 3.4-3.6"/></svg>',
     qris: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M17 17h4v4h-4"/></svg>',
     bank: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5L12 4l9 5.5M5 10v8M9.6 10v8M14.4 10v8M19 10v8M3 20.5h18"/></svg>',
@@ -60,6 +61,7 @@
     // Promo: sisa kuota dari server, disimpan per akun. Halaman harga digambar ulang saat angkanya datang.
     let promo = { key: undefined, left: 0, at: 0 };
     const priceOf = (p) => (promo.left > 0 && CFG.promo && CFG.promo.prices[p.id]) || p.price;
+    const hargaMulai = () => rupiah(Math.min(...paidPlans.map(priceOf)));
     const priceHTML = (p) => priceOf(p) < p.price
       ? `<s class="price-old">${rupiah(p.price)}</s> <strong>${rupiah(priceOf(p))}</strong>`
       : `<strong>${p.price ? rupiah(p.price) : 'Rp0'}</strong>`;
@@ -74,7 +76,8 @@
       Auth.promoLeft().then((n) => {
         if (n === promo.left) return;
         promo.left = n;
-        if (/^#\/(harga|langganan)/.test(location.hash)) global.dispatchEvent(new HashChangeEvent('hashchange'));
+        document.querySelectorAll('[data-mulai]').forEach((el) => { el.textContent = hargaMulai(); });
+        if (/^#\/((excel|sql|scm)\/)?(harga|langganan)/.test(location.hash)) global.dispatchEvent(new HashChangeEvent('hashchange'));
       }).catch(() => {});
     }
     const track = (name, props) => global.Track && global.Track(name, props);
@@ -287,9 +290,8 @@
     }
 
     /** Halaman "cek email": langkah berikutnya jelas, kirim ulang dengan hitung mundur. */
-    function checkEmailPage({ eyebrow, title, addr, steps, coolId, resend, back, backText, note }) {
+    function checkEmailPage({ title, addr, steps, coolId, resend, back, backText, note }) {
       authShell({
-        eyebrow,
         title,
         sub: `Kami mengirim email ke <strong>${esc(addr)}</strong>.`,
         body: `<div class="form-alert" role="status" data-resend-alert hidden></div>
@@ -350,12 +352,12 @@
       }
     }
 
-    function authShell({ eyebrow, title, sub, body, foot }) {
+    function authShell({ title, sub, body, foot }) {
       main.innerHTML = `
         <section class="auth">
           <div class="container auth-inner">
             <div class="auth-card">
-              <p class="eyebrow">${eyebrow}</p>
+              ${global.Mascot.trio()}
               <h1 class="auth-title" tabindex="-1">${title}</h1>
               ${sub ? `<p class="auth-sub">${sub}</p>` : ''}
               ${localModeNote()}
@@ -381,7 +383,7 @@
               ${['Lunas', 'Belum', 'Lunas', 'Lunas', 'Belum'].map((t, r) => `<text class="aa-t" x="100" y="${64 + r * 20}">${t}</text><text class="aa-n" x="232" y="${64 + r * 20}" text-anchor="end">${[120, 85, 240, 60, 95][r]}</text>`).join('')}
               <rect class="aa-card" x="186" y="122" width="124" height="70" rx="12"/>
               <text class="aa-card-k" x="202" y="146">Progres kamu</text>
-              <text class="aa-card-v" x="202" y="174">12/34</text>
+              <text class="aa-card-v" x="202" y="174">12/35</text>
               <circle class="aa-ring-bg" cx="282" cy="160" r="15"/><circle class="aa-ring" cx="282" cy="160" r="15" pathLength="100" stroke-dasharray="52 100"/>
             </svg>
           </figure>
@@ -399,7 +401,6 @@
       if (Auth.user()) { location.replace(takeReturn('#/akun')); return 'Masuk'; }
       const notice = takeNotice();
       authShell({
-        eyebrow: 'Masuk',
         title: 'Lanjutkan belajar',
         sub: 'Masuk untuk membuka progres dan paket kamu.',
         body: `
@@ -447,7 +448,6 @@
       if (Auth.user()) { location.replace(takeReturn('#/akun')); return 'Daftar'; }
       const notice = takeNotice();
       authShell({
-        eyebrow: 'Daftar gratis',
         title: 'Buat akun Selaras',
         sub: 'Gratis untuk level Pemula. Tidak perlu kartu kredit.',
         body: `
@@ -486,7 +486,6 @@
           if (r.needsConfirm) {
             coolStart('signup:' + addr, RESEND_WAIT);
             checkEmailPage({
-              eyebrow: 'Satu langkah lagi',
               title: 'Konfirmasi email kamu',
               addr,
               steps: [
@@ -516,7 +515,6 @@
 
     function forgot() {
       authShell({
-        eyebrow: 'Lupa kata sandi',
         title: 'Atur ulang kata sandi',
         sub: 'Masukkan email akunmu. Kami kirim tautan untuk membuat kata sandi baru.',
         body: `
@@ -543,7 +541,6 @@
           coolStart(coolId, RESEND_WAIT);
           // Pesan sama untuk email terdaftar maupun tidak, supaya tidak membocorkan siapa yang punya akun.
           checkEmailPage({
-            eyebrow: 'Lupa kata sandi',
             title: 'Cek email kamu',
             addr,
             steps: [
@@ -569,7 +566,6 @@
     function newPassword() {
       if (!Auth.state.recovery) {
         authShell({
-          eyebrow: 'Atur ulang kata sandi',
           title: 'Tautan tidak berlaku',
           sub: 'Halaman ini hanya bisa dibuka dari tautan di email atur ulang. Tautannya mungkin sudah kedaluwarsa atau sudah dipakai.',
           body: '<a class="btn btn-primary btn-lg auth-submit" href="#/lupa-sandi">Minta tautan baru</a>',
@@ -577,7 +573,6 @@
         return 'Atur ulang kata sandi';
       }
       authShell({
-        eyebrow: 'Atur ulang kata sandi',
         title: 'Buat kata sandi baru',
         sub: 'Setelah disimpan, kamu langsung masuk dengan kata sandi ini.',
         body: `
@@ -686,7 +681,7 @@
             <h2 id="hg-b">Cara bayarnya</h2>
             <ol><li><strong>Pilih paket</strong><span>Masuk ke akunmu, lalu nominal dan kode QRIS muncul.</span></li><li><strong>Scan QRIS</strong><span>Dari aplikasi bank atau e-wallet apa pun yang mendukung QRIS.</span></li><li><strong>Tunggu dicek</strong><span>Pembayaran dicek manual. Statusnya terlihat di halaman Akun.</span></li></ol>
           </section>
-          <section class="faq po-faq" aria-labelledby="faq-h"><h2 id="faq-h">Soal paket <em>dan pembayaran.</em></h2><div>${priceFaq()}</div></section>
+          <section class="faq po-faq" aria-labelledby="faq-h"><h2 id="faq-h">Soal paket dan pembayaran</h2><div>${priceFaq()}</div></section>
         </div>`;
       const root = main.querySelector('.hg-main');
       const show = (id) => {
@@ -732,7 +727,6 @@
         <section class="pricing">
           <div class="container">
             <header class="pricing-head">
-              <p class="eyebrow">Harga</p>
               <h1 class="display" tabindex="-1">Mulai gratis. <em>Buka semua level</em> saat kamu siap.</h1>
               <p class="lede">Satu paket membuka Selaras ${global.SELARAS_CONFIG.produk} sekaligus, dengan satu akun dan satu XP. Level Pemula di ${global.SELARAS_CONFIG.scm ? 'ketiganya' : 'keduanya'} selalu gratis.</p>
             </header>
@@ -903,7 +897,7 @@
                   <div><dt>Mulai</dt><dd>${plan.lifetime ? 'Setelah pembayaran dikonfirmasi' : fmtDate(start)}</dd></div>
                   <div><dt>Berlaku sampai</dt><dd>${end ? fmtDate(end) : 'Selamanya'}</dd></div>
                   <div><dt>Tagihan otomatis</dt><dd>Tidak ada</dd></div>
-                  <div><dt>Akses</dt><dd>${lessons.length} pelajaran, semua level</dd></div>
+                  <div><dt>Akses</dt><dd>${aksesText()}</dd></div>
                 </dl>
                 <p class="co-total"><span>Total</span><span>${priceHTML(plan)}</span></p>
                 ${promoNote()}
@@ -941,6 +935,14 @@
     }
 
     /* ---------- Halaman bayar QRIS dan status tagihan ---------- */
+
+    /** Isi paket berbayar: semua pelajaran di jalur yang aktif, bukan cuma Excel. */
+    function aksesText() {
+      const T = global.SELARAS_TRACKS;
+      const lain = ['sql', ...(global.SELARAS_CONFIG.scm ? ['scm'] : [])];
+      const n = lain.reduce((a, id) => a + T[id].courses.reduce((b, c) => b + c.chapters.reduce((d, h) => d + h.lessons.length, 0), 0), lessons.length);
+      return `${n} pelajaran di ${lain.length === 2 ? 'ketiga' : 'kedua'} jalur`;
+    }
 
     const ORDER_TEXT = {
       awaiting: ['Menunggu konfirmasi', 'Terima kasih. Pembayaranmu sedang dicocokkan dengan mutasi QRIS. Paket aktif begitu dikonfirmasi, dan halaman ini akan memperbarui sendiri.'],
@@ -1120,8 +1122,7 @@
         const help = contactText((wait || status === 'rejected') ? 'Ada kendala? ' : status === 'expired' ? 'Sudah terlanjur bayar? ' : '', ' dengan menyertakan nomor tagihan.');
         root.innerHTML = `
           <div class="co-done">
-            <span class="co-done-ico ${wait ? 'is-wait' : 'is-bad'}" aria-hidden="true">${wait ? '' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>'}</span>
-            <p class="eyebrow">Pembayaran</p>
+            <span class="co-done-m" aria-hidden="true">${global.Mascot ? global.Mascot.svg(wait ? 'wave' : 'think', { who: 'kardi' }) : ''}<span class="co-done-ico ${wait ? 'is-wait' : 'is-bad'}">${wait ? '' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>'}</span></span>
             <h1 class="checkout-title" tabindex="-1">${esc(title)}</h1>
             <p class="co-done-msg">${esc(msg)}</p>
             ${wait && QR.confirmEta ? `<p class="co-done-msg"><strong>${esc(QR.confirmEta)}</strong></p>` : ''}
@@ -1153,19 +1154,22 @@
       main.innerHTML = `
         <section class="checkout">
           <div class="container">
-            <div class="co-done">
-              <span class="co-done-ico" aria-hidden="true">${ICON.check}</span>
-              <p class="eyebrow">${justPaid ? (CFG.testPayments ? 'Pembayaran uji berhasil' : 'Pembayaran berhasil') : 'Paket sudah aktif'}</p>
-              <h1 class="checkout-title" tabindex="-1">Paket ${esc(plan.name)} aktif</h1>
-              <p>${Auth.isLifetime() ? 'Semua level terbuka <strong>tanpa batas waktu</strong>.' : `Semua level terbuka sampai <strong>${fmtDate(Auth.planUntil())}</strong>.`} Selamat belajar.</p>
+            <div class="ajak lunas">
+              <div class="ajak-t">
+              <h1 tabindex="-1">Paket ${esc(plan.name)} aktif${justPaid ? '!' : '.'}</h1>
+              <p>${justPaid ? (CFG.testPayments ? 'Pembayaran uji berhasil. ' : 'Pembayaranmu sudah dikonfirmasi. ') : ''}${Auth.isLifetime() ? 'Semua level terbuka <strong>tanpa batas waktu</strong>.' : `Semua level terbuka sampai <strong>${fmtDate(Auth.planUntil())}</strong>.`} Selamat belajar.</p>
               <div class="co-done-actions">
                 ${lv ? `<a class="btn btn-primary btn-lg" href="#/pelajaran/${esc(lv.id)}">Mulai level Menengah</a>` : ''}
                 <a class="btn btn-ghost btn-lg" href="#/akun">Lihat akun</a>
               </div>
+              </div>
+              <div class="ajak-m is-in" aria-hidden="true">${global.Mascot ? ['sela', 'seqi', 'kardi'].map((who) => `<span>${global.Mascot.svg('cheer', { who })}</span>`).join('') : ''}</div>
             </div>
           </div>
         </section>`;
-      if (justPaid) main.querySelector('h1').focus();
+      if (!justPaid) return;
+      main.querySelector('h1').focus();
+      if (global.SelarasEfek) global.SelarasEfek.pesta(main.querySelector('.ajak-m'), 90);
     }
 
     /* ---------- Akun ---------- */
@@ -1181,14 +1185,17 @@
       const planId = Auth.plan();
       const plan = Auth.planInfo(planId);
       const until = Auth.planUntil();
-      const done = store.doneCount();
-      const pct = Math.round((done / lessons.length) * 100);
+      const jalur = gm ? gm.tracks() : [];
+      const done = jalur.reduce((a, t) => a + t.done, store.doneCount());
+      const total = jalur.reduce((a, t) => a + t.total, lessons.length);
+      const pct = Math.round((done / total) * 100);
+      const baris = (nama, d, n) => `<li><span class="lv-n">${nama}</span><span class="lv-bar"><i style="width:${Math.round((d / n) * 100)}%"></i></span><span class="lv-c">${d}/${n}</span></li>`;
       const levelRows = levels.map((lv) => {
         const list = lessons.filter((l) => l.level === lv.id);
         const d = list.filter((l) => store.isDone(l.id)).length;
         const open = Auth.canAccessLevel(lv.id);
-        return `<li><span class="lv-n">${esc(lv.name)}${open ? '' : ` <span class="lock-chip">${ICON.lock}Terkunci</span>`}</span><span class="lv-bar"><i style="width:${Math.round((d / list.length) * 100)}%"></i></span><span class="lv-c">${d}/${list.length}</span></li>`;
-      }).join('');
+        return baris(`Excel ${esc(lv.name)}${open ? '' : ` <span class="lock-chip">${ICON.lock}Terkunci</span>`}`, d, list.length);
+      }).join('') + jalur.map((t) => baris(t.name, t.done, t.total)).join('');
 
       main.innerHTML = `
         <section class="account">
@@ -1205,13 +1212,13 @@
             ${Auth.isLocalMode() ? localModeNote() : ''}
             <div class="acct-layout">
               <div class="acct-main">
-                ${gm ? gm.levelCard(`<a class="gm-lv-link" href="#/komunitas">Peringkat, tangga level, dan ${gm.achievementCount()} pencapaian →</a>`) : ''}
+                ${gm ? gm.levelCard(`<a class="gm-lv-link" href="#/komunitas">Peringkat, tangga level, dan ${gm.achievementCount()} pencapaian ${ICON.arrow}</a>`) : ''}
                 <section class="acct-card acct-prog" aria-labelledby="ac-prog">
                   <div class="acct-card-head">
                     <h2 id="ac-prog" class="acct-h">Progres</h2>
-                    <a class="acct-head-link" href="#/belajar">Buka halaman Belajar →</a>
+                    <a class="acct-head-link" href="#/belajar">Buka halaman Belajar ${ICON.arrow}</a>
                   </div>
-                  <p class="acct-big">${done}<span>/${lessons.length} pelajaran</span></p>
+                  <p class="acct-big">${done}<span>/${total} pelajaran</span></p>
                   <div class="acct-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progres keseluruhan"><i style="width:${pct}%"></i></div>
                   <ul class="acct-levels">${levelRows}</ul>
                 </section>
@@ -1288,6 +1295,7 @@
               </div>
               <aside class="acct-side" aria-label="Paket dan kebiasaan belajar">
                 <section class="acct-card acct-plan" aria-labelledby="ac-plan">
+                  ${global.Mascot ? `<span class="acct-plan-m" aria-hidden="true">${global.Mascot.svg(planId === 'free' ? 'wave' : 'cheer')}</span>` : ''}
                   <h2 id="ac-plan" class="acct-h">Paket</h2>
                   ${planId === 'free'
                     ? `<p class="acct-big">Gratis</p><p class="acct-muted">Level Pemula terbuka. Menengah dan Mahir butuh paket 30 Hari atau Lifetime.</p><a class="btn btn-primary btn-sm" href="#/harga">Lihat paket</a>`
@@ -1581,20 +1589,24 @@
           <div class="container locked-inner">
             <nav class="crumbs" aria-label="Jejak halaman"><a href="#/belajar">Belajar</a><span aria-hidden="true">/</span><span>${esc(level.name)}</span></nav>
             <div class="locked-card">
-              <span class="locked-ico" aria-hidden="true">${ICON.lock}</span>
-              <p class="eyebrow">Level ${esc(level.name)} · Pelajaran berbayar</p>
-              <h1 class="locked-title" tabindex="-1">${esc(lesson.title)}</h1>
-              <p class="locked-sub">${esc(lesson.summary || '')}</p>
-              ${level.why ? `<p class="locked-why">${esc(level.why)}</p>` : ''}
-              ${lesson.goals && lesson.goals.length ? `<div class="locked-goals"><p class="locked-k">Yang akan kamu pelajari</p><ul>${lesson.goals.map((g) => `<li>${ICON.check}<span>${g}</span></li>`).join('')}</ul></div>` : ''}
-              <div class="locked-actions">
-                <a class="btn btn-primary btn-lg" href="#/harga">Buka semua level, mulai ${rupiah(Math.min(...paidPlans.map(priceOf)))}</a>
-                ${loggedIn ? '' : '<a class="btn btn-ghost btn-lg" href="#/masuk">Sudah punya paket? Masuk</a>'}
+              <div class="locked-main">
+                <span class="locked-art" aria-hidden="true">${global.Mascot ? global.Mascot.scene('kunci') : ICON.lock}</span>
+                <h1 class="locked-title" tabindex="-1">${esc(lesson.title)}</h1>
+                <p class="locked-sub">${esc(lesson.summary || '')}</p>
+                <div class="locked-actions">
+                  <a class="btn btn-primary btn-lg" href="#/harga">Buka semua level, mulai <span data-mulai>${hargaMulai()}</span></a>
+                  ${loggedIn ? '' : '<a class="btn btn-ghost btn-lg" href="#/masuk">Sudah punya paket? Masuk</a>'}
+                </div>
               </div>
-              <p class="locked-note">Level Pemula tetap gratis. <a href="#/pelajaran/${esc(firstOfLevel('pemula').id)}">Mulai dari pelajaran pertama</a>, atau coba <a href="#/pelajaran/xlookup">XLOOKUP</a> sebagai contoh level Menengah.</p>
+              <div class="locked-side">
+              ${lesson.goals && lesson.goals.length ? `<div class="locked-goals"><h2 class="locked-k">Yang akan kamu pelajari</h2><ul>${lesson.goals.map((g) => `<li>${ICON.check}<span>${g}</span></li>`).join('')}</ul></div>` : ''}
+              ${level.why ? `<p class="locked-why">${esc(level.why)}</p>` : ''}
+              <p class="locked-note">Pelajaran ini ada di Level ${esc(level.name)} yang berbayar. Level Pemula tetap gratis. <a href="#/pelajaran/${esc(firstOfLevel('pemula').id)}">Mulai dari pelajaran pertama</a>, atau coba <a href="#/pelajaran/xlookup">XLOOKUP</a> sebagai contoh level Menengah.</p>
+              </div>
             </div>
           </div>
         </section>`;
+      loadPromo();
       return lesson.title;
     }
 

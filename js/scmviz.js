@@ -107,9 +107,10 @@
       ${mark.map((i) => `<rect class="sc-mark" x="${(X(i) - bw / 2).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${h - T - B}"/>`).join('')}
       ${[0, 0.5, 1].map((k) => `<path class="sc-grid" d="M${L} ${Y(max * k)}H${w - R}"/><text x="${L - 8}" y="${Y(max * k) + 4}" text-anchor="end">${unit(max * k)}</text>`).join('')}
       ${series.filter((s) => s.area).map((s) => `<path class="sc-area ${s.cls}" d="${path(s)}V${Y(0)}H${X(0)}Z"/><path class="sc-none" d="M${X(last(s))} 0"/>`).join('')}
-      ${hline ? `<path class="sc-hl" d="M${L} ${Y(hline[0])}H${w - R}"/><text class="sc-hl-t" x="${L + 6}" y="${Y(hline[0]) - 6}">${hline[1]}</text>` : ''}
+      ${hline ? `<path class="sc-hl" d="M${L} ${Y(hline[0])}H${w - R}"/>` : ''}
       ${vx == null ? '' : `<path class="sc-vl" d="M${X(vx)} ${T}V${h - B}"/>`}
       ${series.map((s) => `<path class="sc-line ${s.cls}" d="${path(s)}"/>`).join('')}
+      ${hline ? `<text class="sc-hl-t" x="${L + 6}" y="${Y(hline[0]) - 6}">${hline[1]}</text>` : ''}
       ${xs.map(([i, t, a]) => `<text x="${X(i)}" y="${h - 8}" text-anchor="${a || 'middle'}">${t}</text>`).join('')}</svg>`;
   }
 
@@ -272,9 +273,9 @@
       title: 'Berapa lama modal tertahan di gudang?', desc: 'Satu kotak mewakili satu putaran stok dalam setahun.',
       ctrl: [range('c', 'HPP setahun', 300, 2400, 50, 1200, (v) => `Rp${num(v)} jt`), range('i', 'Rata-rata persediaan', 50, 600, 10, 200, (v) => `Rp${num(v)} jt`)],
       view(s) {
-        const t = M.turnover(s.c, s.i); const full = Math.floor(clean(t.turns));
+        const t = M.turnover(s.c, s.i);
         return {
-          html: `<div class="sc-turns" role="img" aria-label="${num(t.turns, 1)} putaran setahun">${Array.from({ length: Math.ceil(clean(t.turns)) }, (_, i) => `<i style="flex-grow:${i < full ? 1 : (t.turns - full).toFixed(2)}">${i < full && full <= 12 ? i + 1 : ''}</i>`).join('')}</div>`
+          html: turnBoxes(t.turns)
             + tiles([['Perputaran', `${num(t.turns, 1)} kali`], ['Hari persediaan', `${num(t.days)} hari`], ['Bila stok turun 20%', `${num(t.turns / 0.8, 1)} kali`]]),
           note: `Barang rata-rata menginap ${num(t.days)} hari sebelum terjual. Mengurangi stok 20% membebaskan modal Rp${num(s.i * 0.2)} juta, asal pelanggan tidak sampai kehabisan.`,
         };
@@ -304,8 +305,7 @@
       view(s) {
         const n = M.load(2000, 10, s.kg, s.l / 1000); const kg = (n * s.kg) / 2000; const vol = (n * s.l) / 10000;
         return {
-          html: `<div class="sc-truck"><div class="sc-cargo"><i style="height:${(vol * 100).toFixed(1)}%"></i><span>${num(n)} dus</span></div><svg viewBox="0 0 60 90" aria-hidden="true"><path d="M2 26h30l22 26v30H2z"/><path class="g" d="M10 35h18l15 18H10z"/></svg></div>
-            <ul class="sc-bars sc-bars--2">${barRow('k-A', 'Berat terpakai', kg, `<b>${pc(kg)}</b>`)}${barRow('k-B', 'Ruang terpakai', vol, `<b>${pc(vol)}</b>`)}</ul>`
+          html: truck(n, kg, vol)
             + tiles([['Muat', `${num(n)} dus`], ['Ongkos per dus', rp(s.c / n)], ['Yang habis dulu', kg > vol ? 'Berat' : 'Ruang']]),
           note: Math.abs(kg - vol) < 0.08 ? 'Seimbang. Berat dan ruang habis hampir bersamaan, jadi tidak ada kapasitas yang terbuang.' : kg > vol ? `Truk sudah mentok di berat, padahal ruangnya masih kosong ${pc(1 - vol)}. Campur dengan barang ringan.` : `Ruang sudah penuh, padahal truk masih kuat ${num(2000 * (1 - kg))} kg lagi. Perkecil kemasan atau campur dengan barang berat.`,
         };
@@ -427,21 +427,34 @@
   /** "1.250,5" → 1250.5; titik ribuan dibuang, koma jadi desimal. Titik tunggal seperti 0.08 tetap desimal. */
   const parse = (t) => { const s = String(t).trim(); return s === '' ? NaN : Number(/,/.test(s) || /^[1-9]\d{0,2}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s); };
   const stop = (msg) => { throw new Error(msg); };
+  /** Angka uang untuk sumbu grafik, dibuat pendek supaya muat. */
+  const ringkas = (v) => (v >= 1e9 ? `${num(v / 1e9, 1)} M` : v >= 1e6 ? `${num(v / 1e6, 1)} jt` : v >= 1e3 ? `${num(v / 1e3, 1)} rb` : num(v));
+  const truck = (n, kg, vol) => `<div class="sc-truck"><div class="sc-cargo"><i style="height:${(vol * 100).toFixed(1)}%"></i><span>${num(n)} dus</span></div><svg viewBox="0 0 60 90" aria-hidden="true"><path d="M2 26h30l22 26v30H2z"/><path class="g" d="M10 35h18l15 18H10z"/></svg></div>
+            <ul class="sc-bars sc-bars--2">${barRow('k-A', 'Berat terpakai', kg, `<b>${pc(kg)}</b>`)}${barRow('k-B', 'Ruang terpakai', vol, `<b>${pc(vol)}</b>`)}</ul>`;
+  const turnBoxes = (turns) => { const full = Math.floor(clean(turns)); return `<div class="sc-turns" role="img" aria-label="${num(turns, 1)} putaran setahun">${Array.from({ length: Math.ceil(clean(turns)) }, (_, i) => `<i style="flex-grow:${i < full ? 1 : (turns - full).toFixed(2)}">${i < full && full <= 12 ? i + 1 : ''}</i>`).join('')}</div>`; };
   const CALC = [
     {
       id: 'eoq', name: 'Jumlah pesan (EOQ)', ask: 'Sekali pesan sebaiknya berapa?', lesson: 'eoq',
       fields: [F('D', 'Permintaan setahun', 'unit', 7200), F('S', 'Biaya sekali pesan', 'Rp', 125000), F('H', 'Biaya simpan per unit setahun', 'Rp', 5000)],
-      run({ D, S, H }) {
+      run({ D, S, H }, w) {
         const q = M.eoq(D, S, H); const in2 = num((2 * D * S) / H, 1);
-        return { main: `${num(q)} unit sekali pesan`, tiles: [['Pesan setahun', `${num(D / q, 1)} kali`], ['Jarak antarpesanan', `${num((365 * q) / D)} hari`], ['Biaya pesan + simpan', rp(M.cost(D, S, H, q).total)]], steps: [`2 × ${num(D)} × ${num(S)} ÷ ${num(H)} = ${in2}`, `√${in2} = ${num(q, 1)}`], tip: 'Bulatkan ke isi dus atau minimum pembelian pemasok. Selisih kecil dari EOQ hampir tidak mengubah biaya.' };
+        // Kurva dari 0,25 sampai 3 kali EOQ; titik ke-24 tepat di EOQ.
+        const c = Array.from({ length: 89 }, (_, i) => M.cost(D, S, H, q * (0.25 + i / 32)));
+        const pic = plot(w, { series: [{ y: c.map((x) => x.hold), cls: 'c-b' }, { y: c.map((x) => x.order), cls: 'c-g' }, { y: c.map((x) => x.total), cls: 'c-a' }], top: c[24].total * 2.3, vx: 24, xs: [[24, `${num(q)} unit`], [88, `${num(q * 3)} unit`, 'end']], unit: ringkas, label: 'Biaya setahun menurut jumlah sekali pesan' })
+          + legend([['c-a', 'Total biaya setahun'], ['c-g', 'Biaya pesan'], ['c-b', 'Biaya simpan']]);
+        return { pic, main: `${num(q)} unit sekali pesan`, tiles: [['Pesan setahun', `${num(D / q, 1)} kali`], ['Jarak antarpesanan', `${num((365 * q) / D)} hari`], ['Biaya pesan + simpan', rp(M.cost(D, S, H, q).total)]], steps: [`2 × ${num(D)} × ${num(S)} ÷ ${num(H)} = ${in2}`, `√${in2} = ${num(q, 1)}`], tip: 'Bulatkan ke isi dus atau minimum pembelian pemasok. Selisih kecil dari EOQ hampir tidak mengubah biaya.' };
       },
     },
     {
       id: 'rop', name: 'Titik pesan ulang', ask: 'Kapan harus pesan lagi?', lesson: 'rop',
       fields: [F('d', 'Terjual rata-rata per hari', 'unit', 20), F('L', 'Lead time pemasok', 'hari', 4), F('sd', 'Simpangan baku penjualan harian', 'unit', 5, true), { k: 'z', label: 'Target layanan', opts: [['90', '90%'], ['95', '95%'], ['99', '99%']], val: '95' }],
-      run({ d, L, sd, z }) {
+      run({ d, L, sd, z }, w) {
         const ss = M.safety(Z[z], sd, L);
-        return { main: `Pesan saat stok tinggal ${num(M.rop(d, L, ss))} unit`, tiles: [['Stok pengaman', `${num(ss)} unit`], ['Terpakai selama menunggu', `${num(d * L, 1)} unit`], ['Peluang kehabisan', `${100 - Number(z)}%`]], steps: [`Stok pengaman = ${num(Z[z], 2)} × ${num(sd, 2)} × √${num(L, 1)} = ${num(Z[z] * sd * Math.sqrt(L), 1)}, dibulatkan ke atas ${num(ss)}`, `Titik pesan ulang = ${num(d, 1)} × ${num(L, 1)} + ${num(ss)} = ${num(d * L + ss, 1)}`], tip: 'Simpangan baku bisa dihitung di Excel dengan =STDEV.S() dari penjualan harianmu.' };
+        const y = Array.from({ length: 121 }, (_, i) => 100 * Math.exp(-((-3 + i / 20) ** 2) / 2)); const cut = Math.round((Z[z] + 3) * 20);
+        // Tanpa simpangan baku tidak ada sebaran yang bisa digambar.
+        const pic = !sd ? '' : plot(w, { series: [{ y, cls: 'c-g' }, { y: y.map((v, i) => (i > cut ? null : v)), cls: 'c-a', area: true }], vx: cut, xs: [[0, 'Sepi', 'start'], [60, num(d * L)], [cut, num(M.rop(d, L, ss))]], unit: () => '', label: `Kebutuhan selama menunggu kiriman, ${z}% tertutup stok` })
+          + legend([['c-a', `Kebutuhan yang tertutup stok (${z}%)`], ['c-g', `Kemungkinan kehabisan (${100 - Number(z)}%)`]]);
+        return { pic, main: `Pesan saat stok tinggal ${num(M.rop(d, L, ss))} unit`, tiles: [['Stok pengaman', `${num(ss)} unit`], ['Terpakai selama menunggu', `${num(d * L, 1)} unit`], ['Peluang kehabisan', `${100 - Number(z)}%`]], steps: [`Stok pengaman = ${num(Z[z], 2)} × ${num(sd, 2)} × √${num(L, 1)} = ${num(Z[z] * sd * Math.sqrt(L), 1)}, dibulatkan ke atas ${num(ss)}`, `Titik pesan ulang = ${num(d, 1)} × ${num(L, 1)} + ${num(ss)} = ${num(d * L + ss, 1)}`], tip: 'Simpangan baku bisa dihitung di Excel dengan =STDEV.S() dari penjualan harianmu.' };
       },
     },
     {
@@ -456,7 +469,9 @@
         if (items.length < 2) stop('Masukkan minimal dua barang.');
         if (!sum(items.map((x) => x.value))) stop('Nilai semua barang nol, jadi tidak ada yang bisa diurutkan.');
         const r = M.abc(items); const g = (c) => r.filter((x) => x.cls === c);
-        return { main: `${g('A').length} dari ${r.length} barang masuk kelas A`, tiles: ['A', 'B', 'C'].map((c) => [`Kelas ${c}`, `${g(c).length} barang, ${pc(sum(g(c).map((x) => x.share)))}`]), extra: table(['Barang', 'Nilai', 'Kumulatif', 'Kelas'], r.map((x) => [x.name, num(x.value, 2), pc(x.cum, 1), x.cls])), tip: 'Batas yang dipakai 80% dan 95%. Nilai pemakaian = jumlah terpakai setahun × harga beli.' };
+        const atas = r.slice(0, 10);
+        const pic = `<ul class="sc-bars">${atas.map((x) => barRow(`k-${x.cls}`, x.name, x.value / r[0].value, `<b>${pc(x.share)}</b><em>${pc(x.cum)}</em><strong>${x.cls}</strong>`)).join('')}</ul>${r.length > 10 ? '<p class="cl-pic-n">Sepuluh barang teratas. Sisanya ada di tabel.</p>' : ''}`;
+        return { pic, main: `${g('A').length} dari ${r.length} barang masuk kelas A`, tiles: ['A', 'B', 'C'].map((c) => [`Kelas ${c}`, `${g(c).length} barang, ${pc(sum(g(c).map((x) => x.share)))}`]), extra: table(['Barang', 'Nilai', 'Kumulatif', 'Kelas'], r.map((x) => [x.name, num(x.value, 2), pc(x.cum, 1), x.cls])), tip: 'Batas yang dipakai 80% dan 95%. Nilai pemakaian = jumlah terpakai setahun × harga beli.' };
       },
     },
     {
@@ -478,7 +493,7 @@
       run({ c, a, b }) {
         const avg = (a + b) / 2; if (!avg) stop('Persediaan awal dan akhir tidak boleh dua-duanya nol.');
         const t = M.turnover(c, avg);
-        return { main: `Berputar ${num(t.turns, 1)} kali setahun`, tiles: [['Hari persediaan', `${num(t.days, 1)} hari`], ['Rata-rata persediaan', rp(avg)]], steps: [`Rata-rata = (${rp(a)} + ${rp(b)}) ÷ 2 = ${rp(avg)}`, `Perputaran = ${rp(c)} ÷ ${rp(avg)} = ${num(t.turns, 2)}`, `Hari persediaan = 365 ÷ ${num(t.turns, 2)} = ${num(t.days, 1)}`], tip: 'Bandingkan dengan tahun lalu atau toko sejenis. Angka yang wajar untuk sayur dan untuk furnitur sangat berbeda.' };
+        return { pic: t.turns >= 0.05 && t.turns <= 60 ? turnBoxes(t.turns) : '', main: `Berputar ${num(t.turns, 1)} kali setahun`, tiles: [['Hari persediaan', `${num(t.days, 1)} hari`], ['Rata-rata persediaan', rp(avg)]], steps: [`Rata-rata = (${rp(a)} + ${rp(b)}) ÷ 2 = ${rp(avg)}`, `Perputaran = ${rp(c)} ÷ ${rp(avg)} = ${num(t.turns, 2)}`, `Hari persediaan = 365 ÷ ${num(t.turns, 2)} = ${num(t.days, 1)}`], tip: 'Bandingkan dengan tahun lalu atau toko sejenis. Angka yang wajar untuk sayur dan untuk furnitur sangat berbeda.' };
       },
     },
     {
@@ -486,7 +501,7 @@
       fields: [F('K', 'Daya angkut truk', 'kg', 2000), F('V', 'Ruang truk', 'm³', 10), F('k', 'Berat per dus', 'kg', 8), F('v', 'Ukuran per dus', 'm³', '0,08'), F('c', 'Ongkos sekali jalan', 'Rp', 900000)],
       run({ K, V, k, v, c }) {
         const n = M.load(K, V, k, v); if (!n) stop('Satu dus saja tidak muat. Periksa lagi berat dan ukurannya.');
-        return { main: `Muat ${num(n)} dus`, tiles: [['Ongkos per dus', rp(c / n)], ['Berat terpakai', pc((n * k) / K)], ['Ruang terpakai', pc((n * v) / V)]], steps: [`Batas berat: ${num(K, 1)} ÷ ${num(k, 2)} = ${num(Math.floor(clean(K / k)))} dus`, `Batas ruang: ${num(V, 2)} ÷ ${num(v, 4)} = ${num(Math.floor(clean(V / v)))} dus`, 'Ambil yang lebih kecil.'], tip: 'Bentuk dus membuat ruang tidak bisa terisi sempurna, jadi siapkan ruang lebih saat merencanakan muatan.' };
+        return { pic: truck(n, (n * k) / K, (n * v) / V), main: `Muat ${num(n)} dus`, tiles: [['Ongkos per dus', rp(c / n)], ['Berat terpakai', pc((n * k) / K)], ['Ruang terpakai', pc((n * v) / V)]], steps: [`Batas berat: ${num(K, 1)} ÷ ${num(k, 2)} = ${num(Math.floor(clean(K / k)))} dus`, `Batas ruang: ${num(V, 2)} ÷ ${num(v, 4)} = ${num(Math.floor(clean(V / v)))} dus`, 'Ambil yang lebih kecil.'], tip: 'Bentuk dus membuat ruang tidak bisa terisi sempurna, jadi siapkan ruang lebih saat merencanakan muatan.' };
       },
     },
   ];

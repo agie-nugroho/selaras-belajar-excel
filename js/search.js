@@ -2,14 +2,16 @@
  * Cari cepat: satu kotak untuk mencari pelajaran, fungsi, istilah, pintasan, dan halaman.
  * Dibuka lewat tombol di header, Ctrl/Cmd+K, atau "/".
  *
- *   SelarasSearch.create({ esc, items: () => [{ k, t, d, x, h, m, lock, top }], onPaste(teks) })
- *     k kelompok, t judul, d keterangan, x kata kunci tambahan, h tautan, m label kanan,
- *     lock isi paket berbayar, top tampil saat kotak masih kosong.
+ *   SelarasSearch.create({ esc, items: () => [{ k, t, d, x, h, act, m, lock, top }], onPaste(teks) })
+ *     k kelompok, t judul, d keterangan, x kata kunci tambahan, h tautan, act() pengganti tautan,
+ *     m label kanan, lock isi paket berbayar, top tampil saat kotak masih kosong.
+ *
+ * Isian yang diawali "=" dihitung langsung oleh mesin rumus yang sama dengan lembar latihan.
  */
 (function (global) {
   'use strict';
 
-  const GROUPS = ['Pelajaran', 'Fungsi', 'Istilah', 'Pintasan', 'Halaman'];
+  const GROUPS = ['Pelajaran', 'Fungsi', 'Istilah', 'Pintasan', 'Halaman', 'Aksi'];
   const PER_GROUP = 5;
   const STOP = new Set(['cara', 'untuk', 'di', 'yang', 'dan', 'ke', 'apa', 'itu', 'dari', 'dengan', 'rumus', 'fungsi', 'excel', 'bagaimana', 'gimana', 'pakai']);
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -69,6 +71,33 @@
     return best;
   }
 
+  const tanggal = (n) => Boolean(n) && ((n.t === 'fn' && global.XL.DATE_FUNCS.has(n.name)) || (n.t === 'bin' && '+-'.includes(n.op) && tanggal(n.a) && !tanggal(n.b)));
+  /** Hasil rumus tanpa rujukan sel: { teks, salin }, atau null kalau rumusnya belum utuh, error, atau menunjuk sel. */
+  function hitung(rumus) {
+    const { XL } = global;
+    try {
+      const ast = XL.parse(rumus.slice(1));
+      let sel = false;
+      const v = XL.evaluate(ast, { rows: 1e6, cols: 1e4, getCell() { sel = true; return null; } });
+      if (sel || v === null || v === '' || XL.isErr(v) || XL.isArr(v)) return null;
+      if (typeof v !== 'number') { const teks = XL.toText(v); return { teks, salin: teks }; }
+      if (tanggal(ast)) { const teks = XL.formatValue(v, 'dd/mm/yyyy'); return { teks, salin: teks }; }
+      return { teks: v.toLocaleString('id-ID', { maximumFractionDigits: 10 }), salin: String(v) };
+    } catch (e) { return null; }
+  }
+  /** "12*5" tanpa tanda sama dengan. Angka bertitik atau berkoma dilewati karena artinya bisa ribuan atau desimal. */
+  const HITUNGAN = /^[\d\s()+\-*/^%]*\d\s*[+\-*/^]\s*[\d(][\d\s()+\-*/^%]*$/;
+
+  const IKON = {
+    Pelajaran: '<path d="M4 5.5h5.5A2.5 2.5 0 0 1 12 8v11a2 2 0 0 0-2-1.5H4zM20 5.5h-5.5A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-1.5h6z"/>',
+    Pintasan: '<path d="M3.5 7h17v10h-17zM7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17.5 10.5h.01M8 13.8h8"/>',
+    Halaman: '<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>',
+    Aksi: '<path d="M13 3.5 5.5 13.5H11L10 20.5l8-10.5h-6z"/>',
+  };
+  const HURUF = { Fungsi: 'fx', Istilah: 'Aa', Rumus: 'fx', SQL: 'SQL', Hasil: '=' };
+  const jalur = (h) => (/^#\/sql/.test(h) ? 'sql' : /^#\/scm/.test(h) ? 'scm' : 'excel');
+  const ikon = (it) => `<i class="cari-i" data-p="${jalur(it.h || '')}" data-k="${it.k}" aria-hidden="true">${IKON[it.k] ? `<svg viewBox="0 0 24 24">${IKON[it.k]}</svg>` : HURUF[it.k] || ''}</i>`;
+
   /** Awalan yang menandakan isinya query SQL, bukan kata kunci. */
   const QUERY = /^(select|with|insert|update|delete)\s/i;
 
@@ -80,18 +109,19 @@
       <div class="cari-card">
         <div class="cari-bar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-          <input type="text" id="cari-q" role="combobox" aria-expanded="true" aria-controls="cari-list" aria-autocomplete="list" aria-label="Cari pelajaran, fungsi, atau istilah" placeholder="Cari pelajaran, fungsi, atau istilah" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+          <input type="text" id="cari-q" role="combobox" aria-expanded="true" aria-controls="cari-list" aria-autocomplete="list" aria-label="Cari pelajaran, fungsi, atau istilah" placeholder="Cari, atau hitung: =5*12" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
           <button type="button" class="cari-x">Tutup</button>
         </div>
         <div class="cari-list" id="cari-list" role="listbox" aria-label="Hasil"></div>
         <p class="visually-hidden" role="status"></p>
-        <p class="cari-help" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> pilih</span><span><kbd>Enter</kbd> buka</span><span><kbd>Esc</kbd> tutup</span></p>
+        <p class="cari-help" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> pilih</span><span><kbd>Enter</kbd> buka</span><span><kbd>Esc</kbd> tutup</span><span><kbd>=</kbd> hitung rumus</span></p>
       </div>`;
     document.body.appendChild(dlg);
     const input = dlg.querySelector('input');
     const list = dlg.querySelector('.cari-list');
     const status = dlg.querySelector('[role="status"]');
     let pool = [];
+    let tampil = [];
     let active = 0;
 
     const mark = (text, q) => {
@@ -117,9 +147,13 @@
       let shown = q;
       let note = '';
       let groups;
-      if (!q) groups = [{ k: 'Sering dibuka', items: pool.filter((it) => it.top) }];
-      else if (q[0] === '=') groups = [{ k: 'Rumus', items: [{ t: 'Bedah rumus ini', d: q, h: '#/bedah-rumus', paste: true }] }];
-      else if (QUERY.test(q)) groups = [{ k: 'SQL', items: [{ t: 'Bedah query ini', d: q, h: '#/sql/bedah', paste: true }] }];
+      const rumus = q[0] === '=' ? q : HITUNGAN.test(q) ? `=${q}` : '';
+      const hasil = rumus && hitung(rumus);
+      const salin = hasil && [{ k: 'Hasil', items: [{ k: 'Hasil', t: hasil.teks, d: rumus, m: 'Salin', salin: hasil.salin }] }];
+      if (!q) groups = [{ k: 'Sering dibuka', items: pool.filter((it) => it.top) }, { k: 'Aksi', items: pool.filter((it) => it.k === 'Aksi') }];
+      else if (q[0] === '=') groups = [...(salin || []), { k: 'Rumus', items: [{ k: 'Rumus', t: 'Bedah rumus ini', d: q, h: '#/bedah-rumus', paste: true }] }];
+      else if (salin) groups = salin;
+      else if (QUERY.test(q)) groups = [{ k: 'SQL', items: [{ k: 'SQL', t: 'Bedah query ini', d: q, h: '#/sql/bedah', paste: true }] }];
       else {
         groups = find(pool, q);
         if (!groups.length) {
@@ -128,21 +162,30 @@
         }
       }
       let n = 0;
-      list.innerHTML = groups.length ? note + groups.map((g, gi) => `<div role="group" aria-labelledby="cari-g${gi}"><p class="cari-g" id="cari-g${gi}">${esc(g.k)}</p>${g.items.map((it) => `
-        <a role="option" id="cari-o${n++}" tabindex="-1" aria-selected="false" href="${esc(it.h)}"${it.paste ? ' data-paste' : ''}>
-          <span class="cari-t${g.k === 'Fungsi' ? ' is-fn' : ''}">${mark(it.t, shown)}</span>
+      tampil = groups.flatMap((g) => g.items);
+      list.innerHTML = groups.length ? note + groups.map((g, gi) => `<div role="group" aria-labelledby="cari-g${gi}"${!q && g.k === 'Aksi' ? ' class="cari-aksi"' : ''}><p class="cari-g" id="cari-g${gi}">${esc(g.k)}</p>${g.items.map((it) => `
+        <a role="option" id="cari-o${n++}" tabindex="-1" aria-selected="false"${it.h ? ` href="${esc(it.h)}"` : ''}>
+          ${ikon(it)}
+          <span class="cari-t${it.k === 'Fungsi' ? ' is-fn' : ''}${it.salin ? ' is-hasil' : ''}">${it.salin ? esc(it.t) : mark(it.t, shown)}</span>
           ${it.d ? `<span class="cari-d">${esc(it.d)}</span>` : ''}
           ${it.m || it.lock ? `<span class="cari-m">${esc(it.m || '')}${it.lock ? '<b>Berbayar</b>' : ''}</span>` : ''}
         </a>`).join('')}</div>`).join('')
         : `<p class="cari-empty">Belum ada yang cocok dengan “${esc(q)}”. Coba kata yang lebih pendek, misalnya <b>lookup</b>, <b>tanggal</b>, atau <b>stok</b>.</p>`;
-      status.textContent = q ? (n ? `${n} hasil` : 'Tidak ada hasil') : '';
+      status.textContent = hasil ? `Hasilnya ${hasil.teks}` : q ? (n ? `${n} hasil` : 'Tidak ada hasil') : '';
       list.scrollTop = 0;
       setActive(0);
     }
 
     function choose(a) {
-      if ('paste' in a.dataset) onPaste(input.value.trim());
+      const it = tampil[options().indexOf(a)];
+      if (it.salin) {
+        const kabar = (t) => { const m = a.querySelector('.cari-m'); if (m) m.textContent = t; status.textContent = t; };
+        Promise.resolve().then(() => navigator.clipboard.writeText(it.salin)).then(() => kabar('Tersalin'), () => kabar('Tidak bisa menyalin'));
+        return;
+      }
+      if (it.paste) onPaste(input.value.trim());
       dlg.close();
+      if (it.act) { it.act(); return; }
       const href = a.getAttribute('href');
       // Hasil yang sama dengan halaman sekarang tidak memicu hashchange, jadi dipicu sendiri.
       if (location.hash === href) global.dispatchEvent(new Event('hashchange'));
@@ -190,5 +233,5 @@
     return { open };
   }
 
-  global.SelarasSearch = { create, find, guess };
+  global.SelarasSearch = { create, find, guess, hitung };
 })(typeof window !== 'undefined' ? window : globalThis);

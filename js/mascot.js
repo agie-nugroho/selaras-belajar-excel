@@ -43,8 +43,8 @@
     cheer: `<path d="M52 61 Q60 72 68 61 Z" fill="${C.ink}"/>`,
   };
 
-  const eyes = `<circle cx="48" cy="54" r="5.5" fill="${C.ink}"/><circle cx="72" cy="54" r="5.5" fill="${C.ink}"/>
-      <circle cx="50" cy="52" r="1.8" fill="#fff"/><circle cx="74" cy="52" r="1.8" fill="#fff"/>
+  const eyes = `<g class="mt"><circle cx="48" cy="54" r="5.5" fill="${C.ink}"/><circle cx="72" cy="54" r="5.5" fill="${C.ink}"/>
+      <circle cx="50" cy="52" r="1.8" fill="#fff"/><circle cx="74" cy="52" r="1.8" fill="#fff"/></g>
       <circle cx="39" cy="64" r="4" fill="${C.cheek}" opacity="0.75"/><circle cx="81" cy="64" r="4" fill="${C.cheek}" opacity="0.75"/>`;
 
   // Teman Sela. Lengan dan kaki memakai rangka yang sama, hanya warnanya diganti.
@@ -74,29 +74,40 @@
     },
   };
 
+  // Di panel berwarna, CSS mengisi --limb dan --hand supaya lengan dan kaki tidak tenggelam di latarnya.
+  const limbs = (t, dark, body) => t.split(C.bodyDark).join(`var(--limb, ${dark})`).split(C.body).join(`var(--hand, ${body})`);
+
   /** Karakter dalam koordinat 0..128 (tanpa elemen <svg> pembungkus). */
   function figure(pose, who) {
     const p = ARMS[pose] ? pose : 'wave';
     const f = FRIENDS[who];
     if (f) {
-      const tint = (t) => t.split(C.bodyDark).join(f.dark).split(C.body).join(f.body);
-      return tint(`<ellipse cx="60" cy="122" rx="30" ry="4" fill="${C.ink}" opacity="0.12"/>
+      return limbs(`<ellipse cx="60" cy="122" rx="30" ry="4" fill="${C.ink}" opacity="0.12"/>
         <rect x="40" y="98" width="12" height="20" rx="6" fill="${C.bodyDark}"/><rect x="68" y="98" width="12" height="20" rx="6" fill="${C.bodyDark}"/>
-        ${ARMS[p]}`) + f.draw(eyes + FACES[p]);
+        <g class="ma">${ARMS[p]}</g>`, f.dark, f.body) + f.draw(eyes + FACES[p]);
     }
     return `
       <ellipse cx="60" cy="122" rx="30" ry="4" fill="${C.ink}" opacity="0.12"/>
-      <rect x="40" y="100" width="12" height="18" rx="6" fill="${C.bodyDark}"/>
+      ${limbs(`<rect x="40" y="100" width="12" height="18" rx="6" fill="${C.bodyDark}"/>
       <rect x="68" y="100" width="12" height="18" rx="6" fill="${C.bodyDark}"/>
-      ${ARMS[p]}
+      <g class="ma">${ARMS[p]}</g>`, C.bodyDark, C.body)}
       <rect x="16" y="12" width="88" height="92" rx="24" fill="none" stroke="${C.lime}" stroke-width="4"/>
       <rect x="22" y="18" width="76" height="80" rx="19" fill="${C.body}"/>
-      <rect x="22" y="18" width="76" height="14" rx="7" fill="${C.bodyDark}" opacity="0.55"/>
+      <path d="M22.7 32 A19 19 0 0 1 41 18 H79 A19 19 0 0 1 97.3 32 Z" fill="${C.bodyDark}" opacity="0.55"/>
       <text x="60" y="29" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9" font-weight="500" fill="${C.lime}">fx</text>
       <rect x="30" y="36" width="60" height="44" rx="13" fill="${C.face}"/>
       ${eyes}
       ${FACES[p]}
       <rect x="97" y="97" width="12" height="12" rx="2" fill="${C.lime}" stroke="${C.ink}" stroke-width="2"/>`;
+  }
+
+  // Tangan yang menutup mata saat kata sandi diketik. Posisinya mengikuti wajah tiap karakter.
+  const TUTUP = [['kardi', 'wave', 4, '#E2A04A', '#9A6220'], ['sela', 'cheer', 0, C.body, C.bodyDark], ['seqi', 'point', 6, '#3F86E8', '#1F4F9E']];
+
+  /** Kardi, Sela, dan Seqi di atas formulir akun. Kapan mata ditutup diatur CSS (.auth-trio). */
+  function trio() {
+    return `<div class="auth-trio" aria-hidden="true">${TUTUP.map(([who, pose, dy, warna, gelap]) => svg(pose, { who }).replace('</svg>', `<g class="mh"><g transform="translate(0 ${dy})">
+      ${[['M21 72 Q20 52 46 55', 48], ['M99 72 Q100 52 74 55', 72]].map(([d, x]) => `<path d="${d}" stroke="${gelap}" stroke-width="7" stroke-linecap="round" fill="none"/><rect x="${x - 12}" y="43" width="24" height="21" rx="10" fill="${warna}"/><path d="M${x - 4} 44 v8 M${x + 4} 44 v8" stroke="${gelap}" stroke-width="2" stroke-linecap="round"/>`).join('')}</g></g></svg>`)).join('')}</div>`;
   }
 
   function svg(pose = 'wave', opts = {}) {
@@ -206,13 +217,33 @@
         <g fill="none" stroke="#A87800" stroke-width="1.5" stroke-dasharray="3 3"><rect x="39" y="58" width="24" height="24" rx="3"/><rect x="66" y="58" width="24" height="24" rx="3"/></g>
         <path d="M21 14 v7 h6 v-7 M48 14 v7 h6 v-7 M75 14 v7 h6 v-7 M21 58 v7 h6 v-7" fill="none" stroke="#A87800" stroke-width="1.5"/>
       </g>`;
-  const SCENE_POSE = { latihan: 'point', tantangan: 'cheer', referensi: 'think', dataset: 'wave', query: 'point', stok: 'point' };
-  const SCENE_WHO = { query: 'seqi', stok: 'kardi' };
+  PROPS.harian = `<g transform="translate(6 38)">
+        <rect width="96" height="78" rx="10" fill="#fff" stroke="${C.line}" stroke-width="1.5"/>
+        <path d="M0 22 V10 A10 10 0 0 1 10 0 H86 A10 10 0 0 1 96 10 V22 Z" fill="${C.ink}"/>
+        <path d="M24 -6 V8 M72 -6 V8" stroke="${C.lime}" stroke-width="4" stroke-linecap="round"/>
+        ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => `<rect x="${9 + (i % 4) * 20.5}" y="${29 + Math.floor(i / 4) * 15}" width="17" height="11" rx="2.5" fill="${i < 6 ? '#BFE3B0' : i === 6 ? C.lime : '#EEF2EF'}"${i === 6 ? ` stroke="${C.ink}" stroke-width="1.6"` : ''}/>`).join('')}
+      </g>`;
+  PROPS.komunitas = `<g transform="translate(2 40)">
+        <rect x="0" y="46" width="32" height="34" rx="4" fill="#fff" stroke="${C.line}" stroke-width="1.5"/>
+        <rect x="35" y="26" width="32" height="54" rx="4" fill="${C.lime}" stroke="${C.ink}" stroke-width="1.5"/>
+        <rect x="70" y="56" width="32" height="24" rx="4" fill="#fff" stroke="${C.line}" stroke-width="1.5"/>
+        <g font-family="Figtree, sans-serif" font-size="15" font-weight="700" fill="${C.ink}" text-anchor="middle"><text x="16" y="69">2</text><text x="51" y="53">1</text><text x="86" y="74">3</text></g>
+        <path d="M39 18 L37 2 L45 9 L51 -2 L57 9 L65 2 L63 18 Z" fill="#F2C14E" stroke="#8A5F12" stroke-width="1.5" stroke-linejoin="round"/>
+      </g>`;
+  PROPS.tsql = PROPS.tscm = PROPS.tantangan;
+  PROPS.kunci = `<g transform="translate(14 26)">
+        <path d="M20 44 V26 A21 21 0 0 1 62 26 V44" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/>
+        <rect x="2" y="42" width="78" height="60" rx="13" fill="#F2C14E"/>
+        <path d="M2 84 H80 V89 A13 13 0 0 1 67 102 H15 A13 13 0 0 1 2 89 Z" fill="#D9A32F"/>
+        <circle cx="41" cy="66" r="8" fill="#4A3405"/><path d="M41 66 V83" stroke="#4A3405" stroke-width="7" stroke-linecap="round"/>
+      </g>`;
+  const SCENE_POSE = { kunci: 'wave', tsql: 'cheer', tscm: 'cheer', komunitas: 'cheer', harian: 'cheer', latihan: 'point', tantangan: 'cheer', referensi: 'think', dataset: 'wave', query: 'point', stok: 'point' };
+  const SCENE_WHO = { query: 'seqi', stok: 'kardi', tsql: 'seqi', tscm: 'kardi' };
 
   /** Maskot kecil + properti halaman, untuk sisi kanan kepala halaman. */
-  function scene(kind) {
+  function scene(kind, who) {
     const prop = PROPS[kind] || '';
-    return `<svg class="ph-scene" viewBox="0 0 220 150" aria-hidden="true" focusable="false">${prop}<g transform="translate(108 14) scale(0.95)">${figure(SCENE_POSE[kind] || 'wave', SCENE_WHO[kind])}</g></svg>`;
+    return `<svg class="ph-scene" viewBox="0 0 220 150" aria-hidden="true" focusable="false">${prop}<g transform="translate(108 14) scale(0.95)">${figure(SCENE_POSE[kind] || 'wave', who || SCENE_WHO[kind])}</g></svg>`;
   }
 
   /* ---------- Badge pencapaian: medali dengan Sela (120 x 120) ---------- */
@@ -382,5 +413,5 @@
     </svg>`;
   }
 
-  global.Mascot = { svg, figure, levelArt, scene, badge };
+  global.Mascot = { svg, trio, figure, levelArt, scene, badge };
 })(window);
